@@ -1,0 +1,376 @@
+# Berber Randevu Sistemi — Backend API
+
+Tek backend, çok işletme (multi-tenant SaaS). İşletmeler mobil uygulamayı indirip **kendileri kaydolur** (14 gün deneme), profillerini, fotoğraf ve videolarını yükler; ödeme gelince yönetici aboneliği 1 yıl uzatır. Müşteriler QR kod / link ile işletmenin profilini görür, beğenirse **hesap açmadan randevu isteği** gönderir; **berber süreyi belirleyip onaylar**.
+
+```
+Platform yöneticisi (sen)  ── /api/admin/**   işletmeleri gör, abonelik uzat/durdur
+İşletme sahibi (OWNER)     ── /api/owner/**   işletme profili, QR, hizmetler, berberler, genel tablo
+                           ── /api/panel/**   (sahip de berberdir) kendi takvimi
+Berber (STAFF)             ── /api/panel/**   kendi takvimi, kendi profili, manuel randevu
+Müşteri (PWA, girişsiz)    ── /api/public/**  profil, müsait saatler, randevu isteği, iptal
+```
+
+## Temel bilgiler
+
+- **Kimlik doğrulama:** `POST /api/auth/login` → `accessToken`. Sonraki isteklerde `Authorization: Bearer <token>`. Token 30 gün geçerli.
+- **Tarih/saat:** Türkiye saati, saat dilimi bilgisi olmadan. Tarih `2026-11-05`, tarih-saat `2026-11-05T14:30:00`, saat `14:30:00`.
+- **Günler:** `1=Pazartesi … 7=Pazar`.
+- **Para:** sayı olarak (`300.00`), TL.
+- **Telefon:** her biçim kabul edilir (`0532 123 45 67`, `+90…`), `5321234567` olarak saklanır ve döner.
+- **Hata biçimi (hepsi aynı):**
+  ```json
+  { "code": 409, "message": "Seçilen saat artık müsait değil, lütfen başka bir saat seçin" }
+  { "code": 400, "message": "Ad soyad boş bırakılamaz", "fieldErrors": { "customerName": "Ad soyad boş bırakılamaz" } }
+  ```
+  `401` → oturum geçersiz/süresi dolmuş (Flutter: girişe yönlendir) · `403` → yetki yok veya abonelik bitmiş · `404` → bulunamadı · `409` → çakışma / zaten var.
+
+### Randevu durumları
+
+| Durum | Anlamı | Geçebileceği durumlar |
+|---|---|---|
+| `PENDING` | Müşterinin isteği. **Saati kapatmaz** (aynı saate birden fazla istek gelebilir) | `CONFIRMED` (sadece `/approve` ile), `REJECTED`, `CANCELED` |
+| `CONFIRMED` | Berber süreyi belirleyip onayladı, saat dolu | `COMPLETED`, `CANCELED`, `NO_SHOW` |
+| `COMPLETED` | Hizmet verildi, ciroya yansır | `NO_SHOW`, `CONFIRMED` (düzeltme) |
+| `NO_SHOW` | Müşteri gelmedi | `COMPLETED`, `CONFIRMED` (düzeltme) |
+| `REJECTED` | Berber isteği kabul etmedi (müşteri `rejectReason`'ı görür). Saati gelene kadar yanıtlanmayan istek de otomatik olarak bu duruma düşer: `rejectReason` = "İşletme isteğe zamanında yanıt veremedi" | — |
+| `CANCELED` | Müşteri iptal etti / onaylı randevu iptal edildi | — |
+
+### Şifre kuralları (`400`)
+Kayıt, davetle katılma, şifre sıfırlama/değiştirme, sahibin çalışan şifresi ve yöneticinin işletme açması aynı kuralı uygular:
+en az 8 karakter, **en az bir harf ve bir rakam**, yaygın şifre olmaz (`12345678`, `password1`, `sifre123`, `berber123`…),
+aynı karakter art arda 4 kez olmaz (`aaaa`), 5'li sıralı dizi olmaz (`12345`, `abcde`). Hata mesajı nedeni söyler; `fieldErrors` alanında da gelir.
+Uygulama ve PWA aynı kuralları yazarken gösterir (güç göstergesi).
+
+### Telefon numaraları
+Uygulama ve PWA numarayı ülke koduyla gönderir: `"+90 553 180 41 87"`. Müşteri telefonunu sunucu tek biçime çevirir:
+Türkiye cep → `5531804187` (eski `0553…`, `553…`, `+90…` hepsi kabul), diğer ülkeler → `+4915123456789` (8-15 hane).
+SMS sadece Türkiye numaralarına gider; yabancı numaralı müşteri durumu randevu linkinden takip eder.
+
+### Hız sınırı (`429`)
+IP başına: giriş 5 dakikada 10, kayıt saatte 5, şifre sıfırlama 15 dakikada 5, doğrulama kodu 15 dakikada 10, randevu isteği saatte 10, iptal saatte 20, müşteri sayfası okuma dakikada 300. Aşılırsa `429` + `Retry-After` (saniye) başlığı ve standart hata gövdesi: `{ "code": 429, "message": "Çok fazla deneme yaptınız…" }`. Değerler `app.rate-limit.*` ayarlarındadır.
+
+**Süre kuralları:** online istekler 30 dakikalık aralıklarla alınır (09:00, 09:30, …). Randevu süresi en az 30 dk, en fazla 8 saattir ve **berber belirler** (onaylarken veya manuel eklerken). Hizmetlerdeki `durationMinutes` sadece tahmindir, onay ekranında öneri olarak kullanılır.
+
+`source`: `ONLINE` (müşteri QR'dan aldı) veya `MANUAL` (berber panelden ekledi).
+
+**"Fark etmez" (staffId boş) istekler:** o saatte en az bir uygun berber boşsa istek alınır ama **berberi işletme sahibi atar**. İstek geçici olarak sahibin üzerinde durur (`staffAssigned: false`); çalışanlar bu isteği görmez, bildirim sadece sahibe gider. Sahip onaylarken `staffId` vermek zorundadır (vermezse `400`). Müşterinin linkinde onaya kadar `staffName: null`, `staffAssigned: false` döner.
+
+---
+
+## 1. Müşteri PWA'sı — `/api/public` (giriş yok)
+
+QR kod şu adresi açar: `{PUBLIC_BASE_URL}/b/{slug}` → PWA bu slug ile aşağıdaki uçları çağırır.
+
+**Akış:** işletmenin profilini göster (galeri, videolar, berberler, hizmetler) → "Randevu iste" → hizmet(ler) seç → berber seç veya "Fark etmez" → gün seç → 30 dk'lık boş saatlerden birini seç → ad soyad + telefon → istek gönderilir → berber onaylayınca kesinleşir.
+
+### `GET /api/public/businesses/{slug}`
+İşletme vitrini: profil, galeri, videolar, çalışma saatleri, hizmetler, berberler.
+```json
+{
+  "name": "Usta Berber", "slug": "usta-berber", "phoneNumber": "0216 123 45 67",
+  "address": "...", "bio": "...", "avatarUrl": "...", "coverImageUrl": null, "coverColor": "#1F2937",
+  "instagramUrl": "...", "latitude": 40.99, "longitude": 29.02,
+  "galleryImages": ["..."], "videos": [],
+  "workStartTime": "09:00:00", "workEndTime": "20:00:00", "closedDays": [7],
+  "bookingOpen": true,
+  "services": [{ "id": 1, "name": "Saç Kesimi", "description": "...", "price": 300.00, "durationMinutes": 30, "active": true, "sortOrder": 0 }],
+  "staff": [{ "id": 1, "fullName": "Ahmet Usta", "title": "Usta Berber", "bio": null, "avatarUrl": null,
+              "experienceYears": 12, "certificates": ["..."], "portfolioImages": ["..."], "serviceIds": [1,2,3,4,5] }]
+}
+```
+`bookingOpen=false` ise (abonelik bitti) "Şu an online randevu alınamıyor" gösterin. Berber seçim ekranında sadece seçilen hizmetlerin hepsini `serviceIds` içinde barındıran berberleri gösterin.
+
+### `GET /api/public/businesses/{slug}/availability/days?serviceIds=1,2&staffId=3&days=14`
+Takvimde günleri aktif/gri göstermek için. `staffId` yoksa "fark etmez". `from` (isteğe bağlı) başlangıç günü.
+```json
+[{ "date": "2026-11-05", "available": true, "freeSlotCount": 23 }, { "date": "2026-11-08", "available": false, "freeSlotCount": 0 }]
+```
+
+### `GET /api/public/businesses/{slug}/availability?serviceIds=1,2&date=2026-11-05&staffId=3`
+O günün istek gönderilebilecek saatleri (30 dk aralıkla). Onaylı randevular ve kapatılan saatler düşülür; bekleyen istekler düşülmez.
+```json
+[{ "time": "09:00:00", "staffIds": [1, 2] }, { "time": "09:30:00", "staffIds": [2] }]
+```
+
+### `POST /api/public/businesses/{slug}/appointments` → `201`
+```json
+{ "staffId": null, "serviceIds": [1, 2], "startTime": "2026-11-05T10:00:00",
+  "customerName": "Ali Yılmaz", "customerPhone": "0532 111 22 33", "note": "Biraz geç kalabilirim" }
+```
+`startTime` müsait saatlerden biri olmalı. `staffId: null` → o saatte boş olan ve en az bekleyen isteği olan berbere gider. İstek `PENDING` olarak oluşur. Cevap:
+```json
+{ "manageToken": "8f3c…", "businessName": "Usta Berber", "businessSlug": "usta-berber",
+  "businessAddress": "...", "businessPhone": "...", "staffName": "Mehmet Kaya",
+  "serviceNames": ["Saç Kesimi", "Sakal Tıraşı"], "startTime": "2026-11-05T10:00:00", "endTime": "2026-11-05T10:30:00",
+  "totalPrice": 450.00, "status": "PENDING", "rejectReason": null, "cancellable": true }
+```
+PWA metni önerisi: "İsteğiniz iletildi. Berber onayladığında randevunuz kesinleşecek." `endTime` ancak `CONFIRMED` olunca kesindir.
+
+Hatalar: `409` saat doldu (listeyi yenileyin) / aynı numarayla 3 aktif istek-randevu var · `400` geçersiz telefon, hizmet berberde yok · `403` abonelik bitti.
+
+**PWA ipucu:** `manageToken`'ı `localStorage`'a kaydedin; "Randevularım" ekranı bunlarla çalışır. Randevu linki olarak `{PUBLIC_BASE_URL}/r/{manageToken}` kullanılabilir (WhatsApp'tan paylaşma vb.).
+
+### `GET /api/public/appointments/{token}`
+Randevu özeti (yukarıdaki biçim). Müşteri bu sayfayı açıp durumu takip eder: `PENDING` → bekliyor, `CONFIRMED` → kesin saat, `REJECTED` → uygun değil + `rejectReason`.
+
+### `POST /api/public/appointments/{token}/cancel`
+Randevuya 2 saatten fazla varsa iptal eder (`cancellable` alanı bunu söyler). Az kaldıysa `400` + "lütfen işletmeyi arayın".
+
+---
+
+### `GET /paylas/b/{slug}` (link önizlemesi)
+WhatsApp, Instagram, Facebook, X, Telegram botları JavaScript çalıştırmaz. Canlıda Caddy bu botların `/b/{slug}` isteğini buraya yönlendirir; işletme adı, açıklaması ve fotoğrafıyla Open Graph etiketli küçük bir HTML döner. Yayında olmayan/olmayan işletme `404`.
+
+### Müşteriye SMS
+Sadece **online** istekler (müşteri numarasını kendisi verdi) ve SMS'i açık işletmeler için, işlem kaydedildikten sonra arka planda gönderilir:
+onay (saat, berber, yönetim linki `/r/{token}`), ret (gerekçe + işletme linki), süre aşımıyla düşme, işletmenin iptali, saat değişikliği ve onaylı randevudan **3 saat önce** bir kez hatırlatma (`app.sms.reminder-hours-before`; onay zaten bu süre içinde geldiyse ayrıca hatırlatılmaz). Bilgilendirme amaçlıdır, reklam içermez. Sağlayıcı: Netgsm REST v2 (`SMS_PROVIDER=netgsm`); ayarlı değilse mesaj sunucu günlüğüne `[SMS KAPALI …]` diye yazılır.
+
+### KVKK saklama süresi
+Her gece 03:30'da, randevu tarihinden `app.retention.customer-data-months` (varsayılan 24) ay geçmiş kayıtlarda müşteri adı "Silinmiş müşteri" olur; telefon, not ve ret açıklaması silinir. Tutar, tarih ve hizmet kalır (ciro raporları bozulmaz).
+
+---
+
+## 2. Giriş — `/api/auth`
+
+### `POST /api/auth/login`
+```json
+{ "email": "owner@demo.com", "password": "123456" }
+```
+```json
+{ "accessToken": "eyJ…", "tokenType": "Bearer", "expiresInMs": 2592000000,
+  "role": "OWNER", "staffId": 1, "businessId": 1, "fullName": "Ahmet Usta",
+  "businessName": "Usta Berber", "businessSlug": "usta-berber",
+  "subscriptionEndsAt": "2027-11-04", "subscriptionActive": true, "trial": false,
+  "emailVerified": true, "businessPublished": true }
+```
+`role`: `ADMIN` | `OWNER` | `STAFF`. Uygulama bu alana göre ekran açar. Yanlış şifre `401`, pasif hesap `401`.
+`emailVerified: false` ise uygulama "E-postanı doğrula" kartını gösterir; `businessPublished: false` iken müşteri sayfası `404` döner.
+
+### `POST /api/auth/register-business` → `201`
+Mobil uygulamada **"İşletme hesabıyla kaydol"**. İşletme + sahip hesabı açılır, 14 günlük deneme başlar, giriş yapılmış olarak döner (cevap login ile aynı).
+```json
+{ "businessName": "Fade Studio", "fullName": "Can Demir", "email": "can@fade.com",
+  "password": "en-az-8-karakter", "phoneNumber": "0539 111 22 33" }
+```
+Cevapta `trial: true`, `subscriptionEndsAt` deneme bitiş günü, `businessSlug` (`fade-studio`), `emailVerified: false`, `businessPublished: false`. E-posta kullanılıyorsa `409`.
+> **Şimdilik e-posta doğrulaması kapalı** (`app.email-verification-required=false`, ortam değişkeni `EMAIL_VERIFICATION_REQUIRED`). Kapalıyken kod gönderilmez; cevapta `emailVerified: true`, `businessPublished: true` gelir ve sayfa hemen yayındadır. Davetle katılan çalışan da doğrulanmış sayılır. Sunucu açılırken daha önce kodu girilmemiş hesaplar doğrulanmış sayılır. Aşağıdaki doğrulama akışı `true` yapılınca geçerlidir.
+
+Sahibin e-postasına **6 haneli doğrulama kodu** gider (24 saat geçerli). **Doğrulanana kadar işletme sayfası müşterilere kapalıdır** (sahte kayıtlar görünmesin); sahip uygulamaya girip her şeyi hazırlayabilir. Yöneticinin açtığı işletmeler direkt yayındadır.
+Kayıttan sonra önerilen ilk ekranlar: profil (ad, adres, açıklama, kapak), fotoğraf/video yükleme, hizmetler, çalışma saatleri, QR kod.
+
+### `POST /api/auth/verify-email` (giriş gerekli)
+`{ "code": "123456" }` → güncel oturum (login cevabıyla aynı, aynı token) — `emailVerified: true`, sahipse `businessPublished: true`. Yanlış/süresi dolmuş kod `400`.
+
+### `POST /api/auth/resend-verification` (giriş gerekli) → `204`
+Yeni kod gönderir, öncekini geçersiz kılar. Bir dakika dolmadan tekrar istenirse `429`.
+
+### `POST /api/auth/forgot-password` → `204`
+`{ "email": "can@fade.com" }`. Hesap kayıtlıysa 6 haneli sıfırlama kodu (15 dk geçerli) e-postayla gider. **Cevap her durumda `204`'tür** (hangi e-postaların kayıtlı olduğu anlaşılmasın).
+
+### `POST /api/auth/reset-password` → `204`
+`{ "email": "can@fade.com", "code": "123456", "newPassword": "yeni-sifre-123" }`. Yanlış/süresi dolmuş kod `400`.
+Şifre değişince **o kullanıcının bütün eski oturumları (token'ları) geçersiz olur** (kaybolan telefon senaryosu); sahip bir çalışanın şifresini sıfırladığında da aynısı olur.
+
+**Kod kuralları:** tek kullanımlık; yeni kod eskisini geçersiz kılar; 5 yanlış denemede kod yanar; kodlar veritabanında sadece özet (SHA-256) olarak tutulur.
+
+### `POST /api/auth/change-password` → `204`
+```json
+{ "oldPassword": "eski-sifre", "newPassword": "yeni-sifre-123" }
+```
+Tüm şifreler **en az 8 karakter**.
+
+---
+
+## 3. Berber paneli — `/api/panel` (STAFF ve OWNER)
+
+STAFF her zaman sadece **kendi** takvimini görür. OWNER `staffId` vererek başka berber adına işlem yapabilir; `staffId` vermezse listelerde tüm berberleri görür.
+
+### Yönetim tablosu
+**`GET /api/panel/dashboard?date=2026-11-05`** (date boşsa bugün)
+```json
+{
+  "date": "2026-11-05",
+  "todayCount": 8, "completedToday": 3, "remainingToday": 4, "pendingCount": 1,
+  "nextAppointment": { …AppointmentResponse… },
+  "todayRevenue": 1200.00, "expectedTodayRevenue": 2650.00,
+  "weekRevenue": 6400.00, "lastWeekSamePeriodRevenue": 5700.00, "weekChangePercent": 12,
+  "weekCompletedCount": 19, "occupancyPercent": 64, "freeSlotsToday": 7,
+  "todayAppointments": [ …AppointmentResponse… ],
+  "staffSummaries": null
+}
+```
+Kart önerileri: "Bugün 8 randevu · 4 kaldı", "Bugün 1.200 ₺ (hedef 2.650 ₺)", "Bu hafta 6.400 ₺ ▲%12", "Doluluk %64", "Sıradaki: 14:30 Ali Y. – Saç Kesimi", "1 onay bekleyen".
+
+### Randevular
+**`GET /api/panel/appointments?from=2026-11-03&to=2026-11-09&staffId=2`** (gün/hafta görünümü, en fazla 62 gün)
+```json
+[{ "id": 15, "staffId": 2, "staffName": "Mehmet Kaya", "customerName": "Ali Yılmaz", "customerPhone": "5321112233",
+   "services": [{ "id": 1, "name": "Saç Kesimi", "price": 300.00, "durationMinutes": 30 }],
+   "startTime": "2026-11-05T10:00:00", "endTime": "2026-11-05T10:30:00", "durationMinutes": 30,
+   "suggestedDurationMinutes": 30, "totalPrice": 300.00, "status": "PENDING", "source": "ONLINE",
+   "note": null, "rejectReason": null, "createdAt": "…" }]
+```
+
+**İstekleri yönetme (en önemli ekran):**
+- **`PATCH /api/panel/appointments/{id}/approve`** — süreyi belirleyip onayla:
+  ```json
+  { "durationMinutes": 60, "startTime": null, "staffId": null, "totalPrice": null }
+  ```
+  `durationMinutes` zorunlu (≥30). Flutter'da varsayılan değer `suggestedDurationMinutes`, hızlı seçim: 30 / 45 / 60 / 90 dk. `startTime` verilirse randevu o saate alınır (müşteriye başka saat önermek için). Onaylı başka randevuyla çakışırsa `409`.
+- **`PATCH /api/panel/appointments/{id}/reject`** — `{ "reason": "O saatte doluyum, 15:00 uygun" }` (gövde isteğe bağlı)
+- Aynı saate gelen birden fazla isteği yan yana gösterin; biri onaylanınca diğerleri `409` alır, reddedilmeli veya başka saate onaylanmalı.
+
+**`POST /api/panel/appointments`** → `201` — manuel randevu (kendi müşterisi, telefonla arayan, dükkana gelen)
+```json
+{ "staffId": null, "serviceIds": [1], "startTime": "2026-11-05T21:00:00",
+  "customerName": "Kendi Müşterim", "customerPhone": "05351234567", "note": null,
+  "durationMinutes": 30, "totalPrice": null }
+```
+- `durationMinutes` **zorunlu** (≥30). Direkt `CONFIRMED` olur.
+- Mesai dışına da eklenebilir; sadece başka randevu/kapalı saatle çakışamaz (`409`).
+- `customerPhone` isteğe bağlı. `totalPrice` verilirse hizmet toplamının yerine geçer (indirim vb.).
+- Geçmiş bir saate eklenirse direkt `COMPLETED` olur (ciroya yansıtmak için).
+
+**`PATCH /api/panel/appointments/{id}/status`** — `{ "status": "COMPLETED" }`
+**`PATCH /api/panel/appointments/{id}/reschedule`** — `{ "startTime": "2026-11-05T15:00:00", "staffId": null }` (sürükle-bırak taşıma; sahip başka berbere de taşıyabilir)
+
+**`GET /api/panel/availability?date=2026-11-05&durationMinutes=45&staffId=`** — manuel ekleme ekranında boş saatler: `["09:00:00","09:15:00",…]`
+
+**`GET /api/panel/availability/days?durationMinutes=45&days=14&staffId=3`** — manuel ekleme gün şeridi: `[{ "date": "2026-11-08", "available": false, "freeSlotCount": 0 }, ...]` (kapalı/izinli/dolu gün `available:false`). `staffId` sadece sahip için.
+
+**`GET /api/panel/customers?q=ali`** — daha önce gelmiş müşteriler (otomatik tamamlama). Çalışan sadece kendi randevularındaki müşterileri, sahip işletmenin tüm müşterilerini görür
+```json
+[{ "name": "Ali Yılmaz", "phone": "5321112233", "visitCount": 4, "lastVisit": "2026-10-28T11:00:00" }]
+```
+
+### Saat kapatma (mola, izin, tatil)
+- `GET /api/panel/blocks?from=2026-11-01&to=2026-11-30&staffId=`
+- `POST /api/panel/blocks` → `201` — `{ "staffId": null, "startTime": "2026-11-10T12:00:00", "endTime": "2026-11-10T13:00:00", "reason": "Öğle arası" }`
+- `DELETE /api/panel/blocks/{id}` → `204`
+
+### Profil ("sanatını konuştursun")
+- `GET /api/panel/me` — kendi profili + işletme özeti (`business.publicUrl`, abonelik)
+- `PUT /api/panel/me` — boş bırakılan alanlar değişmez:
+  ```json
+  { "fullName": "Mehmet Kaya", "title": "Fade Uzmanı", "bio": "…", "avatarUrl": "/uploads/1/a.jpg",
+    "experienceYears": 6, "certificates": ["…"], "portfolioImages": ["/uploads/1/b.jpg"],
+    "workStartTime": "10:00:00", "workEndTime": "21:00:00", "offDays": [1], "useBusinessHours": false }
+  ```
+- `PUT /api/panel/me/services` — `{ "serviceIds": [1, 2, 3] }` (yaptığı hizmetler)
+- `POST /api/panel/me/portfolio` (multipart, alan adı `files`, birden fazla) — yaptığı işlerin fotoğraflarını yükleyip portfolyoya ekler, güncel profili döner. `DELETE /api/panel/me/portfolio?url=/uploads/…` çıkarır.
+- `POST /api/panel/uploads` (multipart, alan adı `file`) → `{ "url": "/uploads/1/uuid.jpg", "type": "IMAGE" }`. Dönen `url`'yi profil/galeri listesine ekleyip `PUT` ile kaydedin. İzinli: jpg, jpeg, png, webp, heic (≤10 MB), mp4, mov, webm (≤100 MB).
+
+### Bildirim cihazı (push)
+Uygulama açılınca telefonun Expo push adresini kaydeder; çıkışta siler. Tekrar kaydetmek zararsızdır, aynı telefonla başka hesaba girilirse cihaz yeni hesaba geçer.
+- `POST /api/panel/devices` → `204` `{ "token": "ExponentPushToken[xxxx]", "platform": "android" }`
+- `DELETE /api/panel/devices?token=ExponentPushToken[xxxx]` → `204`
+
+Gönderilen bildirimler (alıcılar: randevunun berberi + işletme sahibi). `data` alanı: `{ "type": "REQUEST" | "CANCELED", "appointmentId": "15", "date": "2026-11-05" }`
+| Ne zaman | Başlık |
+|---|---|
+| Müşteri istek gönderdi | Yeni randevu isteği — "Ali Yılmaz · Yarın 14:00 · Saç Kesimi" |
+| Müşteri linkten iptal etti | Randevu iptal edildi |
+| İstek saatine 90 dk kala hâlâ yanıtlanmadı (bir kez) | Yanıt bekleyen istek |
+
+Saati gelen bekleyen istek dakikada bir çalışan iş tarafından düşürülür (bkz. Randevu durumları).
+
+### Anlık bağlantı (uygulama açıkken) — `ws(s)://…/api/panel/ws`
+Mobil uygulama ön plandayken WebSocket açık tutar; değişiklik olunca saniyesinde haber alır (yenilemeye gerek yok).
+- Bağlanırken `Authorization: Bearer <token>` başlığı gönderilir (diğer panel istekleri gibi). Token yoksa/geçersizse bağlantı reddedilir.
+- Kural panel ile aynı: **çalışan sadece kendi randevularının olayını**, sahip işletmedeki her olayı alır.
+- Sunucu 25 sn'de bir ping atar. İstemci mesaj göndermez.
+- Mesajlar (JSON):
+
+| `type` | Ne zaman | `title`/`body` |
+|---|---|---|
+| `HELLO` | Bağlantı kuruldu (istemci bu arada kaçırdıklarını tazeler) | yok |
+| `REQUEST` | Yeni istek veya yanıtlanmamış istek hatırlatması | var → uygulama bildirim gösterir |
+| `CANCELED` | Müşteri linkten iptal etti | var |
+| `CHANGED` | Onay, ret, durum değişikliği, taşıma, manuel ekleme, süresi dolan istek | yok → sadece listeler tazelenir |
+
+Ortak alanlar: `appointmentId`, `date` (`2026-11-05`). Uygulama kapalıyken bu bağlantı yoktur; o zaman push bildirimi gider (development build gerekir). Bağlantılar bellekte tutulur (tek sunucu).
+
+### QR kod
+**`GET /api/panel/qr?size=720`** — işletmenin randevu sayfasının QR kodu (PNG). Sahip ve çalışan görebilir (çalışan müşterisine gösterir). `/api/owner/qr` da aynı resmi döner.
+
+### Seçim listeleri
+- `GET /api/panel/services` — işletmenin aktif hizmetleri
+- `GET /api/panel/staff` — işletmenin aktif berberleri (takvim sekmeleri için)
+
+---
+
+## 4. İşletme sahibi — `/api/owner` (sadece OWNER)
+
+- `GET /api/owner/business` — işletme detayı + `publicUrl`, `subscriptionEndsAt`, `daysUntilExpiry` (≤30 ise yenileme uyarısı gösterin)
+- `PUT /api/owner/business` — profil, saatler, kapalı günler, galeri sırası, `slug` (değişirse eski QR'lar çalışmaz, uyarın). Cevapta `trial` ve `daysUntilExpiry` var: denemedeyken "Deneme sürenizin bitmesine X gün kaldı" gösterin.
+- `POST /api/owner/business/media` (multipart, alan adı `files`, birden fazla) — fotoğraflar galeriye, videolar videolara eklenir; güncel işletmeyi döner. İzinli: jpg, png, webp, heic (≤10 MB), mp4, mov, webm (≤100 MB). En fazla 60 fotoğraf, 20 video.
+- `DELETE /api/owner/business/media?url=/uploads/…` — galeriden/videolardan çıkarır.
+- `GET /api/owner/qr?size=1024` — QR kod PNG (dükkana asılır, Instagram'a konur)
+- `GET /api/owner/dashboard?date=` — işletme geneli tablo; `staffSummaries` berber bazında: `{ staffId, fullName, avatarUrl, todayCount, completedToday, todayRevenue, occupancyPercent }`
+- Hizmetler: `GET /api/owner/services` (pasifler dahil) · `POST` → `201` `{ "name": "Saç Kesimi", "description": null, "price": 300, "durationMinutes": 30, "sortOrder": 0 }` (`durationMinutes` isteğe bağlı tahmin) · `PUT /{id}` · `DELETE /{id}` (pasife alır, geçmiş randevular bozulmaz). Yeni hizmet tüm aktif berberlere otomatik atanır.
+- Berberler: `GET /api/owner/staff` · `POST` → `201` `{ "fullName": "…", "email": "…", "password": "…", "phoneNumber": "…", "title": "…", "serviceIds": [] }` (boş = tüm hizmetler) · `PUT /{id}` `{ "active": false }`, saatler, izin günleri, hizmetler, `newPassword` ile şifre sıfırlama.
+- **Çalışan daveti** (önerilen yol: berber şifresini kendisi belirler):
+  - `POST /api/owner/invites` `{ "fullName": "Can Demir" }` (isim isteğe bağlı) → `201` `{ "id", "code": "K7M42P", "displayCode": "K7M-42P", "fullName", "link": "https://alanadi/davet/K7M-42P", "createdAt", "expiresAt" }`. Kod tek kullanımlık, 7 gün geçerli; en fazla 20 bekleyen davet.
+  - `GET /api/owner/invites` bekleyenler · `DELETE /api/owner/invites/{id}` → `204` iptal.
+  - Berber tarafı (giriş yok): `GET /api/auth/invites/{kod}` → `{ "code", "businessName", "businessAvatarUrl", "fullName" }` (kod büyük/küçük harf, tireli/tiresiz kabul) · geçersiz/kullanılmış/iptal/süresi dolmuş → `404`.
+  - `POST /api/auth/join` `{ "code", "fullName", "email", "password", "phoneNumber"? }` → `201` giriş cevabı (`/login` ile aynı, `role: STAFF`). Hesap işletmeye bağlanır, tüm hizmetler atanır, e-postaya doğrulama kodu gider, sahibe "Ekibe yeni berber katıldı" bildirimi (push + anlık `STAFF_JOINED`). E-posta kullanılıyorsa `409`.
+  - Hız sınırı: kod sorgusu girişle, katılım kayıtla aynı sınırda.
+
+---
+
+## 5. Platform yöneticisi — `/api/admin` (sadece ADMIN)
+
+Giriş: `ADMIN_EMAIL` / `ADMIN_PASSWORD` ortam değişkenleri (dev profilinde `admin@randevu.app` / `admin12345`; canlıda tanımlanmazsa yönetici girişi kapalı).
+
+- `GET /api/admin/businesses` — tüm işletmeler, sahipleri, abonelik durumu, `published` (sayfa yayında mı)
+- `POST /api/admin/businesses` → `201` — işletmeyi senin açman gerekirse (direkt ücretli, deneme değil):
+  ```json
+  { "businessName": "Klas Kuaför", "slug": null, "ownerFullName": "Ayşe Yılmaz",
+    "ownerEmail": "ayse@klas.com", "ownerPassword": "geciciSifre", "ownerPhone": "0532…", "subscriptionYears": 1 }
+  ```
+  `slug` boşsa addan üretilir (`klas-kuafor`). Sahip bu bilgilerle mobil uygulamaya girip profilini doldurur.
+- **Arayüz:** PWA'da `/yonetim` (bağlantı verilmez, arama motorlarına kapalı). Liste, arama, filtreler (denemede, 14 günde bitiyor, süresi doldu, durdurulmuş, yayında değil), +1 yıl, tarih, durdur/aç, yayına al, SMS aç/kapa, yeni işletme.
+- Listede ayrıca `smsEnabled`, `ownerPhone`, `appointmentsLast30Days` (son 30 günde gelen istek + elle eklenen randevu; işletme sistemi kullanıyor mu) döner.
+- `PATCH /api/admin/businesses/{id}` — `{ "extendYears": 1 }` ödeme geldi, 1 yıl uzat (deneme biter, `trial=false`) · `{ "endsAt": "2027-12-31" }` tarih ayarla · `{ "trial": false }` · `{ "active": false }` durdur (girişler ve vitrin kapanır) · `{ "smsEnabled": true|false }` müşterilere SMS'i aç/kapat · `{ "published": true|false }` müşteri sayfasını elle yayına al / kaldır (e-postasını doğrulayamayan işletme ya da sahte kayıt için)
+
+Liste `trial` alanını içerir: deneme süresi biten işletmeleri arayıp satış yapabilirsin.
+
+Abonelik/deneme bitince: vitrin açık kalır ama `bookingOpen=false`, online ve manuel yeni randevu `403`; sahip ve berberler giriş yapıp geçmişi görmeye devam eder.
+
+---
+
+## Çalıştırma
+
+**Geliştirme:** `tools\dogrula.bat` (dev profiliyle açar). Elle açmak için `SPRING_PROFILES_ACTIVE=dev` verin, örn. PowerShell'de:
+`$env:SPRING_PROFILES_ACTIVE='dev'; .\mvnw.cmd spring-boot:run`
+1. MySQL çalışıyor olsun. Dev profili `db_berberim_dev` veritabanını kullanır; yoksa oluşturulur. (`db_berberim` ve `db_randevu_v3` eski denemelerden kalmıştır, silinebilir.)
+2. **Şemayı Flyway kurar** (`src/main/resources/db/migration/V1__baslangic_semasi.sql`). Hibernate artık tablo değiştirmez. Yeni alan/tablo gerekince `V2__aciklama.sql` gibi yeni dosya eklenir; çalışmış dosyalar asla değiştirilmez.
+   Eski `db_randevu_v3` (Hibernate'in kurduğu) artık kullanılmaz, silinebilir.
+3. Dev profilinde örnek işletme oluşur: `usta-berber` · sahip `owner@demo.com` / `123456` · berber `mehmet@demo.com` / `123456` · yönetici `admin@randevu.app` / `admin12345`.
+4. `MAIL_HOST` verilmezse doğrulama/sıfırlama kodları e-postayla gitmez, **backend günlüğüne yazılır** (`[E-POSTA KAPALI …]` satırı).
+5. Testler: `mvnw test` (H2 bellek içi veritabanı, Flyway betikleri aynen çalışır; MySQL gerekmez).
+
+**Canlı kurulum (sunucu, alan adı, HTTPS, yedek): `deploy/KURULUM.md`.** Profil vermeyin (ya da `prod`). `application.properties` içinde hiçbir gizli değer yoktur; aşağıdaki değişkenler zorunludur.
+Uygulama açılırken `StartupSafetyCheck` denetler: geliştirme JWT anahtarı, kısa/varsayılan yönetici şifresi, açık `SEED_DEMO`, `MAIL_HOST` eksikliği veya `https` olmayan `PUBLIC_BASE_URL` varsa **açılmaz** ve neyin düzeltileceğini yazar.
+
+### Ortam değişkenleri (canlı)
+
+| Değişken | Açıklama |
+|---|---|
+| `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` | MySQL bağlantısı (zorunlu), örn. `jdbc:mysql://localhost:3306/berberim?serverTimezone=Europe/Istanbul` |
+| `JWT_SECRET` | base64, en az 32 byte, **gizli** (zorunlu). Üret: `openssl rand -base64 48` |
+| `PUBLIC_BASE_URL` | PWA adresi, QR bunu gösterir (örn. `https://randevu.app`) |
+| `CORS_ORIGINS` | PWA adres(ler)i, virgülle |
+| `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Platform yöneticisi girişi (şifre en az 12 karakter). Boşsa yönetici girişi kapalı |
+| `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM` | SMTP (Brevo, Mailgun, Amazon SES…). Doğrulama ve şifre sıfırlama kodları için |
+| `SMS_PROVIDER`, `SMS_USERNAME`, `SMS_PASSWORD`, `SMS_HEADER` | Müşteriye SMS (Netgsm). Boşsa SMS gönderilmez |
+| `UPLOAD_DIR` | Yüklenen dosyaların klasörü, varsayılan `uploads` |
+| `TRIAL_DAYS` | Deneme süresi (gün), varsayılan 14 |
+| `SEED_DEMO` | Sadece dev profilinde etkili; canlıda açıksa uygulama açılmaz |
+| `PUSH_ENABLED` | Berbere bildirim gönderimi, varsayılan `true` |
+| `EXPO_ACCESS_TOKEN` | İsteğe bağlı; Expo hesabında push güvenliği açıksa |
+
+### Sonraki adımlar (henüz yok)
+- Müşteriye SMS/WhatsApp onayı (berbere push bildirimi var)
+- Birden fazla sunucuya çıkılırsa hız sınırı sayaçlarının Redis'e taşınması (`RateLimiter`)
+- Dosyaların S3 / Cloudinary'e taşınması (sadece `FileStorageService` değişir)

@@ -1,0 +1,160 @@
+package com.bunyaminbanazili.berberrandevusistemi.controller;
+
+import com.bunyaminbanazili.berberrandevusistemi.request.CreateInviteRequest;
+import com.bunyaminbanazili.berberrandevusistemi.request.CreateStaffRequest;
+import com.bunyaminbanazili.berberrandevusistemi.request.ServiceRequest;
+import com.bunyaminbanazili.berberrandevusistemi.request.UpdateBusinessRequest;
+import com.bunyaminbanazili.berberrandevusistemi.request.UpdateStaffRequest;
+import com.bunyaminbanazili.berberrandevusistemi.response.BusinessResponse;
+import com.bunyaminbanazili.berberrandevusistemi.response.DashboardResponse;
+import com.bunyaminbanazili.berberrandevusistemi.response.InviteResponse;
+import com.bunyaminbanazili.berberrandevusistemi.response.ServiceResponse;
+import com.bunyaminbanazili.berberrandevusistemi.response.StaffProfileResponse;
+import com.bunyaminbanazili.berberrandevusistemi.security.CustomUserDetails;
+import com.bunyaminbanazili.berberrandevusistemi.service.BusinessService;
+import com.bunyaminbanazili.berberrandevusistemi.service.CatalogService;
+import com.bunyaminbanazili.berberrandevusistemi.service.DashboardService;
+import com.bunyaminbanazili.berberrandevusistemi.service.InviteService;
+import com.bunyaminbanazili.berberrandevusistemi.service.StaffService;
+import jakarta.validation.Valid;
+import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
+
+import java.time.LocalDate;
+import java.util.List;
+
+/** İşletme sahibine özel: işletme profili, QR, hizmetler, çalışanlar, işletme geneli tablo. */
+@RestController
+@RequestMapping("/api/owner")
+public class OwnerController {
+
+    private final BusinessService businessService;
+    private final CatalogService catalogService;
+    private final StaffService staffService;
+    private final DashboardService dashboardService;
+    private final InviteService inviteService;
+
+    public OwnerController(BusinessService businessService, CatalogService catalogService,
+                           StaffService staffService, DashboardService dashboardService,
+                           InviteService inviteService) {
+        this.inviteService = inviteService;
+        this.businessService = businessService;
+        this.catalogService = catalogService;
+        this.staffService = staffService;
+        this.dashboardService = dashboardService;
+    }
+
+    // ---------- İşletme ----------
+
+    @GetMapping("/business")
+    public BusinessResponse business(@AuthenticationPrincipal CustomUserDetails user) {
+        return businessService.get(user);
+    }
+
+    @PutMapping("/business")
+    public BusinessResponse updateBusiness(@AuthenticationPrincipal CustomUserDetails user,
+                                           @Valid @RequestBody UpdateBusinessRequest request) {
+        return businessService.update(user, request);
+    }
+
+    /** Profil fotoğrafı/videosu yükle (çoklu, alan adı "files"): fotoğraflar galeriye, videolar videolara eklenir. */
+    @PostMapping("/business/media")
+    public BusinessResponse addMedia(@AuthenticationPrincipal CustomUserDetails user,
+                                     @RequestParam("files") List<MultipartFile> files) {
+        return businessService.addMedia(user, files);
+    }
+
+    @DeleteMapping("/business/media")
+    public BusinessResponse removeMedia(@AuthenticationPrincipal CustomUserDetails user, @RequestParam String url) {
+        return businessService.removeMedia(user, url);
+    }
+
+    /** Dükkana asılacak / Instagram'a konacak QR kod (PNG). */
+    @GetMapping(value = "/qr", produces = MediaType.IMAGE_PNG_VALUE)
+    public ResponseEntity<byte[]> qr(@AuthenticationPrincipal CustomUserDetails user,
+                                     @RequestParam(defaultValue = "1024") int size) {
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"randevu-qr.png\"")
+                .contentType(MediaType.IMAGE_PNG)
+                .body(businessService.qrPng(user, size));
+    }
+
+    @GetMapping("/dashboard")
+    public DashboardResponse dashboard(@AuthenticationPrincipal CustomUserDetails user,
+                                       @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
+        return dashboardService.forBusiness(user, date);
+    }
+
+    // ---------- Hizmetler ----------
+
+    @GetMapping("/services")
+    public List<ServiceResponse> services(@AuthenticationPrincipal CustomUserDetails user) {
+        return catalogService.list(user, true);
+    }
+
+    @PostMapping("/services")
+    @ResponseStatus(HttpStatus.CREATED)
+    public ServiceResponse createService(@AuthenticationPrincipal CustomUserDetails user,
+                                         @Valid @RequestBody ServiceRequest request) {
+        return catalogService.create(user, request);
+    }
+
+    @PutMapping("/services/{id}")
+    public ServiceResponse updateService(@AuthenticationPrincipal CustomUserDetails user, @PathVariable Long id,
+                                         @Valid @RequestBody ServiceRequest request) {
+        return catalogService.update(user, id, request);
+    }
+
+    @DeleteMapping("/services/{id}")
+    public ResponseEntity<Void> deleteService(@AuthenticationPrincipal CustomUserDetails user, @PathVariable Long id) {
+        catalogService.delete(user, id);
+        return ResponseEntity.noContent().build();
+    }
+
+    // ---------- Çalışanlar ----------
+
+    @GetMapping("/staff")
+    public List<StaffProfileResponse> staff(@AuthenticationPrincipal CustomUserDetails user) {
+        return staffService.listAll(user);
+    }
+
+    @PostMapping("/staff")
+    @ResponseStatus(HttpStatus.CREATED)
+    public StaffProfileResponse createStaff(@AuthenticationPrincipal CustomUserDetails user,
+                                            @Valid @RequestBody CreateStaffRequest request) {
+        return staffService.create(user, request);
+    }
+
+    @PutMapping("/staff/{id}")
+    public StaffProfileResponse updateStaff(@AuthenticationPrincipal CustomUserDetails user, @PathVariable Long id,
+                                            @Valid @RequestBody UpdateStaffRequest request) {
+        return staffService.update(user, id, request);
+    }
+
+    // ---------- Çalışan davetleri ----------
+
+    /** Bekleyen (kullanılmamış, süresi dolmamış) davetler. */
+    @GetMapping("/invites")
+    public List<InviteResponse> invites(@AuthenticationPrincipal CustomUserDetails user) {
+        return inviteService.listPending(user);
+    }
+
+    @PostMapping("/invites")
+    @ResponseStatus(HttpStatus.CREATED)
+    public InviteResponse createInvite(@AuthenticationPrincipal CustomUserDetails user,
+                                       @Valid @RequestBody(required = false) CreateInviteRequest request) {
+        return inviteService.create(user, request == null ? null : request.fullName());
+    }
+
+    @DeleteMapping("/invites/{id}")
+    public ResponseEntity<Void> cancelInvite(@AuthenticationPrincipal CustomUserDetails user, @PathVariable Long id) {
+        inviteService.cancel(user, id);
+        return ResponseEntity.noContent().build();
+    }
+}

@@ -1,0 +1,118 @@
+package com.bunyaminbanazili.berberrandevusistemi.notification;
+
+import com.bunyaminbanazili.berberrandevusistemi.entity.Appointment;
+import com.bunyaminbanazili.berberrandevusistemi.entity.SaloonService;
+import com.bunyaminbanazili.berberrandevusistemi.enums.StaffRole;
+import com.bunyaminbanazili.berberrandevusistemi.live.LiveEvent;
+import com.bunyaminbanazili.berberrandevusistemi.repository.DeviceTokenRepository;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.stereotype.Service;
+
+import java.time.Clock;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.stream.Collectors;
+
+/**
+ * Berbere giden bildirimlerin metinlerini hazırlar. Alıcılar: randevunun berberi + işletme sahibi.
+ * İki kanal: telefon bildirimi (PushDispatcher, uygulama kapalıyken) ve açık uygulamaya anlık olay
+ * (LiveDispatcher, WebSocket). İkisi de işlem bittikten sonra gönderilir.
+ */
+@Service
+public class NotificationService {
+
+    private static final Locale TR = Locale.forLanguageTag("tr-TR");
+    private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm");
+    private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("d MMMM EEEE", TR);
+
+    private final DeviceTokenRepository devices;
+    private final ApplicationEventPublisher events;
+    private final Clock clock;
+
+    public NotificationService(DeviceTokenRepository devices, ApplicationEventPublisher events, Clock clock) {
+        this.devices = devices;
+        this.events = events;
+        this.clock = clock;
+    }
+
+    /** Müşteriden yeni randevu isteği geldi. */
+    public void newRequest(Appointment a) {
+        publish(a, "Yeni randevu isteği",
+                a.getCustomerName() + " · " + when(a.getStartTime()) + " · " + services(a)
+                        + (a.isStaffAssigned() ? "" : " · Berber seçilmedi, sen ata"),
+                "REQUEST");
+    }
+
+    /** Müşteri randevu linkinden iptal etti. */
+    public void canceledByCustomer(Appointment a) {
+        publish(a, "Randevu iptal edildi",
+                a.getCustomerName() + ", " + when(a.getStartTime()) + " randevusunu iptal etti. Saat tekrar açıldı.",
+                "CANCELED");
+    }
+
+    /** İstek saati yaklaşıyor ama hâlâ yanıtlanmadı. */
+    public void pendingReminder(Appointment a) {
+        publish(a, "Yanıt bekleyen istek",
+                a.getCustomerName() + " · " + when(a.getStartTime()) + " isteği hâlâ onay bekliyor. Yanıtlanmazsa saatinde düşer.",
+                "REQUEST");
+    }
+
+    /** Davet koduyla yeni berber katıldı: sahibe haber ver. */
+    public void staffJoined(com.bunyaminbanazili.berberrandevusistemi.entity.Staff s) {
+        Long businessId = s.getBusiness().getId();
+        String title = "Ekibe yeni berber katıldı";
+        String body = s.getFullName() + " davet koduyla katıldı. Çalışanlar ekranından görebilirsin.";
+        events.publishEvent(new LiveEvent(businessId, Set.of(), "STAFF_JOINED", title, body, null, null));
+        Long ownerId = s.getBusiness().getStaff().stream()
+                .filter(x -> x.getRole() == StaffRole.OWNER).map(x -> x.getId()).findFirst().orElse(null);
+        if (ownerId == null) return;
+        List<String> tokens = devices.findRecipientTokens(ownerId, businessId, StaffRole.OWNER);
+        if (!tokens.isEmpty()) events.publishEvent(new PushMessage(tokens, title, body, Map.of("type", "STAFF_JOINED")));
+    }
+
+    /**
+     * Bildirim göstermeden açık uygulamaların listeyi tazelemesi için (onay, ret, taşıma, manuel ekleme, süresi dolma).
+     * previousStaffId: randevu başka berbere taşındıysa eski berber de haberdar olsun.
+     */
+    public void changed(Appointment a, Long previousStaffId) {
+        events.publishEvent(new LiveEvent(a.getBusiness().getId(), recipients(a, previousStaffId), "CHANGED",
+                null, null, a.getId(), a.getStartTime().toLocalDate().toString()));
+    }
+
+    public void changed(Appointment a) {
+        changed(a, null);
+    }
+
+    private static Set<Long> recipients(Appointment a, Long previousStaffId) {
+        Long now = a.getStaff().getId();
+        return previousStaffId == null || Objects.equals(previousStaffId, now) ? Set.of(now) : Set.of(now, previousStaffId);
+    }
+
+    private void publish(Appointment a, String title, String body, String type) {
+        events.publishEvent(new LiveEvent(a.getBusiness().getId(), Set.of(a.getStaff().getId()), type, title, body,
+                a.getId(), a.getStartTime().toLocalDate().toString()));
+        List<String> tokens = devices.findRecipientTokens(a.getStaff().getId(), a.getBusiness().getId(), StaffRole.OWNER);
+        if (tokens.isEmpty()) return;
+        events.publishEvent(new PushMessage(tokens, title, body,
+                Map.of("type", type, "appointmentId", String.valueOf(a.getId()), "date", a.getStartTime().toLocalDate().toString())));
+    }
+
+    /** "Bugün 14:00", "Yarın 10:30", "5 Kasım Perşembe 09:00" */
+    String when(LocalDateTime t) {
+        LocalDate today = LocalDate.now(clock);
+        String day = t.toLocalDate().equals(today) ? "Bugün"
+                : t.toLocalDate().equals(today.plusDays(1)) ? "Yarın"
+                : t.format(DAY);
+        return day + " " + t.format(TIME);
+    }
+
+    private static String services(Appointment a) {
+        return a.getServices().stream().map(SaloonService::getName).collect(Collectors.joining(", "));
+    }
+}

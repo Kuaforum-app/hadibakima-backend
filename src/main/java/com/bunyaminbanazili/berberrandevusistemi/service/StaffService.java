@@ -1,0 +1,205 @@
+package com.bunyaminbanazili.berberrandevusistemi.service;
+
+import com.bunyaminbanazili.berberrandevusistemi.config.AppProperties;
+import com.bunyaminbanazili.berberrandevusistemi.entity.Business;
+import com.bunyaminbanazili.berberrandevusistemi.entity.SaloonService;
+import com.bunyaminbanazili.berberrandevusistemi.entity.Staff;
+import com.bunyaminbanazili.berberrandevusistemi.enums.StaffRole;
+import com.bunyaminbanazili.berberrandevusistemi.exception.BadRequestException;
+import com.bunyaminbanazili.berberrandevusistemi.exception.ResourceAlreadyExistsException;
+import com.bunyaminbanazili.berberrandevusistemi.exception.ResourceNotFoundException;
+import com.bunyaminbanazili.berberrandevusistemi.mapper.DtoMapper;
+import com.bunyaminbanazili.berberrandevusistemi.repository.BusinessRepository;
+import com.bunyaminbanazili.berberrandevusistemi.repository.SaloonServiceRepository;
+import com.bunyaminbanazili.berberrandevusistemi.repository.StaffRepository;
+import com.bunyaminbanazili.berberrandevusistemi.request.CreateStaffRequest;
+import com.bunyaminbanazili.berberrandevusistemi.request.UpdateMyProfileRequest;
+import com.bunyaminbanazili.berberrandevusistemi.request.UpdateStaffRequest;
+import com.bunyaminbanazili.berberrandevusistemi.response.StaffProfileResponse;
+import com.bunyaminbanazili.berberrandevusistemi.response.StaffPublicResponse;
+import com.bunyaminbanazili.berberrandevusistemi.response.UploadResponse;
+import org.springframework.web.multipart.MultipartFile;
+import com.bunyaminbanazili.berberrandevusistemi.security.CustomUserDetails;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.LocalTime;
+import java.util.*;
+
+/** Berber profili (kendi) ve çalışan yönetimi (sahip). */
+@Service
+public class StaffService {
+
+    private final StaffRepository staffRepository;
+    private final BusinessRepository businessRepository;
+    private final SaloonServiceRepository serviceRepository;
+    private final PanelAccess access;
+    private final DtoMapper mapper;
+    private final PasswordEncoder passwordEncoder;
+    private final AppProperties props;
+    private final FileStorageService fileStorageService;
+
+    private static final int MAX_PORTFOLIO = 60;
+
+    public StaffService(StaffRepository staffRepository, BusinessRepository businessRepository,
+                        SaloonServiceRepository serviceRepository, PanelAccess access, DtoMapper mapper,
+                        PasswordEncoder passwordEncoder, AppProperties props, FileStorageService fileStorageService) {
+        this.fileStorageService = fileStorageService;
+        this.staffRepository = staffRepository;
+        this.businessRepository = businessRepository;
+        this.serviceRepository = serviceRepository;
+        this.access = access;
+        this.mapper = mapper;
+        this.passwordEncoder = passwordEncoder;
+        this.props = props;
+    }
+
+    // ---------- Berberin kendisi ----------
+
+    @Transactional(readOnly = true)
+    public StaffProfileResponse me(CustomUserDetails user) {
+        return mapper.toStaffProfile(access.currentStaff(user));
+    }
+
+    @Transactional
+    public StaffProfileResponse updateMe(CustomUserDetails user, UpdateMyProfileRequest r) {
+        Staff s = access.currentStaff(user);
+        if (r.fullName() != null && !r.fullName().isBlank()) s.setFullName(r.fullName().trim());
+        if (r.phoneNumber() != null) s.setPhoneNumber(r.phoneNumber().isBlank() ? null : r.phoneNumber().trim());
+        if (r.title() != null) s.setTitle(r.title());
+        if (r.bio() != null) s.setBio(r.bio());
+        if (r.avatarUrl() != null) s.setAvatarUrl(r.avatarUrl());
+        if (r.experienceYears() != null) s.setExperienceYears(r.experienceYears());
+        if (r.certificates() != null) s.setCertificates(new ArrayList<>(r.certificates()));
+        if (r.portfolioImages() != null) s.setPortfolioImages(new ArrayList<>(r.portfolioImages()));
+        applyHours(s, r.workStartTime(), r.workEndTime(), r.useBusinessHours());
+        if (r.offDays() != null) s.setOffDays(BusinessService.validateDays(r.offDays()));
+        return mapper.toStaffProfile(s);
+    }
+
+    /** Berberin yaptığı hizmetleri seçmesi. */
+    @Transactional
+    public StaffProfileResponse updateMyServices(CustomUserDetails user, List<Long> serviceIds) {
+        Staff s = access.currentStaff(user);
+        s.setServices(resolveServices(s.getBusiness().getId(), serviceIds));
+        return mapper.toStaffProfile(s);
+    }
+
+    /** Portfolyoya fotoğraf yükle ve ekle. */
+    @Transactional
+    public StaffProfileResponse addPortfolio(CustomUserDetails user, List<MultipartFile> files) {
+        Staff s = access.currentStaff(user);
+        if (files == null || files.isEmpty()) throw new BadRequestException("En az bir dosya seçmelisiniz");
+        if (s.getPortfolioImages().size() + files.size() > MAX_PORTFOLIO) {
+            throw new BadRequestException("Portfolyoda en fazla " + MAX_PORTFOLIO + " fotoğraf olabilir");
+        }
+        for (MultipartFile f : files) {
+            UploadResponse up = fileStorageService.store(s.getBusiness().getId(), f);
+            if (!"IMAGE".equals(up.type())) {
+                throw new BadRequestException("Portfolyoya sadece fotoğraf eklenebilir; videolar işletme profiline yüklenir");
+            }
+            s.getPortfolioImages().add(up.url());
+        }
+        return mapper.toStaffProfile(s);
+    }
+
+    @Transactional
+    public StaffProfileResponse removePortfolio(CustomUserDetails user, String url) {
+        Staff s = access.currentStaff(user);
+        if (!s.getPortfolioImages().remove(url)) throw new ResourceNotFoundException("Fotoğraf bulunamadı");
+        return mapper.toStaffProfile(s);
+    }
+
+    /** Müşteri tarafında gösterilen berber kartları (panelde atama listesi için de kullanılır). */
+    @Transactional(readOnly = true)
+    public List<StaffPublicResponse> listBrief(CustomUserDetails user) {
+        return staffRepository.findByBusinessIdAndActiveTrueOrderBySortOrderAscIdAsc(user.getBusinessId())
+                .stream().map(mapper::toStaffPublic).toList();
+    }
+
+    // ---------- İşletme sahibi ----------
+
+    @Transactional(readOnly = true)
+    public List<StaffProfileResponse> listAll(CustomUserDetails user) {
+        return staffRepository.findByBusinessIdOrderBySortOrderAscIdAsc(user.getBusinessId())
+                .stream().map(mapper::toStaffProfile).toList();
+    }
+
+    @Transactional
+    public StaffProfileResponse create(CustomUserDetails user, CreateStaffRequest r) {
+        Business b = businessRepository.findById(user.getBusinessId())
+                .orElseThrow(() -> new ResourceNotFoundException("İşletme bulunamadı"));
+        Staff s = newStaff(b, r.fullName(), r.email(), r.password(), r.phoneNumber(), StaffRole.STAFF);
+        s.setTitle(r.title());
+        s.setSortOrder((int) staffRepository.countByBusinessId(b.getId()));
+        s.setServices(r.serviceIds() == null || r.serviceIds().isEmpty()
+                ? new HashSet<>(serviceRepository.findByBusinessIdAndActiveTrueOrderBySortOrderAscIdAsc(b.getId()))
+                : resolveServices(b.getId(), r.serviceIds()));
+        return mapper.toStaffProfile(staffRepository.save(s));
+    }
+
+    @Transactional
+    public StaffProfileResponse update(CustomUserDetails user, Long staffId, UpdateStaffRequest r) {
+        Staff s = staffRepository.findByIdAndBusinessId(staffId, user.getBusinessId())
+                .orElseThrow(() -> new ResourceNotFoundException("Berber bulunamadı"));
+        if (r.fullName() != null && !r.fullName().isBlank()) s.setFullName(r.fullName().trim());
+        if (r.phoneNumber() != null) s.setPhoneNumber(r.phoneNumber().isBlank() ? null : r.phoneNumber().trim());
+        if (r.title() != null) s.setTitle(r.title());
+        if (r.active() != null) {
+            if (!r.active() && s.isOwner()) throw new BadRequestException("İşletme sahibi pasife alınamaz");
+            s.setActive(r.active());
+        }
+        applyHours(s, r.workStartTime(), r.workEndTime(), r.useBusinessHours());
+        if (r.offDays() != null) s.setOffDays(BusinessService.validateDays(r.offDays()));
+        if (r.serviceIds() != null) s.setServices(resolveServices(user.getBusinessId(), r.serviceIds()));
+        if (r.sortOrder() != null) s.setSortOrder(r.sortOrder());
+        if (r.newPassword() != null && !r.newPassword().isBlank()) {
+            s.setPassword(passwordEncoder.encode(r.newPassword()));
+            // Sahip şifreyi sıfırladı: çalışanın eski oturumları kapanır
+            s.setCredentialsChangedAt(java.time.LocalDateTime.now(java.time.ZoneId.of("Europe/Istanbul")));
+        }
+        return mapper.toStaffProfile(s);
+    }
+
+    // ---------- Ortak ----------
+
+    /** Yeni berber hesabı (sahip veya çalışan). E-posta tüm platformda benzersizdir. */
+    public Staff newStaff(Business b, String fullName, String email, String password, String phone, StaffRole role) {
+        String normalized = email.trim().toLowerCase(Locale.ROOT);
+        if (normalized.equalsIgnoreCase(props.admin().email()) || staffRepository.existsByEmailIgnoreCase(normalized)) {
+            throw new ResourceAlreadyExistsException("Bu e-posta adresi zaten kullanılıyor");
+        }
+        Staff s = new Staff();
+        s.setBusiness(b);
+        s.setFullName(fullName.trim());
+        s.setEmail(normalized);
+        s.setPassword(passwordEncoder.encode(password));
+        s.setPhoneNumber(phone == null || phone.isBlank() ? null : phone.trim());
+        s.setRole(role);
+        return s;
+    }
+
+    private void applyHours(Staff s, LocalTime start, LocalTime end, Boolean useBusinessHours) {
+        if (Boolean.TRUE.equals(useBusinessHours)) {
+            s.setWorkStartTime(null);
+            s.setWorkEndTime(null);
+            return;
+        }
+        if (start == null && end == null) return;
+        LocalTime newStart = start != null ? start
+                : (s.getWorkStartTime() != null ? s.getWorkStartTime() : s.getBusiness().getWorkStartTime());
+        LocalTime newEnd = end != null ? end
+                : (s.getWorkEndTime() != null ? s.getWorkEndTime() : s.getBusiness().getWorkEndTime());
+        if (!newEnd.isAfter(newStart)) throw new BadRequestException("Bitiş saati başlangıçtan sonra olmalı");
+        s.setWorkStartTime(newStart);
+        s.setWorkEndTime(newEnd);
+    }
+
+    private Set<SaloonService> resolveServices(Long businessId, List<Long> ids) {
+        Set<Long> unique = new HashSet<>(ids);
+        List<SaloonService> found = serviceRepository.findByBusinessIdAndIdIn(businessId, unique);
+        if (found.size() != unique.size()) throw new BadRequestException("Seçilen hizmetlerden biri bulunamadı");
+        return new HashSet<>(found);
+    }
+}

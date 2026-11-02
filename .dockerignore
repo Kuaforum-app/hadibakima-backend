@@ -1,0 +1,8 @@
+target
+uploads
+_yedek
+.idea
+tools
+deploy/.env
+deploy/yedekler
+*.log

@@ -1,0 +1,31 @@
+package com.bunyaminbanazili.berberrandevusistemi.request;
+
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
+
+import java.time.LocalTime;
+import java.util.List;
+import java.util.Set;
+
+/** İşletme sahibinin işletme profilini güncellemesi. Boş (null) alanlar değişmez. */
+public record UpdateBusinessRequest(
+        @Size(min = 2, max = 80) String name,
+        /** Değişirse eski QR kodlar çalışmaz! */
+        @Pattern(regexp = "^[a-z0-9]+(-[a-z0-9]+)*$", message = "Kısa ad sadece küçük harf, rakam ve tire içerebilir")
+        @Size(min = 3, max = 60) String slug,
+        String phoneNumber,
+        @Size(max = 300) String address,
+        @Size(max = 2000) String bio,
+        String avatarUrl,
+        String coverImageUrl,
+        @Pattern(regexp = "^#[0-9A-Fa-f]{6}$", message = "Renk #RRGGBB biçiminde olmalı") String coverColor,
+        String instagramUrl,
+        Double latitude,
+        Double longitude,
+        List<String> galleryImages,
+        List<String> videos,
+        LocalTime workStartTime,
+        LocalTime workEndTime,
+        Set<Integer> closedDays
+) {
+}

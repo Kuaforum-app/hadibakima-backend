@@ -1,0 +1,34 @@
+package com.bunyaminbanazili.berberrandevusistemi.response;
+
+import com.bunyaminbanazili.berberrandevusistemi.enums.AppointmentSource;
+import com.bunyaminbanazili.berberrandevusistemi.enums.AppointmentStatus;
+
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.util.List;
+
+/** Panelde (berber / sahip) görünen randevu. */
+public record AppointmentResponse(
+        Long id,
+        Long staffId,
+        String staffName,
+        String customerName,
+        String customerPhone,
+        List<ServiceBrief> services,
+        LocalDateTime startTime,
+        LocalDateTime endTime,
+        Integer durationMinutes,
+        /** Onay ekranında varsayılan süre: hizmetlerin tahmini süreleri toplamı (30'un katına yuvarlanmış, en az 30). */
+        Integer suggestedDurationMinutes,
+        BigDecimal totalPrice,
+        AppointmentStatus status,
+        AppointmentSource source,
+        String note,
+        String rejectReason,
+        LocalDateTime createdAt,
+        /** false: müşteri "fark etmez" dedi, berberi sahip onaylarken seçer (staffId geçici olarak sahiptir). */
+        boolean staffAssigned
+) {
+    public record ServiceBrief(Long id, String name, BigDecimal price, Integer durationMinutes) {
+    }
+}

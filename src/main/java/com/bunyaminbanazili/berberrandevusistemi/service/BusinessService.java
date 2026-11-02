@@ -1,0 +1,133 @@
+package com.bunyaminbanazili.berberrandevusistemi.service;
+
+import com.bunyaminbanazili.berberrandevusistemi.entity.Business;
+import com.bunyaminbanazili.berberrandevusistemi.exception.BadRequestException;
+import com.bunyaminbanazili.berberrandevusistemi.exception.ResourceAlreadyExistsException;
+import com.bunyaminbanazili.berberrandevusistemi.exception.ResourceNotFoundException;
+import com.bunyaminbanazili.berberrandevusistemi.mapper.DtoMapper;
+import com.bunyaminbanazili.berberrandevusistemi.repository.BusinessRepository;
+import com.bunyaminbanazili.berberrandevusistemi.request.UpdateBusinessRequest;
+import com.bunyaminbanazili.berberrandevusistemi.response.BusinessResponse;
+import com.bunyaminbanazili.berberrandevusistemi.response.UploadResponse;
+import org.springframework.web.multipart.MultipartFile;
+import com.bunyaminbanazili.berberrandevusistemi.security.CustomUserDetails;
+import com.bunyaminbanazili.berberrandevusistemi.util.SlugUtil;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.LocalTime;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+
+/** İşletme sahibinin işletme profili (vitrin) ve QR kodu. */
+@Service
+public class BusinessService {
+
+    private final BusinessRepository businessRepository;
+    private final DtoMapper mapper;
+    private final QrCodeService qrCodeService;
+    private final FileStorageService fileStorageService;
+
+    private static final int MAX_IMAGES = 60;
+    private static final int MAX_VIDEOS = 20;
+
+    public BusinessService(BusinessRepository businessRepository, DtoMapper mapper, QrCodeService qrCodeService,
+                           FileStorageService fileStorageService) {
+        this.businessRepository = businessRepository;
+        this.mapper = mapper;
+        this.qrCodeService = qrCodeService;
+        this.fileStorageService = fileStorageService;
+    }
+
+    @Transactional(readOnly = true)
+    public BusinessResponse get(CustomUserDetails user) {
+        return mapper.toBusiness(find(user));
+    }
+
+    @Transactional
+    public BusinessResponse update(CustomUserDetails user, UpdateBusinessRequest r) {
+        Business b = find(user);
+        if (r.name() != null) b.setName(r.name().trim());
+        if (r.slug() != null && !r.slug().equals(b.getSlug())) {
+            if (businessRepository.existsBySlug(r.slug())) {
+                throw new ResourceAlreadyExistsException("Bu kısa ad başka bir işletme tarafından kullanılıyor");
+            }
+            b.setSlug(r.slug());
+        }
+        if (r.phoneNumber() != null) b.setPhoneNumber(r.phoneNumber().isBlank() ? null : r.phoneNumber().trim());
+        if (r.address() != null) b.setAddress(r.address());
+        if (r.bio() != null) b.setBio(r.bio());
+        if (r.avatarUrl() != null) b.setAvatarUrl(r.avatarUrl());
+        if (r.coverImageUrl() != null) b.setCoverImageUrl(r.coverImageUrl());
+        if (r.coverColor() != null) b.setCoverColor(r.coverColor());
+        if (r.instagramUrl() != null) b.setInstagramUrl(r.instagramUrl());
+        if (r.latitude() != null) b.setLatitude(r.latitude());
+        if (r.longitude() != null) b.setLongitude(r.longitude());
+        if (r.galleryImages() != null) b.setGalleryImages(new ArrayList<>(r.galleryImages()));
+        if (r.videos() != null) b.setVideos(new ArrayList<>(r.videos()));
+        LocalTime start = r.workStartTime() != null ? r.workStartTime() : b.getWorkStartTime();
+        LocalTime end = r.workEndTime() != null ? r.workEndTime() : b.getWorkEndTime();
+        if (!end.isAfter(start)) throw new BadRequestException("Kapanış saati açılış saatinden sonra olmalı");
+        b.setWorkStartTime(start);
+        b.setWorkEndTime(end);
+        if (r.closedDays() != null) b.setClosedDays(validateDays(r.closedDays()));
+        return mapper.toBusiness(b);
+    }
+
+    /** Fotoğraf/video yükle: fotoğraflar galeriye, videolar video listesine eklenir. */
+    @Transactional
+    public BusinessResponse addMedia(CustomUserDetails user, List<MultipartFile> files) {
+        Business b = find(user);
+        if (files == null || files.isEmpty()) throw new BadRequestException("En az bir dosya seçmelisiniz");
+        for (MultipartFile f : files) {
+            UploadResponse up = fileStorageService.store(b.getId(), f);
+            if ("VIDEO".equals(up.type())) {
+                if (b.getVideos().size() >= MAX_VIDEOS) throw new BadRequestException("En fazla " + MAX_VIDEOS + " video eklenebilir");
+                b.getVideos().add(up.url());
+            } else {
+                if (b.getGalleryImages().size() >= MAX_IMAGES) throw new BadRequestException("En fazla " + MAX_IMAGES + " fotoğraf eklenebilir");
+                b.getGalleryImages().add(up.url());
+            }
+        }
+        return mapper.toBusiness(b);
+    }
+
+    /** Galeriden veya videolardan bir öğeyi çıkar. */
+    @Transactional
+    public BusinessResponse removeMedia(CustomUserDetails user, String url) {
+        Business b = find(user);
+        boolean removed = b.getGalleryImages().remove(url) | b.getVideos().remove(url);
+        if (!removed) throw new ResourceNotFoundException("Medya bulunamadı");
+        return mapper.toBusiness(b);
+    }
+
+    @Transactional(readOnly = true)
+    public byte[] qrPng(CustomUserDetails user, int size) {
+        return qrCodeService.png(mapper.publicUrl(find(user).getSlug()), size);
+    }
+
+    /** Admin yeni işletme açarken: benzersiz slug üretir (usta-berber, usta-berber-2, ...). */
+    public String uniqueSlug(String desired) {
+        String base = SlugUtil.slugify(desired);
+        String slug = base;
+        int i = 2;
+        while (businessRepository.existsBySlug(slug)) {
+            slug = base + "-" + i++;
+        }
+        return slug;
+    }
+
+    public static Set<Integer> validateDays(Set<Integer> days) {
+        for (Integer d : days) {
+            if (d == null || d < 1 || d > 7) throw new BadRequestException("Gün değerleri 1 (Pzt) ile 7 (Paz) arasında olmalı");
+        }
+        return new HashSet<>(days);
+    }
+
+    private Business find(CustomUserDetails user) {
+        return businessRepository.findById(user.getBusinessId())
+                .orElseThrow(() -> new ResourceNotFoundException("İşletme bulunamadı"));
+    }
+}

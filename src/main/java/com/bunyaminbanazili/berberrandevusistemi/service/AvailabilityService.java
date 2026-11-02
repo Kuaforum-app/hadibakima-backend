@@ -1,0 +1,134 @@
+package com.bunyaminbanazili.berberrandevusistemi.service;
+
+import com.bunyaminbanazili.berberrandevusistemi.config.AppProperties;
+import com.bunyaminbanazili.berberrandevusistemi.entity.Appointment;
+import com.bunyaminbanazili.berberrandevusistemi.entity.Business;
+import com.bunyaminbanazili.berberrandevusistemi.entity.Staff;
+import com.bunyaminbanazili.berberrandevusistemi.entity.TimeBlock;
+import com.bunyaminbanazili.berberrandevusistemi.enums.AppointmentStatus;
+import com.bunyaminbanazili.berberrandevusistemi.repository.AppointmentRepository;
+import com.bunyaminbanazili.berberrandevusistemi.repository.TimeBlockRepository;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.*;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+
+/** Müsaitlik hesabı: çalışma saatleri + kapalı/izinli günler + mevcut randevular + kapatılan saatler. */
+@Service
+public class AvailabilityService {
+
+    /** Kapanış 23:59 kaydedilmişse işletme gece yarısına (24:00) kadar açıktır. */
+    public static final LocalTime MIDNIGHT = LocalTime.of(23, 59);
+
+    public record Window(LocalDateTime open, LocalDateTime close) {
+        public long minutes() {
+            return Duration.between(open, close).toMinutes();
+        }
+    }
+
+    private record Busy(LocalDateTime start, LocalDateTime end) {
+    }
+
+    private final AppointmentRepository appointmentRepository;
+    private final TimeBlockRepository timeBlockRepository;
+    private final AppProperties props;
+    private final Clock clock;
+
+    public AvailabilityService(AppointmentRepository appointmentRepository,
+                               TimeBlockRepository timeBlockRepository,
+                               AppProperties props, Clock clock) {
+        this.appointmentRepository = appointmentRepository;
+        this.timeBlockRepository = timeBlockRepository;
+        this.props = props;
+        this.clock = clock;
+    }
+
+    /** Berberin o günkü çalışma aralığı; kapalı/izinli günse boş. */
+    public Optional<Window> workingWindow(Staff staff, LocalDate date) {
+        Business b = staff.getBusiness();
+        int dow = date.getDayOfWeek().getValue();
+        if (b.getClosedDays().contains(dow) || staff.getOffDays().contains(dow)) {
+            return Optional.empty();
+        }
+        LocalTime open = staff.getWorkStartTime() != null ? staff.getWorkStartTime() : b.getWorkStartTime();
+        LocalTime close = staff.getWorkEndTime() != null ? staff.getWorkEndTime() : b.getWorkEndTime();
+        if (open == null || close == null || !close.isAfter(open)) {
+            return Optional.empty();
+        }
+        // 23:59 = "gece yarısına kadar açık" (24:00): son randevu gece yarısında bitebilsin
+        LocalDateTime closeAt = close.equals(MIDNIGHT) ? date.plusDays(1).atStartOfDay() : date.atTime(close);
+        return Optional.of(new Window(date.atTime(open), closeAt));
+    }
+
+    /**
+     * O gün, verilen süredeki bir hizmetin başlayabileceği boş saatler.
+     *
+     * @param excludeAppointmentId taşınan randevunun kendisi (yoksa null)
+     */
+    @Transactional(readOnly = true)
+    public List<LocalTime> freeSlots(Staff staff, LocalDate date, int durationMinutes, Long excludeAppointmentId) {
+        Optional<Window> window = workingWindow(staff, date);
+        if (window.isEmpty()) return List.of();
+
+        LocalDateTime open = window.get().open();
+        LocalDateTime close = window.get().close();
+        List<Busy> busy = busyIntervals(staff, open, close, excludeAppointmentId);
+        LocalDateTime now = LocalDateTime.now(clock);
+        int step = Math.max(5, props.slotMinutes());
+
+        List<LocalTime> result = new ArrayList<>();
+        for (LocalDateTime cursor = open; !cursor.plusMinutes(durationMinutes).isAfter(close); cursor = cursor.plusMinutes(step)) {
+            if (cursor.isBefore(now)) continue;
+            final LocalDateTime start = cursor;
+            final LocalDateTime end = cursor.plusMinutes(durationMinutes);
+            if (busy.stream().noneMatch(b -> overlaps(b.start(), b.end(), start, end))) {
+                result.add(start.toLocalTime());
+            }
+        }
+        return result;
+    }
+
+    /** Sadece çakışma kontrolü (çalışma saatine bakmaz). Manuel randevu ve taşıma için. */
+    @Transactional(readOnly = true)
+    public boolean isFree(Staff staff, LocalDateTime start, LocalDateTime end, Long excludeAppointmentId) {
+        return busyIntervals(staff, start, end, excludeAppointmentId).isEmpty();
+    }
+
+    /** O günün dolu dakikaları (doluluk oranı için). */
+    @Transactional(readOnly = true)
+    public long bookedMinutes(Staff staff, Window window) {
+        return appointmentRepository.findOverlapping(staff.getId(), window.open(), window.close(), AppointmentStatus.BLOCKING)
+                .stream()
+                .mapToLong(a -> Duration.between(max(a.getStartTime(), window.open()), min(a.getEndTime(), window.close())).toMinutes())
+                .sum();
+    }
+
+    private List<Busy> busyIntervals(Staff staff, LocalDateTime from, LocalDateTime to, Long excludeAppointmentId) {
+        List<Busy> busy = new ArrayList<>();
+        for (Appointment a : appointmentRepository.findOverlapping(staff.getId(), from, to, AppointmentStatus.BLOCKING)) {
+            if (!Objects.equals(a.getId(), excludeAppointmentId)) {
+                busy.add(new Busy(a.getStartTime(), a.getEndTime()));
+            }
+        }
+        for (TimeBlock t : timeBlockRepository.findOverlapping(staff.getId(), from, to)) {
+            busy.add(new Busy(t.getStartTime(), t.getEndTime()));
+        }
+        return busy;
+    }
+
+    private static boolean overlaps(LocalDateTime aStart, LocalDateTime aEnd, LocalDateTime bStart, LocalDateTime bEnd) {
+        return aStart.isBefore(bEnd) && aEnd.isAfter(bStart);
+    }
+
+    private static LocalDateTime max(LocalDateTime a, LocalDateTime b) {
+        return a.isAfter(b) ? a : b;
+    }
+
+    private static LocalDateTime min(LocalDateTime a, LocalDateTime b) {
+        return a.isBefore(b) ? a : b;
+    }
+}

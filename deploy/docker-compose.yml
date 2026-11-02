@@ -1,0 +1,76 @@
+# Canlı kurulum: MySQL + backend + Caddy (HTTPS ve PWA).
+# Kullanım (deploy klasöründe): cp .env.example .env  ->  .env'i doldur  ->  docker compose up -d --build
+name: berberim
+
+services:
+  db:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: ${DB_NAME:-berberim}
+      MYSQL_USER: ${DB_USERNAME}
+      MYSQL_PASSWORD: ${DB_PASSWORD}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD}
+      TZ: Europe/Istanbul
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_0900_ai_ci"]
+    volumes:
+      - db_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  backend:
+    build:
+      context: ..
+      dockerfile: deploy/backend.Dockerfile
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file: .env
+    environment:
+      DB_URL: jdbc:mysql://db:3306/${DB_NAME:-berberim}?serverTimezone=Europe/Istanbul&useUnicode=true&characterEncoding=utf8
+      PUBLIC_BASE_URL: https://${DOMAIN}
+      CORS_ORIGINS: https://${DOMAIN}
+      UPLOAD_DIR: /app/uploads
+      TZ: Europe/Istanbul
+    volumes:
+      - uploads:/app/uploads
+    expose:
+      - "8080"
+
+  web:
+    # PWA klasörü (varsayılan: bu reponun yanında berberim-web)
+    build:
+      context: ${WEB_DIR:-../../berberim-web}
+      args:
+        VITE_LEGAL_COMPANY: ${LEGAL_COMPANY:-}
+        VITE_LEGAL_ADDRESS: ${LEGAL_ADDRESS:-}
+        VITE_LEGAL_EMAIL: ${LEGAL_EMAIL:-}
+        VITE_LEGAL_TAX: ${LEGAL_TAX:-}
+        VITE_LEGAL_HOSTING_COUNTRY: ${LEGAL_HOSTING_COUNTRY:-}
+        VITE_LEGAL_COURT_CITY: ${LEGAL_COURT_CITY:-}
+        VITE_MAP_TILE_URL: ${MAP_TILE_URL:-}
+        VITE_MAP_ATTRIBUTION: ${MAP_ATTRIBUTION:-}
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      DOMAIN: ${DOMAIN}
+      ACME_EMAIL: ${ACME_EMAIL}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  db_data:
+  uploads:
+  caddy_data:
+  caddy_config:

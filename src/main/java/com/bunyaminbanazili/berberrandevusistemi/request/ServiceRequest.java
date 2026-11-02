@@ -1,0 +1,17 @@
+package com.bunyaminbanazili.berberrandevusistemi.request;
+
+import jakarta.validation.constraints.*;
+
+import java.math.BigDecimal;
+
+public record ServiceRequest(
+        @NotBlank(message = "Hizmet adı boş bırakılamaz") @Size(max = 120) String name,
+        @Size(max = 1000) String description,
+        @NotNull(message = "Fiyat boş bırakılamaz") @DecimalMin(value = "0", message = "Fiyat negatif olamaz") BigDecimal price,
+        /** Tahmini süre (isteğe bağlı); asıl süreyi berber randevuyu onaylarken belirler. */
+        @Min(value = 5, message = "Süre en az 5 dakika olmalı")
+        @Max(value = 600, message = "Süre en fazla 600 dakika olabilir") Integer durationMinutes,
+        Integer sortOrder,
+        Boolean active
+) {
+}

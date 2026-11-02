@@ -1,0 +1,33 @@
+package com.bunyaminbanazili.berberrandevusistemi.response;
+
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.util.List;
+import java.util.Set;
+
+/** Panelde berberin kendi profili (veya sahibin gördüğü çalışan detayı). */
+public record StaffProfileResponse(
+        Long id,
+        String fullName,
+        String email,
+        String phoneNumber,
+        String role,
+        String title,
+        String bio,
+        String avatarUrl,
+        Integer experienceYears,
+        List<String> certificates,
+        List<String> portfolioImages,
+        /** Boşsa işletme saatleri geçerli. */
+        LocalTime workStartTime,
+        LocalTime workEndTime,
+        Set<Integer> offDays,
+        List<Long> serviceIds,
+        boolean active,
+        int sortOrder,
+        BusinessSummary business
+) {
+    public record BusinessSummary(Long id, String name, String slug, String publicUrl,
+                                  LocalDate subscriptionEndsAt, boolean subscriptionActive) {
+    }
+}

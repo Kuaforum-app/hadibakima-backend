@@ -1,0 +1,246 @@
+package com.bunyaminbanazili.berberrandevusistemi.controller;
+
+import com.bunyaminbanazili.berberrandevusistemi.notification.DeviceService;
+import com.bunyaminbanazili.berberrandevusistemi.request.*;
+import com.bunyaminbanazili.berberrandevusistemi.response.*;
+import com.bunyaminbanazili.berberrandevusistemi.security.CustomUserDetails;
+import com.bunyaminbanazili.berberrandevusistemi.service.*;
+import jakarta.validation.Valid;
+import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
+
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.util.List;
+
+/**
+ * Her berberin (sahip dahil) kendi yönetim tablosu.
+ * STAFF sadece kendi takvimini görür/düzenler; OWNER staffId vererek başka berber adına da işlem yapabilir.
+ */
+@RestController
+@RequestMapping("/api/panel")
+public class PanelController {
+
+    private final StaffService staffService;
+    private final AppointmentService appointmentService;
+    private final TimeBlockService timeBlockService;
+    private final DashboardService dashboardService;
+    private final CatalogService catalogService;
+    private final FileStorageService fileStorageService;
+    private final DeviceService deviceService;
+    private final BusinessService businessService;
+    private final AccountDeletionService accountDeletionService;
+
+    public PanelController(StaffService staffService, AppointmentService appointmentService,
+                           TimeBlockService timeBlockService, DashboardService dashboardService,
+                           CatalogService catalogService, FileStorageService fileStorageService,
+                           DeviceService deviceService, BusinessService businessService,
+                           AccountDeletionService accountDeletionService) {
+        this.businessService = businessService;
+        this.accountDeletionService = accountDeletionService;
+        this.staffService = staffService;
+        this.appointmentService = appointmentService;
+        this.timeBlockService = timeBlockService;
+        this.dashboardService = dashboardService;
+        this.catalogService = catalogService;
+        this.fileStorageService = fileStorageService;
+        this.deviceService = deviceService;
+    }
+
+    // ---------- QR ----------
+
+    /** İşletmenin randevu sayfasının QR kodu (PNG). Çalışan da müşterisine gösterebilsin diye panelde. */
+    @GetMapping(value = "/qr", produces = MediaType.IMAGE_PNG_VALUE)
+    public ResponseEntity<byte[]> qr(@AuthenticationPrincipal CustomUserDetails user,
+                                     @RequestParam(defaultValue = "1024") int size) {
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"randevu-qr.png\"")
+                .contentType(MediaType.IMAGE_PNG)
+                .body(businessService.qrPng(user, size));
+    }
+
+    // ---------- Bildirim cihazı ----------
+
+    /** Uygulama açılınca telefonun bildirim adresini kaydeder (tekrar çağrılması zararsızdır). */
+    @PostMapping("/devices")
+    public ResponseEntity<Void> registerDevice(@AuthenticationPrincipal CustomUserDetails user,
+                                               @Valid @RequestBody RegisterDeviceRequest request) {
+        deviceService.register(user, request.token(), request.platform());
+        return ResponseEntity.noContent().build();
+    }
+
+    /** Çıkış yaparken: bu telefona bildirim gitmesin. */
+    @DeleteMapping("/devices")
+    public ResponseEntity<Void> unregisterDevice(@AuthenticationPrincipal CustomUserDetails user,
+                                                 @RequestParam String token) {
+        deviceService.unregister(user, token);
+        return ResponseEntity.noContent().build();
+    }
+
+    // ---------- Profil ----------
+
+    @GetMapping("/me")
+    public StaffProfileResponse me(@AuthenticationPrincipal CustomUserDetails user) {
+        return staffService.me(user);
+    }
+
+    @PutMapping("/me")
+    public StaffProfileResponse updateMe(@AuthenticationPrincipal CustomUserDetails user,
+                                         @Valid @RequestBody UpdateMyProfileRequest request) {
+        return staffService.updateMe(user, request);
+    }
+
+    /** Hesabı sil (şifreyle onaylanır). Sahipse işletme bütünüyle silinir. */
+    @PostMapping("/me/delete-account")
+    public ResponseEntity<Void> deleteAccount(@AuthenticationPrincipal CustomUserDetails user,
+                                              @Valid @RequestBody DeleteAccountRequest request) {
+        accountDeletionService.deleteMyAccount(user, request.password());
+        return ResponseEntity.noContent().build();
+    }
+
+    @PutMapping("/me/services")
+    public StaffProfileResponse updateMyServices(@AuthenticationPrincipal CustomUserDetails user,
+                                                 @Valid @RequestBody UpdateMyServicesRequest request) {
+        return staffService.updateMyServices(user, request.serviceIds());
+    }
+
+    /** Fotoğraf/video yükle; dönen url'yi profil/galeri alanına yazarak kullan. */
+    @PostMapping("/uploads")
+    public UploadResponse upload(@AuthenticationPrincipal CustomUserDetails user,
+                                 @RequestParam("file") MultipartFile file) {
+        return fileStorageService.store(user.getBusinessId(), file);
+    }
+
+    /** Portfolyoya fotoğraf/video ekle (çoklu, alan adı "files"). Fotoğraflar portfolyoya eklenir. */
+    @PostMapping("/me/portfolio")
+    public StaffProfileResponse addPortfolio(@AuthenticationPrincipal CustomUserDetails user,
+                                             @RequestParam("files") List<MultipartFile> files) {
+        return staffService.addPortfolio(user, files);
+    }
+
+    @DeleteMapping("/me/portfolio")
+    public StaffProfileResponse removePortfolio(@AuthenticationPrincipal CustomUserDetails user,
+                                                @RequestParam String url) {
+        return staffService.removePortfolio(user, url);
+    }
+
+    // ---------- Yönetim tablosu ----------
+
+    @GetMapping("/dashboard")
+    public DashboardResponse dashboard(@AuthenticationPrincipal CustomUserDetails user,
+                                       @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
+        return dashboardService.forStaff(user, date);
+    }
+
+    /** Takvim görünümü: /appointments?from=2026-11-03&to=2026-11-09 (gün veya hafta). */
+    @GetMapping("/appointments")
+    public List<AppointmentResponse> appointments(@AuthenticationPrincipal CustomUserDetails user,
+                                                  @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+                                                  @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+                                                  @RequestParam(required = false) Long staffId) {
+        return appointmentService.listForPanel(user, staffId, from, to);
+    }
+
+    /** Manuel randevu (kendi müşterisi, telefonla arayan, dükkana gelen). */
+    @PostMapping("/appointments")
+    @ResponseStatus(HttpStatus.CREATED)
+    public AppointmentResponse createManual(@AuthenticationPrincipal CustomUserDetails user,
+                                            @Valid @RequestBody ManualAppointmentRequest request) {
+        return appointmentService.createManual(user, request);
+    }
+
+    /** Bekleyen isteği onayla ve süresini belirle. */
+    @PatchMapping("/appointments/{id}/approve")
+    public AppointmentResponse approve(@AuthenticationPrincipal CustomUserDetails user, @PathVariable Long id,
+                                       @Valid @RequestBody ApproveAppointmentRequest request) {
+        return appointmentService.approve(user, id, request);
+    }
+
+    /** Bekleyen isteği reddet (gövde isteğe bağlı: {"reason": "..."}). */
+    @PatchMapping("/appointments/{id}/reject")
+    public AppointmentResponse reject(@AuthenticationPrincipal CustomUserDetails user, @PathVariable Long id,
+                                      @Valid @RequestBody(required = false) RejectAppointmentRequest request) {
+        return appointmentService.reject(user, id, request == null ? null : request.reason());
+    }
+
+    @PatchMapping("/appointments/{id}/status")
+    public AppointmentResponse updateStatus(@AuthenticationPrincipal CustomUserDetails user, @PathVariable Long id,
+                                            @Valid @RequestBody UpdateStatusRequest request) {
+        return appointmentService.updateStatus(user, id, request.status());
+    }
+
+    @PatchMapping("/appointments/{id}/reschedule")
+    public AppointmentResponse reschedule(@AuthenticationPrincipal CustomUserDetails user, @PathVariable Long id,
+                                          @Valid @RequestBody RescheduleRequest request) {
+        return appointmentService.reschedule(user, id, request);
+    }
+
+    /** Manuel ekleme ekranında boş saatleri göstermek için. */
+    @GetMapping("/availability")
+    public List<LocalTime> availability(@AuthenticationPrincipal CustomUserDetails user,
+                                        @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+                                        @RequestParam(defaultValue = "30") int durationMinutes,
+                                        @RequestParam(required = false) Long staffId) {
+        return appointmentService.panelFreeSlots(user, staffId, date, durationMinutes);
+    }
+
+    /** Manuel ekleme ekranında gün şeridi: /availability/days?durationMinutes=45&days=14 */
+    @GetMapping("/availability/days")
+    public List<DayAvailabilityResponse> availabilityDays(@AuthenticationPrincipal CustomUserDetails user,
+                                                          @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+                                                          @RequestParam(defaultValue = "14") int days,
+                                                          @RequestParam(defaultValue = "30") int durationMinutes,
+                                                          @RequestParam(required = false) Long staffId) {
+        return appointmentService.panelFreeDays(user, staffId, from, days, durationMinutes);
+    }
+
+    /** Daha önce gelmiş müşterilerden öneri (ad veya telefonla arama). */
+    @GetMapping("/customers")
+    public List<CustomerSummaryResponse> customers(@AuthenticationPrincipal CustomUserDetails user,
+                                                   @RequestParam(required = false) String q) {
+        return appointmentService.searchCustomers(user, q);
+    }
+
+    // ---------- Saat kapatma ----------
+
+    @GetMapping("/blocks")
+    public List<TimeBlockResponse> blocks(@AuthenticationPrincipal CustomUserDetails user,
+                                          @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+                                          @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+                                          @RequestParam(required = false) Long staffId) {
+        return timeBlockService.list(user, staffId, from, to);
+    }
+
+    @PostMapping("/blocks")
+    @ResponseStatus(HttpStatus.CREATED)
+    public TimeBlockResponse createBlock(@AuthenticationPrincipal CustomUserDetails user,
+                                         @Valid @RequestBody TimeBlockRequest request) {
+        return timeBlockService.create(user, request);
+    }
+
+    @DeleteMapping("/blocks/{id}")
+    public ResponseEntity<Void> deleteBlock(@AuthenticationPrincipal CustomUserDetails user, @PathVariable Long id) {
+        timeBlockService.delete(user, id);
+        return ResponseEntity.noContent().build();
+    }
+
+    // ---------- Seçim listeleri ----------
+
+    /** İşletmenin aktif hizmetleri (manuel randevu ekranında seçmek için). */
+    @GetMapping("/services")
+    public List<ServiceResponse> services(@AuthenticationPrincipal CustomUserDetails user) {
+        return catalogService.list(user, false);
+    }
+
+    /** İşletmedeki aktif berberler (takvimde sekme / filtre için). */
+    @GetMapping("/staff")
+    public List<StaffPublicResponse> staff(@AuthenticationPrincipal CustomUserDetails user) {
+        return staffService.listBrief(user);
+    }
+}

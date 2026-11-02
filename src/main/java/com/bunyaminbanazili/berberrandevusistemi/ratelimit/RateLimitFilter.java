@@ -1,0 +1,96 @@
+package com.bunyaminbanazili.berberrandevusistemi.ratelimit;
+
+import com.bunyaminbanazili.berberrandevusistemi.config.AppProperties;
+import com.bunyaminbanazili.berberrandevusistemi.exception.ApiErrorResponse;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import jakarta.servlet.FilterChain;
+import jakarta.servlet.ServletException;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.core.Ordered;
+import org.springframework.core.annotation.Order;
+import org.springframework.stereotype.Component;
+import org.springframework.web.filter.OncePerRequestFilter;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.time.Clock;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Predicate;
+
+/**
+ * IP başına hız sınırı: giriş denemesi (kaba kuvvet), sahte kayıt, randevu isteği spam'i ve kod tahmini için.
+ * Aşılırsa 429 ve standart hata gövdesi döner; Retry-After başlığı kaç saniye beklenmesi gerektiğini söyler.
+ */
+@Component
+@Order(Ordered.HIGHEST_PRECEDENCE + 10)
+public class RateLimitFilter extends OncePerRequestFilter {
+
+    private record Bucket(String name, Predicate<HttpServletRequest> matches, RateLimiter.Rule rule, String message) {
+    }
+
+    private final boolean enabled;
+    private final List<Bucket> buckets = new ArrayList<>();
+    private final RateLimiter limiter;
+    private final ObjectMapper json;
+
+    public RateLimitFilter(AppProperties props, Clock clock, ObjectMapper json) {
+        this.json = json;
+        this.limiter = new RateLimiter(clock);
+        AppProperties.RateLimit r = props.rateLimit();
+        this.enabled = r != null && r.enabled();
+        if (r == null) return;
+        String wait = "Çok fazla deneme yaptınız. Lütfen biraz sonra tekrar deneyin.";
+        add("login", post("/api/auth/login"), r.login(), wait);
+        add("register", post("/api/auth/register-business").or(post("/api/auth/join")), r.register(), wait);
+        // Davet kodu tahminini zorlaştırır (giriş ile aynı sınır)
+        add("invite", req -> "GET".equals(req.getMethod()) && req.getRequestURI().startsWith("/api/auth/invites/"), r.login(), wait);
+        add("reset", post("/api/auth/forgot-password").or(post("/api/auth/reset-password")), r.passwordReset(), wait);
+        add("code", post("/api/auth/verify-email").or(post("/api/auth/resend-verification")), r.emailCode(), wait);
+        add("booking", req -> isPost(req) && req.getRequestURI().matches("/api/public/businesses/[^/]+/appointments"),
+                r.booking(), "Kısa sürede çok fazla randevu isteği gönderildi. Lütfen daha sonra tekrar deneyin.");
+        add("cancel", req -> isPost(req) && req.getRequestURI().matches("/api/public/appointments/[^/]+/cancel"), r.cancel(), wait);
+        add("public", req -> "GET".equals(req.getMethod())
+                        && (req.getRequestURI().startsWith("/api/public/") || req.getRequestURI().startsWith("/paylas/")),
+                r.publicRead(), wait);
+    }
+
+    private void add(String name, Predicate<HttpServletRequest> matches, String spec, String message) {
+        RateLimiter.Rule rule = RateLimiter.Rule.parse(spec);
+        if (rule != null) buckets.add(new Bucket(name, matches, rule, message));
+    }
+
+    private static boolean isPost(HttpServletRequest r) {
+        return "POST".equals(r.getMethod());
+    }
+
+    private static Predicate<HttpServletRequest> post(String path) {
+        return r -> isPost(r) && path.equals(r.getRequestURI());
+    }
+
+    @Override
+    protected boolean shouldNotFilter(HttpServletRequest request) {
+        return !enabled || buckets.isEmpty();
+    }
+
+    @Override
+    protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
+            throws ServletException, IOException {
+        for (Bucket b : buckets) {
+            if (!b.matches().test(request)) continue;
+            // server.forward-headers-strategy=native ile vekil arkasında da gerçek istemci IP'sidir
+            RateLimiter.Decision d = limiter.check(b.name() + "|" + request.getRemoteAddr(), b.rule());
+            if (!d.allowed()) {
+                response.setStatus(429);
+                response.setHeader("Retry-After", String.valueOf(d.retryAfterSeconds()));
+                response.setContentType("application/json");
+                response.setCharacterEncoding(StandardCharsets.UTF_8.name());
+                json.writeValue(response.getOutputStream(), new ApiErrorResponse(429, b.message()));
+                return;
+            }
+            break; // her istek tek kovaya sayılır (ilk eşleşen)
+        }
+        chain.doFilter(request, response);
+    }
+}

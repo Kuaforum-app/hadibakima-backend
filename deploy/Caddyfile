@@ -1,0 +1,67 @@
+# Caddy: HTTPS sertifikasını Let's Encrypt'ten kendisi alır ve yeniler.
+# Tek alan adı: PWA (müşteri sayfası) + /api ve /uploads (backend). Aynı adres olduğu için CORS sorunu yok.
+{
+	email {$ACME_EMAIL}
+}
+
+# www ile gelenleri ana adrese yönlendir (DNS'te www kaydı yoksa bu blok sadece uyarı yazar)
+www.{$DOMAIN} {
+	redir https://{$DOMAIN}{uri} permanent
+}
+
+{$DOMAIN} {
+	encode zstd gzip
+
+	# Video yükleme sınırı backend ile aynı
+	request_body {
+		max_size 110MB
+	}
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		X-Frame-Options "DENY"
+		Permissions-Policy "geolocation=(self), camera=(), microphone=()"
+		-Server
+	}
+
+	# Backend
+	@backend path /api/* /uploads/*
+	handle @backend {
+		reverse_proxy backend:8080
+	}
+
+	# Arama motorları: robots.txt ve sitemap.xml backend'de üretilir (site adresi + yayındaki işletmeler)
+	@seo path /robots.txt /sitemap.xml
+	handle @seo {
+		rewrite * /paylas{path}
+		reverse_proxy backend:8080
+	}
+
+	# WhatsApp / Instagram / Facebook / X / Telegram link önizlemesi:
+	# bu botlar JavaScript çalıştırmaz, işletme adı + fotoğrafı içeren hazır sayfayı backend verir.
+	@preview {
+		path /b/*
+		header_regexp User-Agent (?i)(facebookexternalhit|facebot|whatsapp|twitterbot|telegrambot|slackbot|linkedinbot|discordbot|skypeuripreview|pinterest|applebot|iframely|embedly|vkshare)
+	}
+	handle @preview {
+		rewrite * /paylas{path}
+		reverse_proxy backend:8080
+	}
+
+	# Müşterinin kişisel randevu linki ve yönetici paneli arama motorlarına girmesin
+	@private path /r/* /davet/* /yonetim /yonetim/*
+	header @private X-Robots-Tag "noindex, nofollow"
+
+	# PWA (tek sayfalık uygulama)
+	handle {
+		root * /srv
+		@assets path /assets/* /icons/*
+		header @assets Cache-Control "public, max-age=31536000, immutable"
+		@notassets not path /assets/* /icons/*
+		header @notassets Cache-Control "no-cache"
+		try_files {path} /index.html
+		file_server
+	}
+}
