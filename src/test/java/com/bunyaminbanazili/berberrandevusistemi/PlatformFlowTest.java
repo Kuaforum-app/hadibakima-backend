@@ -25,6 +25,7 @@ import com.bunyaminbanazili.berberrandevusistemi.sms.SmsMessage;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
+import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
@@ -47,11 +48,36 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest
 @AutoConfigureMockMvc
 // Test ayarları her zaman en yüksek öncelikte: ortamda SPRING_PROFILES_ACTIVE=dev kalmış olsa bile
-// testler gerçek MySQL'e değil, bellek içi H2'ye bağlanır.
+// testler gerçek PostgreSQL'e değil, bellek içi H2'ye bağlanır.
 @TestPropertySource(locations = "classpath:application.properties")
 class PlatformFlowTest {
 
     static final ZoneId TR = ZoneId.of("Europe/Istanbul");
+
+    /**
+     * Gerçek 1x1 PNG imzası (sihirli baytlar). Sunucu artık dosyanın içeriğine baktığı için
+     * testlerde sahte bayt dizisi kullanılamaz.
+     */
+    static final byte[] PNG_1X1 = {
+            (byte) 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A,
+            0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44, 0x52,
+            0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01,
+            0x08, 0x06, 0x00, 0x00, 0x00, 0x1F, 0x15, (byte) 0xC4,
+            (byte) 0x89, 0x00, 0x00, 0x00, 0x0A, 0x49, 0x44, 0x41,
+            0x54, 0x78, (byte) 0x9C, 0x63, 0x00, 0x01, 0x00, 0x00,
+            0x05, 0x00, 0x01, 0x0D, 0x0A, 0x2D, (byte) 0xB4, 0x00,
+            0x00, 0x00, 0x00, 0x49, 0x45, 0x4E, 0x44, (byte) 0xAE,
+            0x42, 0x60, (byte) 0x82
+    };
+
+    /** Geçerli MP4 "ftyp" kutusu (isom markası) — 24 bayt. */
+    static final byte[] MP4_FTYP = {
+            0x00, 0x00, 0x00, 0x18,
+            0x66, 0x74, 0x79, 0x70,             // "ftyp"
+            0x69, 0x73, 0x6F, 0x6D,             // "isom"
+            0x00, 0x00, 0x02, 0x00,
+            0x69, 0x73, 0x6F, 0x6D, 0x69, 0x73, 0x6F, 0x32
+    };
 
     @TestConfiguration
     static class FixedClock {
@@ -570,10 +596,10 @@ class PlatformFlowTest {
                 .andExpect(status().isConflict());
 
         String token = reg.get("accessToken").asText();
-        // Fotoğraf + video yükle
+        // Fotoğraf + video yükle (gerçek dosya imzaları: sunucu artık içeriğe bakıyor)
         JsonNode biz = read(mvc.perform(auth(multipart("/api/owner/business/media")
-                        .file(new MockMultipartFile("files", "dukkan.jpg", "image/jpeg", new byte[]{1, 2, 3}))
-                        .file(new MockMultipartFile("files", "tanitim.mp4", "video/mp4", new byte[]{4, 5, 6})), token))
+                        .file(new MockMultipartFile("files", "dukkan.png", "image/png", PNG_1X1))
+                        .file(new MockMultipartFile("files", "tanitim.mp4", "video/mp4", MP4_FTYP)), token))
                 .andExpect(status().isOk()));
         assertThat(biz.get("galleryImages")).hasSize(1);
         assertThat(biz.get("videos")).hasSize(1);
@@ -581,6 +607,15 @@ class PlatformFlowTest {
         // İzin verilmeyen dosya türü
         mvc.perform(auth(multipart("/api/owner/business/media")
                         .file(new MockMultipartFile("files", "x.html", "text/html", new byte[]{1})), token))
+                .andExpect(status().isBadRequest());
+        // Uzantı "jpg" ama içerik HTML: uzantıya güvenilmez, içerik reddedilir (depolanmış XSS koruması)
+        mvc.perform(auth(multipart("/api/owner/business/media")
+                        .file(new MockMultipartFile("files", "foto.jpg", "image/jpeg",
+                                "<html><script>alert(1)</script></html>".getBytes(StandardCharsets.UTF_8))), token))
+                .andExpect(status().isBadRequest());
+        // Uzantı "jpg" ama içerik PNG: uzantı/içerik uyuşmazlığı da reddedilir
+        mvc.perform(auth(multipart("/api/owner/business/media")
+                        .file(new MockMultipartFile("files", "foto.jpg", "image/jpeg", PNG_1X1)), token))
                 .andExpect(status().isBadRequest());
 
         // E-posta doğrulanmadan sayfa müşteriye kapalı (sahte kayıtlar görünmesin)
@@ -609,7 +644,7 @@ class PlatformFlowTest {
 
         // Berber portfolyosu
         mvc.perform(auth(multipart("/api/panel/me/portfolio")
-                        .file(new MockMultipartFile("files", "fade.png", "image/png", new byte[]{7})), token))
+                        .file(new MockMultipartFile("files", "fade.png", "image/png", PNG_1X1)), token))
                 .andExpect(status().isOk());
 
         // Yönetici ödeme gelince 1 yıl uzatır -> deneme biter
