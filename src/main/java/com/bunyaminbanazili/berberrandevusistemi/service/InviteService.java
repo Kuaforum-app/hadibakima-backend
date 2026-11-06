@@ -20,6 +20,7 @@ import com.bunyaminbanazili.berberrandevusistemi.response.AuthResponse;
 import com.bunyaminbanazili.berberrandevusistemi.response.InvitePreviewResponse;
 import com.bunyaminbanazili.berberrandevusistemi.response.InviteResponse;
 import com.bunyaminbanazili.berberrandevusistemi.security.CustomUserDetails;
+import com.bunyaminbanazili.berberrandevusistemi.security.InviteCodeCipher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -55,11 +56,13 @@ public class InviteService {
     private final NotificationService notifications;
     private final AppProperties props;
     private final Clock clock;
+    private final InviteCodeCipher cipher;
 
     public InviteService(StaffInviteRepository invites, BusinessRepository businessRepository,
                          StaffRepository staffRepository, SaloonServiceRepository serviceRepository,
                          StaffService staffService, AuthService authService, AccountCodeService codes,
-                         NotificationService notifications, AppProperties props, Clock clock) {
+                         NotificationService notifications, AppProperties props, Clock clock,
+                         InviteCodeCipher cipher) {
         this.invites = invites;
         this.businessRepository = businessRepository;
         this.staffRepository = staffRepository;
@@ -70,6 +73,7 @@ public class InviteService {
         this.notifications = notifications;
         this.props = props;
         this.clock = clock;
+        this.cipher = cipher;
     }
 
     // ------------------------------------------------------------------ sahip
@@ -84,16 +88,20 @@ public class InviteService {
         }
         StaffInvite i = new StaffInvite();
         i.setBusiness(b);
-        i.setCode(newCode());
+        String code = newCode();
+        i.setCodeHash(cipher.hash(code));
+        i.setCodeEnc(cipher.encrypt(code));
         i.setFullName(fullName == null || fullName.isBlank() ? null : fullName.trim());
         i.setCreatedAt(now);
         i.setExpiresAt(now.plusDays(VALID_DAYS));
-        return toResponse(invites.save(i));
+        // Kod yalnız bu yanıtta düz metin döner; sonraki listelerde şifreli kayıttan çözülür.
+        return toResponse(invites.save(i), code);
     }
 
     @Transactional(readOnly = true)
     public List<InviteResponse> listPending(CustomUserDetails user) {
-        return invites.findPending(user.getBusinessId(), LocalDateTime.now(clock)).stream().map(this::toResponse).toList();
+        return invites.findPending(user.getBusinessId(), LocalDateTime.now(clock)).stream()
+                .map(i -> toResponse(i, null)).toList();
     }
 
     @Transactional
@@ -110,7 +118,7 @@ public class InviteService {
     public InvitePreviewResponse preview(String rawCode) {
         StaffInvite i = usable(rawCode);
         Business b = i.getBusiness();
-        return new InvitePreviewResponse(i.getCode(), b.getName(), b.getAvatarUrl(), i.getFullName());
+        return new InvitePreviewResponse(codeOf(i), b.getName(), b.getAvatarUrl(), i.getFullName());
     }
 
     /** Hesabı açar, işletmeye bağlar, daveti kapatır ve giriş yapılmış oturum döner. */
@@ -143,7 +151,7 @@ public class InviteService {
 
     private StaffInvite usable(String rawCode) {
         String code = normalize(rawCode);
-        StaffInvite i = code.length() == CODE_LENGTH ? invites.findByCode(code).orElse(null) : null;
+        StaffInvite i = code.length() == CODE_LENGTH ? invites.findByCodeHash(cipher.hash(code)).orElse(null) : null;
         if (i == null || !i.isUsable(LocalDateTime.now(clock)) || !i.getBusiness().isActive()) {
             throw new ResourceNotFoundException(INVALID);
         }
@@ -164,14 +172,22 @@ public class InviteService {
             StringBuilder sb = new StringBuilder(CODE_LENGTH);
             for (int k = 0; k < CODE_LENGTH; k++) sb.append(ALPHABET.charAt(random.nextInt(ALPHABET.length())));
             String c = sb.toString();
-            if (!invites.existsByCode(c)) return c;
+            if (!invites.existsByCodeHash(cipher.hash(c))) return c;
         }
         throw new IllegalStateException("Davet kodu üretilemedi");
     }
 
-    private InviteResponse toResponse(StaffInvite i) {
+    /** Kayıttaki şifreli kodu çözer; anahtar değişmişse null (kod gösterilemez, sahip yenisini üretir). */
+    private String codeOf(StaffInvite i) {
+        return cipher.decrypt(i.getCodeEnc());
+    }
+
+    private InviteResponse toResponse(StaffInvite i, String plainCode) {
+        String code = plainCode != null ? plainCode : codeOf(i);
         String base = props.publicBaseUrl() == null ? "" : props.publicBaseUrl().replaceAll("/$", "");
-        return new InviteResponse(i.getId(), i.getCode(), display(i.getCode()), i.getFullName(),
-                base + "/davet/" + display(i.getCode()), i.getCreatedAt(), i.getExpiresAt());
+        String displayCode = code == null ? null : display(code);
+        String link = displayCode == null ? null : base + "/davet/" + displayCode;
+        return new InviteResponse(i.getId(), code, displayCode, i.getFullName(), link,
+                i.getCreatedAt(), i.getExpiresAt());
     }
 }

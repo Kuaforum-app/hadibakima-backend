@@ -17,9 +17,13 @@ public class StaffInvite {
     @JoinColumn(name = "business_id", nullable = false)
     private Business business;
 
-    /** Büyük harf + rakam, tiresiz (ör. K7M42P). Gösterirken K7M-42P. */
-    @Column(nullable = false, unique = true, length = 12)
-    private String code;
+    /** Arama anahtarı: normalize kodun SHA-256 özeti. Düz metin kod veritabanında tutulmaz. */
+    @Column(name = "code_hash", nullable = false, unique = true, length = 64)
+    private String codeHash;
+
+    /** Sahibin bekleyen daveti tekrar paylaşabilmesi için AES-GCM ile şifrelenmiş kod (anahtar ortamda). */
+    @Column(name = "code_enc", nullable = false, length = 200)
+    private String codeEnc;
 
     /** Sahibin yazdığı isim (isteğe bağlı); katılım ekranında öneri olarak doldurulur. */
     @Column(length = 80)
@@ -46,8 +50,10 @@ public class StaffInvite {
     public Long getId() { return id; }
     public Business getBusiness() { return business; }
     public void setBusiness(Business business) { this.business = business; }
-    public String getCode() { return code; }
-    public void setCode(String code) { this.code = code; }
+    public String getCodeHash() { return codeHash; }
+    public void setCodeHash(String codeHash) { this.codeHash = codeHash; }
+    public String getCodeEnc() { return codeEnc; }
+    public void setCodeEnc(String codeEnc) { this.codeEnc = codeEnc; }
     public String getFullName() { return fullName; }
     public void setFullName(String fullName) { this.fullName = fullName; }
     public LocalDateTime getCreatedAt() { return createdAt; }

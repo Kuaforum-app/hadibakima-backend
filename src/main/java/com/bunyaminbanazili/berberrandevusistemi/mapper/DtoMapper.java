@@ -112,7 +112,12 @@ public class DtoMapper {
     }
 
     public TimeBlockResponse toTimeBlock(TimeBlock t) {
+        return toTimeBlock(t, 0);
+    }
+
+    /** @param affectedAppointments force ile kapatıldıysa aralıkta kalan randevu sayısı */
+    public TimeBlockResponse toTimeBlock(TimeBlock t, int affectedAppointments) {
         return new TimeBlockResponse(t.getId(), t.getStaff().getId(), t.getStaff().getFullName(),
-                t.getStartTime(), t.getEndTime(), t.getReason());
+                t.getStartTime(), t.getEndTime(), t.getReason(), affectedAppointments);
     }
 }

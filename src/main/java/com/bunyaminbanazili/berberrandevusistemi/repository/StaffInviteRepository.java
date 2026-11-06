@@ -11,9 +11,9 @@ import java.util.Optional;
 
 public interface StaffInviteRepository extends JpaRepository<StaffInvite, Long> {
 
-    Optional<StaffInvite> findByCode(String code);
+    Optional<StaffInvite> findByCodeHash(String codeHash);
 
-    boolean existsByCode(String code);
+    boolean existsByCodeHash(String codeHash);
 
     Optional<StaffInvite> findByIdAndBusinessId(Long id, Long businessId);
 

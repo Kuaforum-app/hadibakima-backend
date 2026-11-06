@@ -7,6 +7,7 @@ import jakarta.annotation.PostConstruct;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.io.BufferedInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
@@ -45,27 +46,42 @@ public class FileStorageService {
         String original = file.getOriginalFilename() == null ? "" : file.getOriginalFilename();
         int dot = original.lastIndexOf('.');
         String ext = dot >= 0 ? original.substring(dot + 1).toLowerCase(Locale.ROOT) : "";
-        boolean image = IMAGE_EXT.contains(ext);
-        boolean video = VIDEO_EXT.contains(ext);
-        if (!image && !video) {
+        if (ext.equals("jpeg")) ext = "jpg";
+        boolean declaredImage = IMAGE_EXT.contains(ext);
+        boolean declaredVideo = VIDEO_EXT.contains(ext);
+        if (!declaredImage && !declaredVideo) {
             throw new BadRequestException("Sadece fotoğraf (jpg, png, webp, heic) veya video (mp4, mov, webm) yüklenebilir");
         }
-        String type = file.getContentType();
-        if (type != null && !type.isBlank() && !type.startsWith(image ? "image/" : "video/")
-                && !type.equals("application/octet-stream")) {
-            throw new BadRequestException("Dosya türü uzantısıyla uyuşmuyor");
-        }
-        if (image && file.getSize() > MAX_IMAGE_BYTES) throw new BadRequestException("Fotoğraf en fazla 10 MB olabilir");
+        if (declaredImage && file.getSize() > MAX_IMAGE_BYTES) throw new BadRequestException("Fotoğraf en fazla 10 MB olabilir");
 
-        String filename = UUID.randomUUID() + "." + ext;
-        Path dir = root.resolve(String.valueOf(businessId)).normalize();
-        try (InputStream in = file.getInputStream()) {
-            Files.createDirectories(dir);
-            Files.copy(in, dir.resolve(filename), StandardCopyOption.REPLACE_EXISTING);
+        // Uzantıya ve istemcinin Content-Type'ına GÜVENİLMEZ: dosyanın gerçek türü ilk baytlardan okunur.
+        MediaTypeSniffer.Sniffed sniffed;
+        try (InputStream raw = file.getInputStream(); InputStream in = new BufferedInputStream(raw)) {
+            sniffed = MediaTypeSniffer.sniff(in);
+            if (sniffed == null) {
+                throw new BadRequestException("Dosyanın içeriği tanınmadı. Geçerli bir fotoğraf veya video yükleyin.");
+            }
+            if (declaredImage != sniffed.image()) {
+                throw new BadRequestException("Dosya uzantısı içeriğiyle uyuşmuyor");
+            }
+            if (!sniffed.extension().equals(ext) && !(sniffed.image() && "heic".equals(sniffed.extension())
+                    && Set.of("heic", "heif").contains(ext))) {
+                throw new BadRequestException("Dosya uzantısı içeriğiyle uyuşmuyor (içerik: " + sniffed.extension() + ")");
+            }
+
+            // Dosya adı içerikten türetilen uzantıyla yazılır; uzantı artık istemciden gelmiyor.
+            String filename = UUID.randomUUID() + "." + sniffed.extension();
+            Path dir = root.resolve(String.valueOf(businessId)).normalize();
+            try {
+                Files.createDirectories(dir);
+                Files.copy(in, dir.resolve(filename), StandardCopyOption.REPLACE_EXISTING);
+            } catch (IOException e) {
+                throw new IllegalStateException("Dosya kaydedilemedi", e);
+            }
+            return new UploadResponse("/uploads/" + businessId + "/" + filename, sniffed.image() ? "IMAGE" : "VIDEO");
         } catch (IOException e) {
-            throw new IllegalStateException("Dosya kaydedilemedi", e);
+            throw new IllegalStateException("Dosya okunamadı", e);
         }
-        return new UploadResponse("/uploads/" + businessId + "/" + filename, image ? "IMAGE" : "VIDEO");
     }
 
     /** Hesap silinirken: işletmenin bütün dosyaları (uploads/{businessId}). Hata olursa sessizce geçer. */

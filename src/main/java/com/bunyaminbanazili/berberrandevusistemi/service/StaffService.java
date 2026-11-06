@@ -24,6 +24,8 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Clock;
+import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.*;
 
@@ -39,13 +41,17 @@ public class StaffService {
     private final PasswordEncoder passwordEncoder;
     private final AppProperties props;
     private final FileStorageService fileStorageService;
+    /** Saat kaynağı enjekte edilir: testte sabitlenebilsin (CredentialsChangedAt hesabı dahil). */
+    private final Clock clock;
 
     private static final int MAX_PORTFOLIO = 60;
 
     public StaffService(StaffRepository staffRepository, BusinessRepository businessRepository,
                         SaloonServiceRepository serviceRepository, PanelAccess access, DtoMapper mapper,
-                        PasswordEncoder passwordEncoder, AppProperties props, FileStorageService fileStorageService) {
+                        PasswordEncoder passwordEncoder, AppProperties props, FileStorageService fileStorageService,
+                        Clock clock) {
         this.fileStorageService = fileStorageService;
+        this.clock = clock;
         this.staffRepository = staffRepository;
         this.businessRepository = businessRepository;
         this.serviceRepository = serviceRepository;
@@ -157,7 +163,7 @@ public class StaffService {
         if (r.newPassword() != null && !r.newPassword().isBlank()) {
             s.setPassword(passwordEncoder.encode(r.newPassword()));
             // Sahip şifreyi sıfırladı: çalışanın eski oturumları kapanır
-            s.setCredentialsChangedAt(java.time.LocalDateTime.now(java.time.ZoneId.of("Europe/Istanbul")));
+            s.setCredentialsChangedAt(LocalDateTime.now(clock));
         }
         return mapper.toStaffProfile(s);
     }

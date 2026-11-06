@@ -48,6 +48,11 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .requestMatchers("/error").permitAll()
                         .requestMatchers("/uploads/**").permitAll()
+                        // Yüklenen fotoğrafların küçük kopyaları (işletme vitrini ile aynı görünürlük).
+                        // HEAD de açık: tarayıcı/izleyici ve bağlantı önizleyicileri boyut sorgusu için
+                        // HEAD atar; yalnız GET'e izin vermek onlara 401 döndürüyordu (uploads ile tutarsız).
+                        .requestMatchers(HttpMethod.GET, "/thumbs/**").permitAll()
+                        .requestMatchers(HttpMethod.HEAD, "/thumbs/**").permitAll()
                         // Müşteri PWA'sı (hesapsız)
                         .requestMatchers("/api/public/**").permitAll()
                         // Link önizlemesi (WhatsApp vb. botlar için işletme sayfası)

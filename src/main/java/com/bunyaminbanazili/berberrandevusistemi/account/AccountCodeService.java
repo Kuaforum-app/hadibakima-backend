@@ -5,17 +5,14 @@ import com.bunyaminbanazili.berberrandevusistemi.entity.Staff;
 import com.bunyaminbanazili.berberrandevusistemi.enums.CodePurpose;
 import com.bunyaminbanazili.berberrandevusistemi.exception.BadRequestException;
 import com.bunyaminbanazili.berberrandevusistemi.repository.AccountCodeRepository;
+import com.bunyaminbanazili.berberrandevusistemi.security.CodeHasher;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.LocalDateTime;
-import java.util.HexFormat;
 
 /**
  * 6 haneli tek kullanımlık kodlar: üretir, e-postayla gönderir, doğrular.
@@ -33,11 +30,14 @@ public class AccountCodeService {
     private final AccountCodeRepository codes;
     private final ApplicationEventPublisher events;
     private final Clock clock;
+    private final CodeHasher hasher;
 
-    public AccountCodeService(AccountCodeRepository codes, ApplicationEventPublisher events, Clock clock) {
+    public AccountCodeService(AccountCodeRepository codes, ApplicationEventPublisher events, Clock clock,
+                              CodeHasher hasher) {
         this.codes = codes;
         this.events = events;
         this.clock = clock;
+        this.hasher = hasher;
     }
 
     /** Son koddan bu yana bekleme süresi doldu mu (aynı adrese art arda e-posta yağmasın). */
@@ -55,7 +55,7 @@ public class AccountCodeService {
         AccountCode c = new AccountCode();
         c.setStaff(staff);
         c.setPurpose(purpose);
-        c.setCodeHash(hash(code));
+        c.setCodeHash(hasher.hash(code));
         c.setCreatedAt(now);
         c.setExpiresAt(now.plus(validity(purpose)));
         codes.save(c);
@@ -76,7 +76,7 @@ public class AccountCodeService {
             throw new BadRequestException(invalid);
         }
         String given = code == null ? "" : code.replaceAll("\\s", "");
-        if (!MessageDigest.isEqual(hash(given).getBytes(StandardCharsets.UTF_8), c.getCodeHash().getBytes(StandardCharsets.UTF_8))) {
+        if (!hasher.matches(given, c.getCodeHash())) {
             c.setAttempts(c.getAttempts() + 1);
             if (c.getAttempts() >= MAX_ATTEMPTS) c.setUsedAt(now);
             throw new BadRequestException(invalid);
@@ -99,15 +99,6 @@ public class AccountCodeService {
                     hello + "Şifrenizi sıfırlamak için uygulamaya şu kodu girin:\n\n    " + code
                             + "\n\nKod 15 dakika geçerlidir. Şifre değişince diğer cihazlardaki oturumlar kapanır." + footer);
         };
-    }
-
-    static String hash(String code) {
-        try {
-            byte[] d = MessageDigest.getInstance("SHA-256").digest(code.getBytes(StandardCharsets.UTF_8));
-            return HexFormat.of().formatHex(d);
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException(e);
-        }
     }
 
     private LocalDateTime now() {
