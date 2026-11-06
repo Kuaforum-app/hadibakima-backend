@@ -6,6 +6,7 @@ import com.bunyaminbanazili.berberrandevusistemi.request.JoinWithInviteRequest;
 import com.bunyaminbanazili.berberrandevusistemi.request.ResetPasswordRequest;
 import com.bunyaminbanazili.berberrandevusistemi.request.VerifyEmailRequest;
 import com.bunyaminbanazili.berberrandevusistemi.request.LoginRequest;
+import com.bunyaminbanazili.berberrandevusistemi.request.RefreshRequest;
 import com.bunyaminbanazili.berberrandevusistemi.request.RegisterBusinessRequest;
 import com.bunyaminbanazili.berberrandevusistemi.response.AuthResponse;
 import com.bunyaminbanazili.berberrandevusistemi.response.InvitePreviewResponse;
@@ -47,6 +48,15 @@ public class AuthController {
     @PostMapping("/login")
     public AuthResponse login(@Valid @RequestBody LoginRequest request) {
         return authService.login(request);
+    }
+
+    /**
+     * Erişim jetonunu yeniler. Giriş gerekmez (jetonun kendisi kimlik kanıtıdır) ama
+     * istek {@code typ=refresh} taşıyan bir jetonla yapılmalıdır.
+     */
+    @PostMapping("/refresh")
+    public AuthResponse refresh(@Valid @RequestBody RefreshRequest request) {
+        return authService.refresh(request.refreshToken());
     }
 
     /** Mobil uygulamada "İşletme hesabıyla kaydol". Başarılıysa direkt giriş yapılmış token döner. */

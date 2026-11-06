@@ -58,7 +58,8 @@ public class SecurityConfig {
                         // Link önizlemesi (WhatsApp vb. botlar için işletme sayfası)
                         .requestMatchers(HttpMethod.GET, "/paylas/**").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/auth/login", "/api/auth/register-business",
-                                "/api/auth/forgot-password", "/api/auth/reset-password", "/api/auth/join").permitAll()
+                                "/api/auth/forgot-password", "/api/auth/reset-password", "/api/auth/join",
+                                "/api/auth/refresh").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/auth/invites/*").permitAll()
                         .requestMatchers("/api/auth/**").authenticated()
                         // Platform yöneticisi

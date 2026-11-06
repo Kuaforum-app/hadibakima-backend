@@ -993,6 +993,45 @@ class PlatformFlowTest {
         return mvc.perform(auth(post("/api/panel/appointments"), token).contentType(MediaType.APPLICATION_JSON).content(body));
     }
 
+    // ------------------------------------------------------------------ jeton yenileme
+
+    /**
+     * Yenileme jetonu: erişim jetonu süresi dolduğunda oturumu kurtarır, ama kendisi
+     * korumalı uçlarda erişim jetonu yerine KULLANILAMAZ (typ denetimi).
+     */
+    @Test
+    void refreshTokenRenewsAccessAndCannotBeUsedAsAccessToken() throws Exception {
+        JsonNode auth = read(mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"owner@demo.com\",\"password\":\"123456\"}"))
+                .andExpect(status().isOk()));
+
+        String access = auth.get("accessToken").asText();
+        String refresh = auth.get("refreshToken").asText();
+        assertThat(access).isNotBlank();
+        assertThat(refresh).isNotBlank();
+        assertThat(auth.get("refreshExpiresInMs").asLong()).isGreaterThan(auth.get("expiresInMs").asLong());
+
+        // Erişim jetonu korumalı uçta çalışır
+        mvc.perform(auth(get("/api/owner/business"), access)).andExpect(status().isOk());
+
+        // Yenileme jetonu korumalı uçta ÇALIŞMAZ
+        mvc.perform(auth(get("/api/owner/business"), refresh)).andExpect(status().isUnauthorized());
+
+        // Yenileme ucu yeni bir çift verir
+        JsonNode renewed = read(mvc.perform(post("/api/auth/refresh").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"refreshToken\":\"" + refresh + "\"}"))
+                .andExpect(status().isOk()));
+        String newAccess = renewed.get("accessToken").asText();
+        assertThat(newAccess).isNotBlank();
+        assertThat(renewed.get("refreshToken").asText()).isNotBlank();
+        mvc.perform(auth(get("/api/owner/business"), newAccess)).andExpect(status().isOk());
+
+        // Bozuk jeton reddedilir
+        mvc.perform(post("/api/auth/refresh").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"refreshToken\":\"bozuk.jeton.degeri\"}"))
+                .andExpect(status().isBadRequest());
+    }
+
     private String login(String email) throws Exception {
         return login(email, "123456");
     }

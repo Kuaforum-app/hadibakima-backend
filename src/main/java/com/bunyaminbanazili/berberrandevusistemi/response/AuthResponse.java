@@ -8,8 +8,11 @@ import java.time.LocalDate;
  */
 public record AuthResponse(
         String accessToken,
+        /** Erişim jetonu süresi dolunca POST /api/auth/refresh ile yenilenir (daha uzun ömürlü). */
+        String refreshToken,
         String tokenType,
         long expiresInMs,
+        long refreshExpiresInMs,
         String role,
         Long staffId,
         Long businessId,

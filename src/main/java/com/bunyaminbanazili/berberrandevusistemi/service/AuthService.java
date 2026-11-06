@@ -14,10 +14,12 @@ import com.bunyaminbanazili.berberrandevusistemi.request.RegisterBusinessRequest
 import com.bunyaminbanazili.berberrandevusistemi.config.AppProperties;
 import com.bunyaminbanazili.berberrandevusistemi.response.AuthResponse;
 import com.bunyaminbanazili.berberrandevusistemi.security.CustomUserDetails;
+import com.bunyaminbanazili.berberrandevusistemi.security.CustomUserDetailsService;
 import com.bunyaminbanazili.berberrandevusistemi.security.JwtTokenProvider;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -39,13 +41,16 @@ public class AuthService {
     private final AppProperties props;
     private final AccountCodeService codes;
     private final StaffRepository staffRepository;
+    private final CustomUserDetailsService userDetailsService;
 
     public AuthService(AuthenticationManager authenticationManager, JwtTokenProvider jwtTokenProvider,
                        PanelAccess access, PasswordEncoder passwordEncoder, Clock clock,
                        OnboardingService onboardingService, AppProperties props,
-                       AccountCodeService codes, StaffRepository staffRepository) {
+                       AccountCodeService codes, StaffRepository staffRepository,
+                       CustomUserDetailsService userDetailsService) {
         this.codes = codes;
         this.staffRepository = staffRepository;
+        this.userDetailsService = userDetailsService;
         this.onboardingService = onboardingService;
         this.props = props;
         this.authenticationManager = authenticationManager;
@@ -63,12 +68,52 @@ public class AuthService {
         String token = jwtTokenProvider.generateToken(user);
 
         if (user.isAdmin()) {
-            return new AuthResponse(token, "Bearer", jwtTokenProvider.getExpirationMs(), user.getRole(),
+            return new AuthResponse(token, jwtTokenProvider.generateRefreshToken(user), "Bearer",
+                    jwtTokenProvider.getExpirationMs(), jwtTokenProvider.getRefreshExpirationMs(), user.getRole(),
                     null, null, "Platform Yöneticisi", null, null, null, true, false, true, null);
         }
         Staff staff = access.currentStaff(user);
         Business b = staff.getBusiness();
-        return new AuthResponse(token, "Bearer", jwtTokenProvider.getExpirationMs(), user.getRole(),
+        return new AuthResponse(token, jwtTokenProvider.generateRefreshToken(user), "Bearer",
+                jwtTokenProvider.getExpirationMs(), jwtTokenProvider.getRefreshExpirationMs(), user.getRole(),
+                staff.getId(), b.getId(), staff.getFullName(), b.getName(), b.getSlug(),
+                b.getSubscriptionEndsAt(), b.isOpenForBooking(LocalDate.now(clock)), b.isTrial(),
+                staff.isEmailVerified(), b.isPublished());
+    }
+
+    /**
+     * Süresi dolmuş erişim jetonunu yeniler.
+     *
+     * <p>Yenileme jetonu yalnız burada kabul edilir ({@code typ=refresh}); korumalı uçlarda
+     * erişim jetonu yerine kullanılamaz. Kullanıcı bu arada pasife alınmış, silinmiş veya
+     * şifresi değişmişse yenileme reddedilir — aksi halde iptal edilmiş bir oturum 90 gün
+     * boyunca canlı kalırdı.</p>
+     */
+    @Transactional(readOnly = true)
+    public AuthResponse refresh(String refreshToken) {
+        String email = jwtTokenProvider.validateRefreshAndGetUsername(refreshToken)
+                .orElseThrow(() -> new BadRequestException("Yenileme jetonu geçersiz veya süresi dolmuş; tekrar giriş yapın"));
+
+        CustomUserDetails user;
+        try {
+            user = (CustomUserDetails) userDetailsService.loadUserByUsername(email);
+        } catch (UsernameNotFoundException e) {
+            throw new BadRequestException("Yenileme jetonu geçersiz veya süresi dolmuş; tekrar giriş yapın");
+        }
+        if (!user.isEnabled()) {
+            throw new BadRequestException("Hesap artık etkin değil; tekrar giriş yapın");
+        }
+
+        String token = jwtTokenProvider.generateToken(user);
+        if (user.isAdmin()) {
+            return new AuthResponse(token, jwtTokenProvider.generateRefreshToken(user), "Bearer",
+                    jwtTokenProvider.getExpirationMs(), jwtTokenProvider.getRefreshExpirationMs(), user.getRole(),
+                    null, null, "Platform Yöneticisi", null, null, null, true, false, true, null);
+        }
+        Staff staff = access.currentStaff(user);
+        Business b = staff.getBusiness();
+        return new AuthResponse(token, jwtTokenProvider.generateRefreshToken(user), "Bearer",
+                jwtTokenProvider.getExpirationMs(), jwtTokenProvider.getRefreshExpirationMs(), user.getRole(),
                 staff.getId(), b.getId(), staff.getFullName(), b.getName(), b.getSlug(),
                 b.getSubscriptionEndsAt(), b.isOpenForBooking(LocalDate.now(clock)), b.isTrial(),
                 staff.isEmailVerified(), b.isPublished());
@@ -171,7 +216,9 @@ public class AuthService {
     /** Mevcut token'la güncel oturum bilgisini döner (doğrulamadan sonra uygulama ekranı yenilesin). */
     private AuthResponse sessionFor(Staff staff, String accessToken) {
         Business b = staff.getBusiness();
-        return new AuthResponse(accessToken, "Bearer", jwtTokenProvider.getExpirationMs(),
+        // Yenileme jetonu burada üretilmez: istemci elindeki jetonu korur (null = değişmedi).
+        return new AuthResponse(accessToken, null, "Bearer",
+                jwtTokenProvider.getExpirationMs(), jwtTokenProvider.getRefreshExpirationMs(),
                 staff.isOwner() ? CustomUserDetails.OWNER : CustomUserDetails.STAFF,
                 staff.getId(), b.getId(), staff.getFullName(), b.getName(), b.getSlug(),
                 b.getSubscriptionEndsAt(), b.isOpenForBooking(LocalDate.now(clock)), b.isTrial(),

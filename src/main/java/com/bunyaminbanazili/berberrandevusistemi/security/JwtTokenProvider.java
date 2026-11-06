@@ -14,22 +14,44 @@ import java.util.Optional;
 @Component
 public class JwtTokenProvider {
 
+    /** Token türü ayrımı: yenileme jetonu erişim jetonu olarak kullanılamaz. */
+    private static final String TYPE_CLAIM = "typ";
+    private static final String TYPE_ACCESS = "access";
+    private static final String TYPE_REFRESH = "refresh";
+
     private final SecretKey key;
     private final long expirationMs;
+    private final long refreshExpirationMs;
 
     public JwtTokenProvider(@Value("${jwt.secret}") String secret,
-                            @Value("${jwt.expiration}") long expirationMs) {
+                            @Value("${jwt.expiration}") long expirationMs,
+                            @Value("${jwt.refresh-expiration:7776000000}") long refreshExpirationMs) {
         this.key = Keys.hmacShaKeyFor(Decoders.BASE64.decode(secret));
         this.expirationMs = expirationMs;
+        this.refreshExpirationMs = refreshExpirationMs;
     }
 
     public String generateToken(CustomUserDetails user) {
+        return build(user, expirationMs, TYPE_ACCESS);
+    }
+
+    /**
+     * Yenileme jetonu: erişim jetonundan daha uzun ömürlüdür ve yalnız
+     * {@code POST /api/auth/refresh} ucunda kabul edilir. {@code typ} talebi sayesinde
+     * çalınmış bir yenileme jetonu korumalı uçlarda doğrudan kullanılamaz.
+     */
+    public String generateRefreshToken(CustomUserDetails user) {
+        return build(user, refreshExpirationMs, TYPE_REFRESH);
+    }
+
+    private String build(CustomUserDetails user, long ttlMs, String type) {
         Date now = new Date();
         var builder = Jwts.builder()
                 .subject(user.getUsername())
                 .claim("role", user.getRole())
+                .claim(TYPE_CLAIM, type)
                 .issuedAt(now)
-                .expiration(new Date(now.getTime() + expirationMs));
+                .expiration(new Date(now.getTime() + ttlMs));
         if (user.getStaffId() != null) builder.claim("staffId", user.getStaffId());
         if (user.getBusinessId() != null) builder.claim("businessId", user.getBusinessId());
         return builder.signWith(key).compact();
@@ -37,6 +59,24 @@ public class JwtTokenProvider {
 
     public long getExpirationMs() {
         return expirationMs;
+    }
+
+    public long getRefreshExpirationMs() {
+        return refreshExpirationMs;
+    }
+
+    /**
+     * Yalnız yenileme jetonunu kabul eder; erişim jetonu verilirse boş döner.
+     * Böylece erişim jetonuyla süresiz yenileme zinciri kurulamaz.
+     */
+    public Optional<String> validateRefreshAndGetUsername(String token) {
+        try {
+            var claims = Jwts.parser().verifyWith(key).build().parseSignedClaims(token).getPayload();
+            if (!TYPE_REFRESH.equals(claims.get(TYPE_CLAIM, String.class))) return Optional.empty();
+            return Optional.ofNullable(claims.getSubject());
+        } catch (JwtException | IllegalArgumentException e) {
+            return Optional.empty();
+        }
     }
 
     /** Doğrulanmış token içeriği. */
@@ -47,6 +87,8 @@ public class JwtTokenProvider {
     public Optional<TokenInfo> parse(String token) {
         try {
             var claims = Jwts.parser().verifyWith(key).build().parseSignedClaims(token).getPayload();
+            // Yenileme jetonu erişim kapısından geçemez
+            if (TYPE_REFRESH.equals(claims.get(TYPE_CLAIM, String.class))) return Optional.empty();
             if (claims.getSubject() == null) return Optional.empty();
             Date iat = claims.getIssuedAt();
             return Optional.of(new TokenInfo(claims.getSubject(), iat == null ? null : iat.toInstant()));
@@ -55,11 +97,17 @@ public class JwtTokenProvider {
         }
     }
 
-    /** Token geçerliyse e-postayı döner; süresi dolmuş/bozuk ise boş döner (istisna fırlatmaz). */
+    /**
+     * Token geçerliyse e-postayı döner; süresi dolmuş/bozuk ise boş döner (istisna fırlatmaz).
+     * <p><b>Yenileme jetonu ({@code typ=refresh}) burada REDDEDİLİR:</b> aksi halde 90 gün
+     * ömürlü bir yenileme jetonu 30 günlük erişim jetonu yerine korumalı uçlarda kullanılabilir,
+     * yani erişim jetonunun kısa ömrü anlamsızlaşırdı.
+     */
     public Optional<String> validateAndGetUsername(String token) {
         try {
-            return Optional.ofNullable(Jwts.parser().verifyWith(key).build()
-                    .parseSignedClaims(token).getPayload().getSubject());
+            var claims = Jwts.parser().verifyWith(key).build().parseSignedClaims(token).getPayload();
+            if (TYPE_REFRESH.equals(claims.get(TYPE_CLAIM, String.class))) return Optional.empty();
+            return Optional.ofNullable(claims.getSubject());
         } catch (JwtException | IllegalArgumentException e) {
             return Optional.empty();
         }
