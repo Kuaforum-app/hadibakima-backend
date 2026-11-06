@@ -4,7 +4,7 @@ Tek sunucu, tek alan adı. Sunucuda üç parça çalışır (Docker Compose):
 
 ```
 İnternet ──443──▶ Caddy (HTTPS sertifikası + PWA dosyaları)
-                    ├── /api/*, /uploads/*  ─▶ backend (Spring Boot, 8080)  ─▶ MySQL
+                    ├── /api/*, /uploads/*  ─▶ backend (Spring Boot, 8080)  ─▶ PostgreSQL 17
                     ├── /b/* (WhatsApp/Instagram botları) ─▶ backend link önizlemesi
                     └── diğer her şey ─▶ PWA (müşteri sayfası)
 ```
@@ -16,7 +16,7 @@ Mobil uygulama da aynı adrese (`https://ALANADI`) bağlanır.
 ## 0. Önce bilgisayarında
 
 1. `mvnw clean test` → hepsi geçmeli.
-2. `tools\dogrula.bat` → MySQL ile açılıp duman testi geçmeli.
+2. `tools\dogrula.bat` → PostgreSQL ile açılıp duman testi geçmeli.
 3. Kod bir git deposundaysa (GitHub/GitLab, **özel/private** depo) sunucuya `git clone` ile çekmek en kolayı. Değilse iki klasörü (backend ve `berberim-web`) WinSCP ile sunucuya kopyalayabilirsin (`target`, `node_modules`, `uploads` klasörlerini kopyalama).
 
 ## 1. Alan adı
@@ -26,7 +26,7 @@ Mobil uygulama da aynı adrese (`https://ALANADI`) bağlanır.
 
 ## 2. Sunucu (VPS)
 
-- **Ubuntu 24.04 LTS**, en az **2 vCPU / 4 GB RAM / 40 GB disk** (Java + MySQL birlikte; 2 GB RAM sıkışık olur).
+- **Ubuntu 24.04 LTS**, en az **2 vCPU / 4 GB RAM / 40 GB disk** (Java + PostgreSQL birlikte; 2 GB RAM sıkışık olur).
 - **Konum ve KVKK:** Sunucu Türkiye'deyse müşteri verisinin saklanması yurt dışına aktarım sayılmaz. Yurt dışında bir sunucu (örn. Almanya) seçersen bu, KVKK m.9 kapsamında yurt dışı aktarımdır: sağlayıcıyla standart sözleşme imzalanması ve 5 iş günü içinde Kurum'a bildirilmesi gerekir. Kararı avukatınla birlikte ver; seçtiğin ülkeyi `.env`'de `LEGAL_HOSTING_COUNTRY` olarak yaz (gizlilik metni buna göre değişir).
 - DNS panelinde iki **A kaydı** ekle (değer: sunucunun IP adresi):
   - `@` → `SUNUCU_IP`
@@ -85,7 +85,7 @@ Rastgele değerleri üret ve yapıştır:
 ```bash
 openssl rand -base64 48   # JWT_SECRET
 openssl rand -base64 24   # DB_PASSWORD
-openssl rand -base64 24   # DB_ROOT_PASSWORD
+openssl rand -base64 24   # DB_PASSWORD
 ```
 
 - `ADMIN_PASSWORD` en az 12 karakter.
@@ -146,7 +146,7 @@ Dışarıdaki kopyalar 30 gün tutulur. Yedeklerde müşteri verisi olduğu içi
 Geri yükleme (deneme için):
 
 ```bash
-gunzip -c yedekler/db-YYYYMMDD-HHMM.sql.gz | docker compose exec -T db sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" "$MYSQL_DATABASE"'
+gunzip -c yedekler/db-YYYYMMDD-HHMM.sql.gz | docker compose exec -T db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
 ```
 
 ## 10. Güncelleme

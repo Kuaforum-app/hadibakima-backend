@@ -343,12 +343,12 @@ Abonelik/deneme bitince: vitrin açık kalır ama `bookingOpen=false`, online ve
 
 **Geliştirme:** `tools\dogrula.bat` (dev profiliyle açar). Elle açmak için `SPRING_PROFILES_ACTIVE=dev` verin, örn. PowerShell'de:
 `$env:SPRING_PROFILES_ACTIVE='dev'; .\mvnw.cmd spring-boot:run`
-1. MySQL çalışıyor olsun. Dev profili `db_berberim_dev` veritabanını kullanır; yoksa oluşturulur. (`db_berberim` ve `db_randevu_v3` eski denemelerden kalmıştır, silinebilir.)
+1. PostgreSQL 17 çalışıyor olsun. Dev profili `berberim_dev` veritabanını kullanır. Yerelde `toolseritabani-baslat.bat` ile açılır (Docker gerekmez); Docker tercih edilirse `docker compose -f docker-compose.dev.yml up -d db`.
 2. **Şemayı Flyway kurar** (`src/main/resources/db/migration/V1__baslangic_semasi.sql`). Hibernate artık tablo değiştirmez. Yeni alan/tablo gerekince `V2__aciklama.sql` gibi yeni dosya eklenir; çalışmış dosyalar asla değiştirilmez.
    Eski `db_randevu_v3` (Hibernate'in kurduğu) artık kullanılmaz, silinebilir.
 3. Dev profilinde örnek işletme oluşur: `usta-berber` · sahip `owner@demo.com` / `123456` · berber `mehmet@demo.com` / `123456` · yönetici `admin@randevu.app` / `admin12345`.
 4. `MAIL_HOST` verilmezse doğrulama/sıfırlama kodları e-postayla gitmez, **backend günlüğüne yazılır** (`[E-POSTA KAPALI …]` satırı).
-5. Testler: `mvnw test` (H2 bellek içi veritabanı, Flyway betikleri aynen çalışır; MySQL gerekmez).
+5. Testler: `mvnw test` (H2 bellek içi veritabanı, `MODE=PostgreSQL`; Flyway betikleri aynen çalışır, PostgreSQL kurulu olması gerekmez).
 
 **Canlı kurulum (sunucu, alan adı, HTTPS, yedek): `deploy/KURULUM.md`.** Profil vermeyin (ya da `prod`). `application.properties` içinde hiçbir gizli değer yoktur; aşağıdaki değişkenler zorunludur.
 Uygulama açılırken `StartupSafetyCheck` denetler: geliştirme JWT anahtarı, kısa/varsayılan yönetici şifresi, açık `SEED_DEMO`, `MAIL_HOST` eksikliği veya `https` olmayan `PUBLIC_BASE_URL` varsa **açılmaz** ve neyin düzeltileceğini yazar.
@@ -357,7 +357,7 @@ Uygulama açılırken `StartupSafetyCheck` denetler: geliştirme JWT anahtarı, 
 
 | Değişken | Açıklama |
 |---|---|
-| `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` | MySQL bağlantısı (zorunlu), örn. `jdbc:mysql://localhost:3306/berberim?serverTimezone=Europe/Istanbul` |
+| `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` | PostgreSQL bağlantısı (zorunlu), örn. `jdbc:postgresql://localhost:5432/berberim` |
 | `JWT_SECRET` | base64, en az 32 byte, **gizli** (zorunlu). Üret: `openssl rand -base64 48` |
 | `PUBLIC_BASE_URL` | PWA adresi, QR bunu gösterir (örn. `https://randevu.app`) |
 | `CORS_ORIGINS` | PWA adres(ler)i, virgülle |

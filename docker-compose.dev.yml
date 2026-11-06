@@ -1,0 +1,31 @@
+# Yerel geliştirme veritabanı: PostgreSQL 17 (Docker).
+# Kullanım (repo kökünde):
+#   docker compose -f docker-compose.dev.yml up -d     -> veritabanını aç
+#   docker compose -f docker-compose.dev.yml down      -> kapat (veri kalır)
+#   docker compose -f docker-compose.dev.yml down -v   -> kapat ve veriyi sil
+# Backend dev profili varsayılan olarak buraya bağlanır: jdbc:postgresql://localhost:5432/berberim_dev
+name: berberim-dev
+
+services:
+  db:
+    image: postgres:17-alpine
+    container_name: berberim-dev-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DB_NAME:-berberim_dev}
+      POSTGRES_USER: ${DB_USERNAME:-berberim}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-berberim}
+      TZ: Europe/Istanbul
+      PGTZ: Europe/Istanbul
+    ports:
+      - "${DB_PORT:-5432}:5432"
+    volumes:
+      - berberim_dev_pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+volumes:
+  berberim_dev_pg:

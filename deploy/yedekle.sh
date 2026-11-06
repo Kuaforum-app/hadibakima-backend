@@ -10,7 +10,7 @@ set -a; . ./.env; set +a
 STAMP=$(date +%Y%m%d-%H%M)
 mkdir -p yedekler
 
-docker compose exec -T db sh -c 'exec mysqldump --single-transaction --routines --no-tablespaces -uroot -p"$MYSQL_ROOT_PASSWORD" "$MYSQL_DATABASE"' \
+docker compose exec -T db sh -c 'exec pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" --no-owner --no-privileges' \
   | gzip > "yedekler/db-$STAMP.sql.gz"
 
 docker run --rm -v berberim_uploads:/u:ro -v "$PWD/yedekler:/b" alpine \
