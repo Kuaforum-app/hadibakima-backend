@@ -36,7 +36,9 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler({ResourceAlreadyExistsException.class, ConflictException.class})
     public ResponseEntity<ApiErrorResponse> conflict(RuntimeException ex) {
-        return build(HttpStatus.CONFLICT, ex.getMessage());
+        String errorCode = ex instanceof ConflictException c ? c.getErrorCode() : null;
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(new ApiErrorResponse(HttpStatus.CONFLICT.value(), ex.getMessage(), errorCode));
     }
 
     @ExceptionHandler({BadRequestException.class, IllegalArgumentException.class})
@@ -72,7 +74,7 @@ public class GlobalExceptionHandler {
                 .forEach(fe -> errors.putIfAbsent(fe.getField(), fe.getDefaultMessage()));
         String first = errors.values().stream().findFirst().orElse("Geçersiz istek");
         return ResponseEntity.badRequest()
-                .body(new ApiErrorResponse(HttpStatus.BAD_REQUEST.value(), first, errors));
+                .body(new ApiErrorResponse(HttpStatus.BAD_REQUEST.value(), first, null, errors));
     }
 
     @ExceptionHandler({HttpMessageNotReadableException.class, MethodArgumentTypeMismatchException.class,

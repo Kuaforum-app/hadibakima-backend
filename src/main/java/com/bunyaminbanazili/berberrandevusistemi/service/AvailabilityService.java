@@ -92,9 +92,39 @@ public class AvailabilityService {
         return result;
     }
 
-    /** Sadece çakışma kontrolü (çalışma saatine bakmaz). Manuel randevu ve taşıma için. */
+    /**
+     * Randevu bu aralığa konabilir mi? Çakışma + ÇALIŞMA SAATİ + kapalı gün kontrolü.
+     *
+     * <p><b>Neden çalışma saati de burada:</b> bu metot üç ayrı yoldan çağrılıyor — manuel ekleme
+     * ({@code createManual}), onay ({@code approve}) ve taşıma ({@code reschedule}). Yalnız çakışmaya
+     * bakıldığında berber kapalı güne (ör. Pazar) veya gece 03:00'e randevu onaylayabiliyor, müşteriye
+     * de "onaylandı" SMS'i gidiyordu. {@link #freeSlots} pencereyi zaten kontrol ediyordu; bu metot
+     * etmediği için delik açıktı. Pencere kontrolü tek yerde olunca üç yol birden kapanır.
+     *
+     * @param excludeAppointmentId taşınan randevunun kendisi (yoksa null)
+     */
     @Transactional(readOnly = true)
     public boolean isFree(Staff staff, LocalDateTime start, LocalDateTime end, Long excludeAppointmentId) {
+        Optional<Window> window = workingWindow(staff, start.toLocalDate());
+        if (window.isEmpty()) return false; // kapalı gün / izinli gün / tanımsız saat
+        Window w = window.get();
+        if (start.isBefore(w.open()) || end.isAfter(w.close())) return false; // pencere dışına taşıyor
+        return busyIntervals(staff, start, end, excludeAppointmentId).isEmpty();
+    }
+
+    /**
+     * Yalnız çakışmaya bakar; çalışma penceresini (açılış/kapanış, kapalı gün, izin) DENETLEMEZ.
+     *
+     * <p><b>Nerede kullanılır:</b> yalnız {@code createManual} — berberin dükkâna gelmiş müşteriyi
+     * sonradan kayda geçirmesi. Mesai bittikten sonra (ör. 21:00) ya da kapalı günde gelen müşteri
+     * gerçek hayatta olur; bunu reddetmek berberin kasasını/defterini tutmasını engeller.
+     *
+     * <p><b>Nerede KULLANILMAZ:</b> onay ({@code approve}), taşıma ({@code reschedule}), durum geri
+     * alma ({@code updateStatus→CONFIRMED}). O üç yol müşteriye "onaylandı" SMS'i gönderdiği için
+     * pencere kontrolü orada zorunludur — {@link #isFree} kullanılmalı.
+     */
+    @Transactional(readOnly = true)
+    public boolean isFreeIgnoringWorkingWindow(Staff staff, LocalDateTime start, LocalDateTime end, Long excludeAppointmentId) {
         return busyIntervals(staff, start, end, excludeAppointmentId).isEmpty();
     }
 

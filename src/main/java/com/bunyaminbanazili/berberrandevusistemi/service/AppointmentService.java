@@ -144,7 +144,7 @@ public class AppointmentService {
                 .filter(s -> availability.freeSlots(s, start.toLocalDate(), REQUEST_MINUTES, null).contains(start.toLocalTime()))
                 .min(Comparator.comparingInt(s -> appointmentRepository
                         .findOverlapping(s.getId(), start, end, List.of(AppointmentStatus.PENDING)).size()))
-                .orElseThrow(() -> new ConflictException("Seçilen saat artık müsait değil, lütfen başka bir saat seçin"));
+                .orElseThrow(() -> ConflictException.slotTaken("Seçilen saat artık müsait değil, lütfen başka bir saat seçin"));
 
         boolean anyStaff = req.staffId() == null;
         // "Fark etmez": istek işletme sahibine düşer, onaylarken berberi o seçer (çalışanlar bu isteği görmez)
@@ -211,8 +211,10 @@ public class AppointmentService {
         LocalDateTime end = start.plusMinutes(duration);
 
         Staff staff = staffRepository.findByIdForUpdate(target.getId()).orElseThrow();
-        if (!availability.isFree(staff, start, end, null)) {
-            throw new ConflictException("Bu saatte başka bir randevu veya kapalı saat var");
+        // Elle kayıt mesai dışında da yapılabilir (dükkâna gelmiş müşterinin deftere işlenmesi).
+        // Pencere kontrolü yalnız müşteriye SMS giden yollarda (approve/reschedule) uygulanır.
+        if (!availability.isFreeIgnoringWorkingWindow(staff, start, end, null)) {
+            throw ConflictException.slotTaken("Bu saatte başka bir randevu veya kapalı saat var");
         }
         Appointment a = newAppointment(b, staff, services, start, duration, price);
         a.setCustomerName(req.customerName().trim());
@@ -233,6 +235,21 @@ public class AppointmentService {
             throw new BadRequestException(a.getStatus() + " durumundaki randevu " + status + " yapılamaz");
         }
         AppointmentStatus before = a.getStatus();
+        if (status == AppointmentStatus.CONFIRMED) {
+            /*
+             * "Yanlış işaretledim, geri alayım" (COMPLETED/NO_SHOW → CONFIRMED): bu saat arada
+             * başkasına verilmiş olabilir. Kontrol yapılmadan geri alınırsa aynı saate İKİ onaylı
+             * randevu yazılır ve berber iki müşteriyi aynı saate çağırır.
+             *
+             * SIRA ÖNEMLİ: önce satır kilidi (findByIdForUpdate), sonra çakışma kontrolü.
+             * Ters sırada iki eşzamanlı istek birbirini görmeden geçer.
+             */
+            Staff staff = staffRepository.findByIdForUpdate(a.getStaff().getId()).orElseThrow();
+            if (!availability.isFree(staff, a.getStartTime(), a.getEndTime(), a.getId())) {
+                throw ConflictException.slotTaken(
+                        "Bu saat artık dolu (başka randevu, izin veya kapalı saat); randevu onaylı duruma alınamaz");
+            }
+        }
         a.setStatus(status);
         if (status == AppointmentStatus.CANCELED && a.getStartTime().isAfter(LocalDateTime.now(clock))) {
             if (before == AppointmentStatus.PENDING) sms.rejected(a, null);
@@ -264,7 +281,7 @@ public class AppointmentService {
         // Satır kilidi: aynı berberde iki isteğin aynı anda çakışacak şekilde onaylanmasını engeller
         Staff staff = staffRepository.findByIdForUpdate(target.getId()).orElseThrow();
         if (!availability.isFree(staff, start, end, a.getId())) {
-            throw new ConflictException("Bu saat aralığında onaylı başka bir randevu veya kapalı saat var");
+            throw ConflictException.slotTaken("Bu saat aralığında onaylı başka bir randevu veya kapalı saat var");
         }
         Long previousStaffId = a.getStaff().getId();
         a.setStaff(staff);
@@ -312,7 +329,7 @@ public class AppointmentService {
         LocalDateTime end = start.plusMinutes(a.getDurationMinutes());
         Staff staff = staffRepository.findByIdForUpdate(target.getId()).orElseThrow();
         if (!availability.isFree(staff, start, end, a.getId())) {
-            throw new ConflictException("Bu saatte başka bir randevu veya kapalı saat var");
+            throw ConflictException.slotTaken("Bu saatte başka bir randevu veya kapalı saat var");
         }
         boolean moved = !start.equals(a.getStartTime());
         Long previousStaffId = a.getStaff().getId();
@@ -448,9 +465,20 @@ public class AppointmentService {
         return map.entrySet().stream().map(e -> new SlotResponse(e.getKey(), e.getValue())).toList();
     }
 
+    /**
+     * Müşteri bu randevuyu online iptal edebilir mi?
+     *
+     * <p>{@code cancelMinHours} ("son 2 saat içinde iptal edilemez") yalnız ONAYLANMIŞ randevu için
+     * anlamlıdır: kural, berberin son anda boş kalmasını önlemek için var. Onay bekleyen (PENDING)
+     * istek saati zaten kilitlemiyor — bu yüzden müşteri saatine 1 saat kala da isteğini geri
+     * çekebilmeli. Eskiden kural PENDING'e de uygulanıyordu; müşteri vazgeçtiği isteği iptal
+     * edemiyor, istek zaman aşımıyla otomatik düşüyor ve müşteri "işletme yanıt vermedi" görüyordu.
+     */
     private boolean isCancellable(Appointment a) {
-        return a.getStatus().isActive()
-                && a.getStartTime().isAfter(LocalDateTime.now(clock).plusHours(props.cancelMinHours()));
+        if (!a.getStatus().isActive()) return false;
+        LocalDateTime now = LocalDateTime.now(clock);
+        if (a.getStatus() == AppointmentStatus.PENDING) return a.getStartTime().isAfter(now);
+        return a.getStartTime().isAfter(now.plusHours(props.cancelMinHours()));
     }
 
     private boolean withinBookingWindow(LocalDate date) {
