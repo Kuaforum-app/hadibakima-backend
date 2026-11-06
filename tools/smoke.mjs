@@ -1,4 +1,4 @@
-// Uçtan uca duman testi: ÇALIŞAN backend'e (MySQL dahil) gerçek HTTP istekleri atar.
+// Uçtan uca duman testi: ÇALIŞAN backend'e (PostgreSQL dahil) gerçek HTTP istekleri atar.
 //
 //   node tools/smoke.mjs                      -> http://localhost:8080
 //   node tools/smoke.mjs http://192.168.1.20:8080

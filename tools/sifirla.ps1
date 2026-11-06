@@ -1,6 +1,6 @@
-﻿# GELISTIRME: veritabanini (db_berberim_dev) sifirlar. Sadece isletme sahibi Ahmet (owner@demo.com)
+﻿# GELISTIRME: veritabanini (berberim_dev) sifirlar. Sadece isletme sahibi Ahmet (owner@demo.com)
 # ve "Usta Berber" isletmesi kalir; isletme profili, hizmetler, calisanlar, randevular, davetler silinir.
-# Sonra backend (MySQL ile) ve PWA acilir; uygulamayi sifirdan sahip gozuyle deneyebilirsiniz.
+# Sonra backend (PostgreSQL ile) ve PWA acilir; uygulamayi sifirdan sahip gozuyle deneyebilirsiniz.
 #
 # Kullanim: tools\sifirla.bat dosyasina cift tiklayin. Kapatmak icin pencerede Enter'a basin.
 # NOT: Bu islem GERI ALINAMAZ. Canli sunucuda calismaz (sadece dev profili).
@@ -38,7 +38,7 @@ function Stop-Port([int]$port) {
 }
 
 Write-Host ''
-Write-Host 'VERITABANI SIFIRLAMA (db_berberim_dev)' -ForegroundColor Yellow
+Write-Host 'VERITABANI SIFIRLAMA (berberim_dev)' -ForegroundColor Yellow
 Write-Host "Kalacak: $Owner ve isletmesi (ad, link, abonelik, giris sifresi)." -ForegroundColor Yellow
 Write-Host 'Silinecek: diger isletmeler, calisanlar, hizmetler, randevular, davetler, fotograf listeleri, isletme bilgileri.' -ForegroundColor Yellow
 $ans = Read-Host 'Devam edilsin mi? (E/H)'

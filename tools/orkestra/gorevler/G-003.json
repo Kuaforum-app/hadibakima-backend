@@ -1,0 +1,31 @@
+{
+  "id": "G-003",
+  "baslik": "Bağımlılıklar, ayarlar ve yerel PostgreSQL (Docker)",
+  "model": "glm",
+  "durum": "onaylandi",
+  "aciklama": "1) pom.xml: com.mysql:mysql-connector-j yerine org.postgresql:postgresql (scope runtime); org.flywaydb:flyway-mysql yerine org.flywaydb:flyway-database-postgresql. Sürüm yazma (Spring Boot BOM yönetir). Başka hiçbir şeyi değiştirme. 2) application-dev.properties: datasource varsayılanı jdbc:postgresql://localhost:5432/berberim_dev, kullanıcı berberim, şifre berberim; ${DB_URL:...} biçimiyle ortam değişkeniyle ezilebilir kalsın; MySQL'e özgü ayar varsa kaldır. 3) src/test/resources/application.properties: H2 URL'i jdbc:h2:mem:test-${random.uuid};MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH;DB_CLOSE_DELAY=-1 yap; MySQL'e özgü dialect/ayar varsa PostgreSQL karşılığıyla değiştir. 4) Repo köküne yeni docker-compose.dev.yml: sadece 'db' servisi; image postgres:17-alpine; container_name berberim-dev-db; restart unless-stopped; POSTGRES_DB=berberim_dev, POSTGRES_USER=berberim, POSTGRES_PASSWORD=berberim, TZ=Europe/Istanbul; ports '5432:5432'; isimli volume berberim_dev_pg -> /var/lib/postgresql/data; healthcheck pg_isready -U berberim -d berberim_dev. Başına Türkçe kısa kullanım yorumu: docker compose -f docker-compose.dev.yml up -d",
+  "baglam": [
+    "backend:pom.xml",
+    "backend:src/main/resources/application-dev.properties",
+    "backend:src/test/resources/application.properties"
+  ],
+  "cikti": [
+    "backend:pom.xml",
+    "backend:src/main/resources/application-dev.properties",
+    "backend:src/test/resources/application.properties",
+    "backend:docker-compose.dev.yml"
+  ],
+  "kurallar": [
+    "Veritabanı artık PostgreSQL 17. Testler H2 2.x ile MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE altında çalışıyor; yazdığın SQL ikisinde de çalışmalı.",
+    "Tablo ve kolon adlarını, anlamlarını DEĞİŞTİRME.",
+    "Yeni bağımlılık ekleme (görev açıkça istemedikçe).",
+    "pom.xml'in geri kalanını harfi harfine koru."
+  ],
+  "kabul": [
+    "pom.xml'de mysql geçmiyor, postgresql ve flyway-database-postgresql var",
+    "Geliştirme profili localhost:5432/berberim_dev'e bağlanır",
+    "docker-compose.dev.yml geçerli YAML"
+  ],
+  "kabul_notu": "pom.xml: flyway-database-postgresql + org.postgresql:postgresql (runtime). application-dev.properties: jdbc:postgresql://localhost:5432/berberim_dev, kullanici/sifre berberim. Test H2 URL: MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH. docker-compose.dev.yml eklendi (postgres:17-alpine, berberim-dev-db, volume berberim_dev_pg).",
+  "dogrulama": "mvn clean test: 33 test, 0 hata. Backend gercek PostgreSQL 17.11e baglandi, Flyway v4, API HTTP 200."
+}

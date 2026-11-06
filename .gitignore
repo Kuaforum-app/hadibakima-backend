@@ -41,3 +41,12 @@ uploads/
 tools/*-log.txt
 tools/dogrula-rapor.txt
 _yedek/
+
+# Duman testi / derleme / açılış günlükleri (her çalıştırmada yeniden üretilir, depoda yeri yok)
+tools/*.log
+tools/smoke-*.log
+tools/test-*.log
+
+# Orkestra: model çıktıları ve çalışma günlükleri (anahtarlar zaten proje dışında, %USERPROFILE%\.orkestra)
+tools/orkestra/sonuclar/
+tools/orkestra/*.log

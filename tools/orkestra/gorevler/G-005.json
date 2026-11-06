@@ -1,0 +1,28 @@
+{
+  "id": "G-005",
+  "baslik": "Yerel betikleri PostgreSQL + Docker'a uyarla",
+  "model": "glm",
+  "durum": "onaylandi",
+  "aciklama": "Windows PowerShell 5.1 betikleri. Yerel veritabanı artık Docker'da PostgreSQL: repo kökünde docker-compose.dev.yml (servis 'db', konteyner berberim-dev-db, port 5432, veritabanı berberim_dev, kullanıcı/şifre berberim). 1) Her iki betiğe 'Ensure-Db' fonksiyonu ekle: docker komutu yoksa ya da 'docker info' başarısızsa net Türkçe (ASCII) hata ver ('Docker Desktop kurulu degil ya da acik degil: https://www.docker.com/products/docker-desktop/') ve dur; varsa 'docker compose -f <repo>\\docker-compose.dev.yml up -d' çalıştır ve 5432 portu açılana kadar en fazla 60 sn bekle. 2) dogrula.ps1: MySQL servis kontrolü, 3306 port kontrolü, MySQL şifresi sorma ve MySQL hata ipuçlarını PostgreSQL karşılıklarıyla değiştir (port 5432; 'Connection to localhost:5432 refused' ve 'password authentication failed' kalıpları); şifre sorma kısmını kaldır. Ekran metinlerinde MySQL -> PostgreSQL; özet anahtarı '0 MySQL' -> '0 PostgreSQL'. Ensure-Db'yi backend açılmadan önce çağır. 3) baslat.ps1: backend başlatılmadan hemen önce Ensure-Db çağır. Akışı, çıktı biçimini ve ASCII yazımı (Türkçe karakter yok) koru.",
+  "baglam": [
+    "backend:tools/dogrula.ps1",
+    "backend:tools/baslat.ps1"
+  ],
+  "cikti": [
+    "backend:tools/dogrula.ps1",
+    "backend:tools/baslat.ps1"
+  ],
+  "kurallar": [
+    "Veritabanı artık PostgreSQL 17. Testler H2 2.x ile MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE altında çalışıyor; yazdığın SQL ikisinde de çalışmalı.",
+    "Tablo ve kolon adlarını, anlamlarını DEĞİŞTİRME.",
+    "Yeni bağımlılık ekleme (görev açıkça istemedikçe).",
+    "Betiklerde Türkçe karakter kullanma (mevcut ASCII stil)."
+  ],
+  "kabul": [
+    "Betiklerde MySQL ve 3306 geçmiyor",
+    "Docker yoksa anlaşılır hata, varsa db otomatik kalkıyor",
+    "PowerShell söz dizimi geçerli"
+  ],
+  "kabul_notu": "dogrula.ps1: [0] yerel PostgreSQL (D:\\pgsql17) yoksa Docker ile baslatir; [2] PostgreSQL ile acilis; DB_DOWN ipucu. sifirla.ps1 db adi berberim_dev. Yeni tools/veritabani-baslat.ps1 + .bat (Docker gerekmez).",
+  "dogrulama": "tools/dogrula.ps1 ve veritabani-baslat.ps1 PowerShell sozdizimi kontrolu (AST parse) temiz; yerel PostgreSQL baslatma elle dogrulandi."
+}

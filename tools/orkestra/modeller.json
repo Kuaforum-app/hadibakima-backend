@@ -1,0 +1,105 @@
+{
+  "_aciklama": "Orkestra model ayarları. Şu an tüm modeller EVREN (SSB, evren-llmapi.ssyz.org.tr) üzerinden; anahtarlar 'evren_llm_...'. Fiyatlar USD/1M token; EVREN ücretsiz dönemde 0. 'aday' listesindeki ilk çalışan model 'kur' sırasında seçilir. Resmi DeepSeek/Z.ai anahtarı alınırsa modelin 'saglayici' alanını 'deepseek'/'glm' yapmak yeterli.",
+  "saglayicilar": {
+    "deepseek": {
+      "taban": [
+        "https://api.deepseek.com"
+      ],
+      "anahtar": "deepseek"
+    },
+    "glm": {
+      "taban": [
+        "https://api.z.ai/api/paas/v4",
+        "https://open.bigmodel.cn/api/paas/v4"
+      ],
+      "anahtar": "glm"
+    },
+    "evren": {
+      "taban": [
+        "https://evren-llmapi.ssyz.org.tr/v1"
+      ],
+      "anahtar": [
+        "glm",
+        "deepseek",
+        "evren"
+      ]
+    }
+  },
+  "modeller": {
+    "ds-flash": {
+      "saglayici": "evren",
+      "aday": [
+        "deepseek-v4.1-flash",
+        "deepseek-v4-flash"
+      ],
+      "fiyat": {
+        "girdi": 0,
+        "cikti": 0
+      },
+      "max_cikti": 16000,
+      "guclu": "Hızlı. Toplu ve kalıp işler: test yazma, metin, yeniden adlandırma, basit refactor, SQL, dokümantasyon. Sınırlara uymayabilir; çıktısı mutlaka test edilir."
+    },
+    "ds-pro": {
+      "saglayici": "evren",
+      "aday": [
+        "deepseek-v4-pro",
+        "deepseek-v4.1-flash"
+      ],
+      "fiyat": {
+        "girdi": 0,
+        "cikti": 0
+      },
+      "max_cikti": 16000,
+      "guclu": "Mantık ve akıl yürütme: algoritma, hata analizi, backend iş kuralları, matematik/zaman hesapları."
+    },
+    "glm": {
+      "saglayici": "evren",
+      "aday": [
+        "glm-5.3",
+        "glm-5.2"
+      ],
+      "fiyat": {
+        "girdi": 0,
+        "cikti": 0
+      },
+      "max_cikti": 16000,
+      "guclu": "Amiral model: derin akıl yürütme ve kod. React/React Native ekranları, çok dosyalı özellikler, zor mantık. Daha yavaş."
+    },
+    "glm-flash": {
+      "saglayici": "evren",
+      "aday": [
+        "qwen3.8-flash-next",
+        "glm-4.7-flash"
+      ],
+      "fiyat": {
+        "girdi": 0,
+        "cikti": 0
+      },
+      "max_cikti": 8000,
+      "guclu": "En hızlı (Qwen Flash). Taslak, sınıflandırma, kısa metin."
+    },
+    "uzun": {
+      "saglayici": "evren",
+      "aday": [
+        "mimo-v2.6-pro"
+      ],
+      "fiyat": {
+        "girdi": 0,
+        "cikti": 0
+      },
+      "max_cikti": 16000,
+      "guclu": "1M bağlam: çok dosyayı birden okuyup analiz/özet çıkarma."
+    }
+  },
+  "repolar": {
+    "backend": "D:\\berber-randevu-sistemi-BACKEND",
+    "web": "D:\\berberim-web",
+    "app": "D:\\berberimapp"
+  },
+  "sinirlar": {
+    "baglam_dosya_max_kb": 60,
+    "baglam_toplam_max_kb": 400,
+    "zaman_asimi_sn": 1200,
+    "yeniden_deneme": 2
+  }
+}

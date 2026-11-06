@@ -1,4 +1,4 @@
-﻿# Tek tikla dogrulama: testler -> MySQL ile backend -> duman testi -> PWA -> tarayici.
+﻿# Tek tikla dogrulama: testler -> PostgreSQL ile backend -> duman testi -> PWA -> tarayici.
 #
 # Kullanim: tools\dogrula.bat dosyasina cift tiklayin.
 # (ya da: powershell -ExecutionPolicy Bypass -File tools\dogrula.ps1)
@@ -88,7 +88,7 @@ function Stop-Tree([int]$procId) {
 function Start-Backend {
     $log = Join-Path $Tools 'backend-log.txt'
     if (Test-Path $log) { Remove-Item $log -Force -ErrorAction SilentlyContinue }
-    # Gelistirme profili: ornek veri, bilinen sifreler, yerel MySQL (db_berberim_dev). Canlida KULLANILMAZ.
+    # Gelistirme profili: ornek veri, bilinen sifreler, Docker'daki yerel PostgreSQL (berberim_dev). Canlida KULLANILMAZ.
     $p = Start-Process -FilePath 'cmd.exe' -ArgumentList @('/c', "set SPRING_PROFILES_ACTIVE=dev&& mvnw.cmd spring-boot:run > `"$log`" 2>&1") -WorkingDirectory $Root -WindowStyle Hidden -PassThru
     $ok = $false
     for ($i = 0; $i -lt 90; $i++) {
@@ -108,8 +108,8 @@ function Start-Backend {
 function Backend-Hint([string]$log) {
     $t = ''
     if (Test-Path $log) { $t = [string](Get-Content $log -Raw -Encoding UTF8) }
-    if ($t -match 'Access denied for user') { return 'ACCESS' }
-    if ($t -match 'Communications link failure|Connection refused|Unable to obtain connection|CommunicationsException') { return 'MYSQL_DOWN' }
+    if ($t -match 'Access denied for user|password authentication failed') { return 'ACCESS' }
+    if ($t -match 'Communications link failure|Connection refused|Unable to obtain connection|CommunicationsException|Connection to .* refused') { return 'DB_DOWN' }
     if ($t -match 'Port 8080 was already in use|Address already in use') { return 'PORT' }
     return ''
 }
@@ -128,25 +128,33 @@ try {
     $nodeV = (cmd /c 'node --version 2>&1' | Select-Object -First 1)
     Say "Node   : $nodeV"
 
-    $mysqlSvc = @(Get-Service -Name '*mysql*' -ErrorAction SilentlyContinue)
-    foreach ($svc in $mysqlSvc) {
-        Say "MySQL servisi: $($svc.Name) = $($svc.Status)"
-        if ($svc.Status -ne 'Running') {
-            try {
-                Start-Service -Name $svc.Name -ErrorAction Stop
-                Say '  servis baslatildi' 'Green'
-                Start-Sleep -Seconds 4
-            } catch {
-                Say '  servis baslatilamadi (yonetici izni gerekebilir); MySQL''i elle baslatin' 'Yellow'
+    $dbUp = Port-Open 5432
+    if (-not $dbUp) {
+        $yerelPg = Join-Path $Tools 'veritabani-baslat.ps1'
+        $pgBin = 'D:\pgsql17\bin\pg_ctl.exe'
+        if ((Test-Path $yerelPg) -and (Test-Path $pgBin)) {
+            Say 'PostgreSQL kapali; yerel kurulum baslatiliyor (Docker gerekmez)...' 'Yellow'
+            & powershell -NoProfile -ExecutionPolicy Bypass -File $yerelPg | ForEach-Object { Say "  $_" }
+            $dbUp = Port-Open 5432
+        } elseif (Get-Command docker -ErrorAction SilentlyContinue) {
+            Say 'PostgreSQL kapali; Docker ile baslatiliyor (docker-compose.dev.yml)...' 'Yellow'
+            Push-Location $Root
+            cmd /c "docker compose -f docker-compose.dev.yml up -d db 2>&1" | ForEach-Object { Say "  $_" }
+            Pop-Location
+            for ($i = 0; $i -lt 30; $i++) {
+                Start-Sleep -Seconds 2
+                if (Port-Open 5432) { $dbUp = $true; break }
             }
+        } else {
+            Say 'PostgreSQL baslatilamadi: ne yerel kurulum (D:\pgsql17) ne Docker bulundu.' 'Red'
         }
     }
-    if (Port-Open 3306) {
-        Say 'MySQL 3306 portunda: ACIK' 'Green'
-        $Summary['0 MySQL'] = 'acik (3306)'
+    if ($dbUp) {
+        Say 'PostgreSQL 5432 portunda: ACIK' 'Green'
+        $Summary['0 PostgreSQL'] = 'acik (5432)'
     } else {
-        Say 'MySQL 3306 portunda KAPALI. Backend acilisi basarisiz olabilir.' 'Yellow'
-        $Summary['0 MySQL'] = 'KAPALI (3306)'
+        Say 'PostgreSQL 5432 portunda KAPALI. Backend acilisi basarisiz olabilir.' 'Yellow'
+        $Summary['0 PostgreSQL'] = 'KAPALI (5432)'
     }
 
     # ------------------------------------------------------------ [1] testler
@@ -180,7 +188,7 @@ try {
     }
 
     # ------------------------------------------------------------ [2] backend
-    Head '[2/5] Backend: MySQL ile aciliyor (yaklasik 30 sn)'
+    Head '[2/5] Backend: PostgreSQL ile aciliyor (yaklasik 30 sn)'
     if (-not (Free-Port 8080 @('java', 'javaw'))) {
         Say 'Port 8080 dolu, backend baslatilamadi.' 'Red'
         $Summary['2 Backend'] = 'BASLATILAMADI (8080 dolu)'
@@ -191,8 +199,8 @@ try {
             $hint = Backend-Hint $be.Log
             Stop-Tree $be.Proc.Id
             if ($hint -eq 'ACCESS') {
-                Say 'MySQL sifresi yanlis gorunuyor.' 'Yellow'
-                $pw = Read-Host 'MySQL root sifresi (yazarken gorunur, sadece bu pencere icin kullanilir)'
+                Say 'PostgreSQL sifresi yanlis gorunuyor (db kullanicisi / DB_PASSWORD).' 'Yellow'
+                $pw = Read-Host 'PostgreSQL sifresi (yazarken gorunur, sadece bu pencere icin kullanilir)'
                 $env:DB_PASSWORD = $pw
                 $be = Start-Backend
             }
@@ -201,13 +209,13 @@ try {
             $Started.Add($be.Proc.Id)
             $backendOk = $true
             Say "Backend ACILDI: $Api" 'Green'
-            $Summary['2 Backend'] = 'acildi (MySQL ile)'
+            $Summary['2 Backend'] = 'acildi (PostgreSQL ile)'
         } else {
             $hint = Backend-Hint $be.Log
             Stop-Tree $be.Proc.Id
             Say 'Backend ACILAMADI.' 'Red'
-            if ($hint -eq 'ACCESS') { Say '  Neden: MySQL kullanici adi/sifresi hatali (DB_PASSWORD).' 'Yellow' }
-            if ($hint -eq 'MYSQL_DOWN') { Say '  Neden: MySQL''e baglanilamiyor; MySQL calisiyor mu? (3306)' 'Yellow' }
+            if ($hint -eq 'ACCESS') { Say '  Neden: PostgreSQL kullanici adi/sifresi hatali (DB_USERNAME/DB_PASSWORD).' 'Yellow' }
+            if ($hint -eq 'DB_DOWN') { Say '  Neden: PostgreSQL''e baglanilamiyor; 5432 portu acik mi? (docker compose -f docker-compose.dev.yml up -d db)' 'Yellow' }
             if ($hint -eq 'PORT') { Say '  Neden: 8080 portu dolu.' 'Yellow' }
             Add-Block 'backend-log son 70 satir' (Tail-File $be.Log 70)
             $Summary['2 Backend'] = "ACILAMADI $hint"
@@ -215,7 +223,7 @@ try {
     }
 
     # ------------------------------------------------------------ [3] duman testi
-    Head '[3/5] Duman testi: 19 adim, gercek MySQL uzerinde'
+    Head '[3/5] Duman testi: 19 adim, gercek PostgreSQL uzerinde'
     if (-not $backendOk) {
         Say 'Backend acik olmadigi icin atlandi.' 'Yellow'
         $Summary['3 Duman testi'] = 'ATLANDI'
