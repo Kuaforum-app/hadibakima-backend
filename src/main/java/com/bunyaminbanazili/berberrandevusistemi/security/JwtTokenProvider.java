@@ -70,10 +70,21 @@ public class JwtTokenProvider {
      * Böylece erişim jetonuyla süresiz yenileme zinciri kurulamaz.
      */
     public Optional<String> validateRefreshAndGetUsername(String token) {
+        return validateRefreshAndGetInfo(token).map(TokenInfo::username);
+    }
+
+    /**
+     * Yalnız yenileme jetonunu kabul eder; erişim jetonu verilirse boş döner.
+     * Geçerliyse sahibini ve verildiği anı döner — iptal kontrolü için {@code issuedAt}
+     * gereklidir (şifre sıfırlama sonrası eski yenileme jetonları reddedilsin).
+     */
+    public Optional<TokenInfo> validateRefreshAndGetInfo(String token) {
         try {
             var claims = Jwts.parser().verifyWith(key).build().parseSignedClaims(token).getPayload();
             if (!TYPE_REFRESH.equals(claims.get(TYPE_CLAIM, String.class))) return Optional.empty();
-            return Optional.ofNullable(claims.getSubject());
+            if (claims.getSubject() == null) return Optional.empty();
+            Date iat = claims.getIssuedAt();
+            return Optional.of(new TokenInfo(claims.getSubject(), iat == null ? null : iat.toInstant()));
         } catch (JwtException | IllegalArgumentException e) {
             return Optional.empty();
         }
@@ -81,6 +92,19 @@ public class JwtTokenProvider {
 
     /** Doğrulanmış token içeriği. */
     public record TokenInfo(String username, java.time.Instant issuedAt) {
+    }
+
+    /**
+     * Token iptal edilmiş mi? Şifre sıfırlama gibi işlemlerden sonra kullanıcıya bir
+     * {@code tokensValidAfter} sınırı yazılır; bu sınırdan önce üretilmiş token'lar geçersizdir.
+     * {@code iat} saniye hassasiyetindedir; bu yüzden karşılaştırma epoch saniyesiyle yapılır.
+     * <p>Kural tek yerde tutulur: hem {@link JwtAuthenticationFilter} hem de
+     * {@code AuthService.refresh()} bu yardımcıyı çağırır.</p>
+     */
+    public static boolean iptalEdilmis(java.time.Instant verilisZamani, java.time.Instant gecerlilikBaslangici) {
+        if (gecerlilikBaslangici == null) return false;
+        if (verilisZamani == null) return true;
+        return verilisZamani.getEpochSecond() < gecerlilikBaslangici.getEpochSecond();
     }
 
     /** Token geçerliyse sahibini ve verildiği anı döner; süresi dolmuş/bozuk ise boş döner. */

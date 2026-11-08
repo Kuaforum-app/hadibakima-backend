@@ -236,6 +236,9 @@ public class AppointmentService {
         }
         AppointmentStatus before = a.getStatus();
         if (status == AppointmentStatus.CONFIRMED) {
+            // CONFIRMED'a çevirmek takvimde yeni bir taahhüt demektir: abonelik aktif olmalı.
+            // İptal / COMPLETED / NO_SHOW serbesttir; işletme aboneliği bitse de randevularını kapatabilir.
+            access.requireActiveSubscription(a.getStaff().getBusiness());
             /*
              * "Yanlış işaretledim, geri alayım" (COMPLETED/NO_SHOW → CONFIRMED): bu saat arada
              * başkasına verilmiş olabilir. Kontrol yapılmadan geri alınırsa aynı saate İKİ onaylı
@@ -266,6 +269,8 @@ public class AppointmentService {
         if (a.getStatus() != AppointmentStatus.PENDING) {
             throw new BadRequestException("Sadece onay bekleyen istekler onaylanabilir");
         }
+        // Onay, takvimde yeni bir randevu taahhüdü doğurur: abonelik aktif olmalı.
+        access.requireActiveSubscription(a.getStaff().getBusiness());
         if (!a.isStaffAssigned() && req.staffId() == null) {
             throw new BadRequestException("Müşteri berber seçmedi; onaylarken randevuyu hangi berberin alacağını seçin");
         }
@@ -319,6 +324,8 @@ public class AppointmentService {
         if (!a.getStatus().isActive()) {
             throw new BadRequestException("Sadece bekleyen veya onaylı randevular taşınabilir");
         }
+        // Taşıma, takvimde yeni bir randevu taahhüdü doğurur: abonelik aktif olmalı.
+        access.requireActiveSubscription(a.getStaff().getBusiness());
         Staff target = access.targetStaff(user, req.staffId() != null ? req.staffId() : a.getStaff().getId());
         for (SaloonService s : a.getServices()) {
             if (!target.canPerform(s)) {

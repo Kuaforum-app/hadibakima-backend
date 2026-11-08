@@ -54,9 +54,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     /** Şifre sıfırlandıysa ondan önce verilmiş token'lar (örn. kaybolan telefondaki oturum) geçersizdir. */
     private static boolean revoked(UserDetails user, JwtTokenProvider.TokenInfo info) {
-        if (!(user instanceof CustomUserDetails c) || c.getTokensValidAfter() == null) return false;
-        if (info.issuedAt() == null) return true;
-        // iat saniye hassasiyetindedir
-        return info.issuedAt().getEpochSecond() < c.getTokensValidAfter().getEpochSecond();
+        if (!(user instanceof CustomUserDetails c)) return false;
+        return JwtTokenProvider.iptalEdilmis(info.issuedAt(), c.getTokensValidAfter());
     }
 }

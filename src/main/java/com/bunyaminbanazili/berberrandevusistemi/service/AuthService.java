@@ -91,17 +91,21 @@ public class AuthService {
      */
     @Transactional(readOnly = true)
     public AuthResponse refresh(String refreshToken) {
-        String email = jwtTokenProvider.validateRefreshAndGetUsername(refreshToken)
+        JwtTokenProvider.TokenInfo info = jwtTokenProvider.validateRefreshAndGetInfo(refreshToken)
                 .orElseThrow(() -> new BadRequestException("Yenileme jetonu geçersiz veya süresi dolmuş; tekrar giriş yapın"));
 
         CustomUserDetails user;
         try {
-            user = (CustomUserDetails) userDetailsService.loadUserByUsername(email);
+            user = (CustomUserDetails) userDetailsService.loadUserByUsername(info.username());
         } catch (UsernameNotFoundException e) {
             throw new BadRequestException("Yenileme jetonu geçersiz veya süresi dolmuş; tekrar giriş yapın");
         }
         if (!user.isEnabled()) {
             throw new BadRequestException("Hesap artık etkin değil; tekrar giriş yapın");
+        }
+        // Şifre sıfırlama sonrası eski yenileme jetonları da geçersizdir (filtreyle aynı kural).
+        if (JwtTokenProvider.iptalEdilmis(info.issuedAt(), user.getTokensValidAfter())) {
+            throw new BadRequestException("Oturumunuz sonlandırılmış; tekrar giriş yapın");
         }
 
         String token = jwtTokenProvider.generateToken(user);
