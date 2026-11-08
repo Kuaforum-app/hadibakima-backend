@@ -1,0 +1,39 @@
+{
+  "id": "G-012",
+  "model": "ds-flash",
+  "durum": "onaylandi",
+  "deneme": 1,
+  "baslik": "Mobil: onay akisi ve personel ekrani dili",
+  "aciklama": "İşletme sahibi uygulamasında (Expo/React Native) müşteri ve sahibe görünen metinlerdeki \"berber\" sektör-bağımsız hale getirilecek; uygulama tüm kişisel bakım işletmeleri içindir. TERİM SÖZLÜĞÜ (kullanıcıya görünen metinlerde): \"berber\" (kişi) -> \"personel\"; \"berberler\" -> \"personeller\"; \"Berber seç\" -> \"Personel seç\"; \"berberi\" -> \"personeli\"; \"berbere\" -> \"personele\"; \"berberin\" -> \"personelin\"; \"Dükkân/dükkan\" -> \"İşletme/işletme\" (ek alarak: \"dükkânın\" -> \"işletmenin\", \"dükkândayım\" -> \"işletmedeyim\", \"dükkana\" -> \"işletmeye\"). Türkçe ek uyumuna dikkat et, cümleler doğal okunmalı.",
+  "baglam": [
+    "app:src/components/ApprovalSheets.tsx",
+    "app:src/components/ProfilePreview.tsx",
+    "app:src/views/menu/StaffScreen.tsx",
+    "app:src/viewmodels/useApprovalFlow.ts",
+    "app:src/viewmodels/useAction.ts"
+  ],
+  "cikti": [
+    "app:src/components/ApprovalSheets.tsx",
+    "app:src/components/ProfilePreview.tsx",
+    "app:src/views/menu/StaffScreen.tsx",
+    "app:src/viewmodels/useApprovalFlow.ts",
+    "app:src/viewmodels/useAction.ts"
+  ],
+  "kurallar": [
+    "SADECE kullanıcıya GÖRÜNEN metinleri değiştir (JSX metinleri, label/placeholder/title, toast ve uyarı mesajları).",
+    "Değiştirme: değişken/fonksiyon/tip adları, API alan adları (staff, staffId, staffName), CSS sınıfları, import yolları, test kimlikleri, localStorage anahtarları, URL'ler.",
+    "Yorum satırlarını ve Javadoc'u da güncelleyebilirsin ama kod davranışı DEĞİŞMEMELİ.",
+    "Marka adı \"Berberim\"e DOKUNMA — yeni marka adı henüz seçilmedi, ayrı görevde yapılacak.",
+    "TypeScript derlemesi temiz kalmalı; yeni bağımlılık ekleme.",
+    "Her dosyayı TAM ve eksiksiz ver; '... aynı kalacak' gibi kısaltma yapma."
+  ],
+  "kabul": [
+    "ApprovalSheets: 'Berber' etiketi ve 'boş berber yok' mesajı güncellenmiş",
+    "ProfilePreview: Stat label='Berber' -> 'Personel'",
+    "StaffScreen: 'Berber davet et', 'Berberin adı', 'Yeni berberi Davet et ile ekle' güncellenmiş",
+    "useApprovalFlow: notify('Berber seçin', ...) güncellenmiş",
+    "Beş dosya da tam ve derlenebilir"
+  ],
+  "son_sonuc": "sonuclar/G-012/deneme-1",
+  "kabul_notu": "berber->personel 5 dosya; unvan ornegi sef tarafindan Kuafor yapildi"
+}

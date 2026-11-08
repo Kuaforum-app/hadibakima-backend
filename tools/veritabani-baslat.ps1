@@ -1,4 +1,4 @@
-# PostgreSQL'i (yerel gelistirme) arka planda baslatir. Docker GEREKMEZ.
+﻿# PostgreSQL'i (yerel gelistirme) arka planda baslatir. Docker GEREKMEZ.
 # Bu makinede PostgreSQL 17 "zip" kurulumu: D:\pgsql17 (program), D:\pgdata-berberim (veri).
 # Kullanim: tools\veritabani-baslat.bat   (ya da: powershell -ExecutionPolicy Bypass -File tools\veritabani-baslat.ps1)
 param(
@@ -47,7 +47,17 @@ if (Port-Open 5432) {
 }
 
 Say "PostgreSQL baslatiliyor ($PgData)..."
-& (Join-Path $PgBin 'pg_ctl.exe') -D $PgData -l $Log -o '"-p 5432"' start | Out-Null
+# ONEMLI: pg_ctl ciktisini BORUYA (| Out-Null) verme. pg_ctl'nin baslattigi postgres
+# sunucusu stdout tutamacini miras aliyor, boru hic kapanmiyor ve PowerShell burada
+# sonsuza kadar bekliyor ("PostgreSQL baslatiliyor" yazisinda asili kaliyor).
+# Start-Process ayri bir surec baslatir, tutamac mirasi olmaz; -w pg_ctl'nin sunucu
+# hazir olana kadar beklemesini, -t 30 en fazla 30 saniye beklemesini saglar.
+$pgArgs = @('-D', "`"$PgData`"", '-l', "`"$Log`"", '-o', '"-p 5432"', '-w', '-t', '30', 'start')
+$proc = Start-Process -FilePath (Join-Path $PgBin 'pg_ctl.exe') -ArgumentList $pgArgs `
+        -NoNewWindow -PassThru -Wait -ErrorAction SilentlyContinue
+if ($proc -and $proc.ExitCode -ne 0) {
+    Say "pg_ctl $($proc.ExitCode) koduyla dondu; port kontrolune geciliyor." 'Yellow'
+}
 
 for ($i = 0; $i -lt 30; $i++) {
     Start-Sleep -Milliseconds 700

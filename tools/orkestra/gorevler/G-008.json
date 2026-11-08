@@ -1,0 +1,33 @@
+{
+  "id": "G-008",
+  "baslik": "Canlida SMS saglayicisi ayarsizsa acilisi reddet",
+  "model": "ds-flash",
+  "durum": "onaylandi",
+  "aciklama": "application.properties satır 110: `app.sms.provider=${SMS_PROVIDER:log}`. Yani canlıya SMS_PROVIDER verilmeden çıkılırsa uygulama sessizce açılır ve ConfiguredSmsGateway her mesajı sadece sunucu günlüğüne yazıp `true` döner — müşteriye randevu onayı/hatırlatması HİÇ GİTMEZ ve kimse fark etmez. StartupSafetyCheck zaten bu tür hataları canlıda açılışı durdurarak yakalıyor; SMS kuralını oraya ekle. YAPILACAK: StartupSafetyCheck.problems() metoduna, SMS AÇIKKEN (props.sms().enabled() true ise) şu kontrolü ekle: sağlayıcı \"netgsm\" değilse -> \"SMS_PROVIDER ayarlı değil (şu an: <değer>): randevu onay ve hatırlatma SMS'leri müşteriye gitmez. Canlıda netgsm olmalı ya da SMS_ENABLED=false yapın.\" problemini ekle. netgsm ise ama username, password veya header boş/null ise -> hangilerinin eksik olduğunu yazan ayrı bir problem ekle. SMS_ENABLED=false ise hiçbir problem ekleme (SMS'siz çalışmak bilinçli bir tercih). Mevcut davranış korunur: dev profilinde sadece uyarı, canlıda IllegalStateException. AppProperties.Sms kaydındaki gerçek alan adlarını dosyadan oku, tahmin etme. TEST YAZMA — sadece StartupSafetyCheck.java dosyasini tam ver, baska hicbir sey yazma.",
+  "baglam": [
+    "backend:src/main/java/com/bunyaminbanazili/berberrandevusistemi/config/StartupSafetyCheck.java",
+    "backend:src/main/java/com/bunyaminbanazili/berberrandevusistemi/config/AppProperties.java",
+    "backend:src/main/java/com/bunyaminbanazili/berberrandevusistemi/sms/ConfiguredSmsGateway.java",
+    "backend:src/main/resources/application.properties"
+  ],
+  "cikti": [
+    "backend:src/main/java/com/bunyaminbanazili/berberrandevusistemi/config/StartupSafetyCheck.java"
+  ],
+  "kurallar": [
+    "Veritabanı PostgreSQL 17; testler H2 2.x MODE=PostgreSQL altında koşuyor.",
+    "Yeni bağımlılık ekleme, sürüm değiştirme (pom.xml'e dokunma).",
+    "Mevcut Türkçe hata mesajı üslubunu ve Javadoc biçimini koru.",
+    "Sadece 'cikti' listesindeki dosyaları değiştir; başka dosyaya dokunma.",
+    "Değişikliğin ardından `mvnw test` tamamen yeşil kalmalı (şu an 34 test, 0 hata).",
+    "Yeni test sınıfı StartupSafetyCheckTest düz birim testi olsun (@SpringBootTest kullanma); problems() metodunu doğrudan çağır."
+  ],
+  "kabul": [
+    "problems() icinde SMS kurali var",
+    "SMS_ENABLED=false iken problem eklenmiyor",
+    "Dosya tam ve derlenebilir"
+  ],
+  "deneme": 1,
+  "max_cikti": 26000,
+  "son_sonuc": "sonuclar/G-008/deneme-1",
+  "kabul_notu": "SMS kurali problems() icine eklendi; smsEnabled() null korumasi oldugu icin NPE yok."
+}

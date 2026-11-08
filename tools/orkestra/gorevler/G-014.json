@@ -1,0 +1,29 @@
+{
+  "id": "G-014",
+  "model": "ds-flash",
+  "durum": "bekliyor",
+  "deneme": 0,
+  "baslik": "Web: SSS akordiyonu ve footer cilasi",
+  "aciklama": "Ana sayfa bitmemiş görünüyor; iki saf CSS sorunu var.\n\n(1) SSS bölümü `<details>/<summary>` kullanıyor, tarayıcının VARSAYILAN siyah üçgeni duruyor. Gizle (`summary::-webkit-details-marker{display:none}` + `summary{list-style:none}`), yerine `summary::after` ile sağa yaslı chevron koy (CSS border üçgeni ya da inline SVG background — yeni dosya yok). `details[open] summary::after` 180 derece dönsün, `transition: transform .18s ease`. `summary`'yi `display:flex; align-items:center; justify-content:space-between; gap:12px` yap ki soru iki satıra düştüğünde chevron hizada kalsın. Dokunma hedefi en az 44px.\n\n(2) `.site-footer .container` telefonda sarıp hizasız görünüyor. 420px altında öğeleri alt alta, ortalı, 6px aralıklı diz; ayraç noktaları (`span[aria-hidden]`) gizlensin. 420px üstünde mevcut tek satır düzeni aynen kalsın.\n\nÇIKTI BİÇİMİ: `index.css` dosyasının tamamını VERME — 1619 satır, zaman aşımına uğruyorsun. Sadece yeni/değişen CSS kurallarını `web:src/cila-parcasi.css` adlı küçük bir dosyaya yaz. Şef bu parçayı `index.css` içindeki yerine kendisi taşıyacak. Hangi mevcut kuralın yerine geçtiğini her bloğun üstüne yorum olarak yaz, ör. `/* index.css:1486 .faq summary yerine */`.",
+  "baglam": [
+    "web:src/pages/HomePage.tsx",
+    "web:src/components/Footer.tsx"
+  ],
+  "cikti": [
+    "web:src/cila-parcasi.css"
+  ],
+  "kurallar": [
+    "index.css'i verme, sadece cila-parcasi.css'i ver. Kisa tut.",
+    "Mevcut CSS degiskenlerini kullan: --green (mercan), --border, --muted. Yeni renk sabiti yazma.",
+    "Yeni sinif adi uydurma; var olan .faq ve .site-footer secicilerini kullan.",
+    "Uzun aciklama yazma, yalniz dosya ve kisa NOTLAR."
+  ],
+  "kabul": [
+    "SSS kartlarında tarayıcı varsayılanı siyah üçgen görünmüyor",
+    "Her kartın sağında chevron var, açılınca dönüyor",
+    "Uzun soru iki satıra düştüğünde chevron dikey hizada kalıyor",
+    "375px genişlikte footer öğeleri alt alta ve ortalı, ayraç noktaları gizli",
+    "768px ve üstünde footer eskisi gibi tek satır",
+    "Dosya tam ve geçerli CSS"
+  ]
+}

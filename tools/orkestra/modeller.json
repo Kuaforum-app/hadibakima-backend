@@ -1,5 +1,5 @@
 {
-  "_aciklama": "Orkestra model ayarları. Şu an tüm modeller EVREN (SSB, evren-llmapi.ssyz.org.tr) üzerinden; anahtarlar 'evren_llm_...'. Fiyatlar USD/1M token; EVREN ücretsiz dönemde 0. 'aday' listesindeki ilk çalışan model 'kur' sırasında seçilir. Resmi DeepSeek/Z.ai anahtarı alınırsa modelin 'saglayici' alanını 'deepseek'/'glm' yapmak yeterli.",
+  "_aciklama": "Orkestra model ayarları. Şu an tüm modeller EVREN (SSB, evren-llmapi.ssyz.org.tr) üzerinden; anahtarlar 'evren_llm_...'. Fiyatlar USD/1M token; EVREN ücretsiz dönemde 0. 'aday' listesindeki ilk çalışan model 'kur' sırasında seçilir. Resmi DeepSeek/Z.ai anahtarı alınırsa modelin 'saglayici' alanını 'deepseek'/'glm' yapmak yeterli. | Varsayılan ds-flash. Görev dağılımı: ds-flash = toplu/kalıp iş ve metin; nemotron = güvenlik mantığı ve inceleme; qwen-coder = büyük refactor; glm = rafta.",
   "saglayicilar": {
     "deepseek": {
       "taban": [
@@ -23,6 +23,12 @@
         "deepseek",
         "evren"
       ]
+    },
+    "nvidia": {
+      "taban": [
+        "https://integrate.api.nvidia.com/v1"
+      ],
+      "anahtar": "nvidia"
     }
   },
   "modeller": {
@@ -63,7 +69,7 @@
         "cikti": 0
       },
       "max_cikti": 16000,
-      "guclu": "Amiral model: derin akıl yürütme ve kod. React/React Native ekranları, çok dosyalı özellikler, zor mantık. Daha yavaş."
+      "guclu": "RAFTA — 7 Kasım 2026: 4 görevin 4u de düştü (3 zaman aşımı, 1 ECONNRESET). Göreve atama; bir hafta sonra tek satırlık denemeyle tekrar yokla."
     },
     "glm-flash": {
       "saglayici": "evren",
@@ -89,6 +95,34 @@
       },
       "max_cikti": 16000,
       "guclu": "1M bağlam: çok dosyayı birden okuyup analiz/özet çıkarma."
+    },
+    "nemotron": {
+      "saglayici": "nvidia",
+      "aday": [
+        "nvidia/nemotron-3-super-120b-a12b",
+        "nvidia/llama-3.3-nemotron-super-49b-v1.5",
+        "nvidia/llama-3.1-nemotron-70b-instruct",
+        "nvidia/nvidia-nemotron-nano-9b-v2"
+      ],
+      "fiyat": {
+        "girdi": 0,
+        "cikti": 0
+      },
+      "max_cikti": 16000,
+      "guclu": "Talimata sıkı uyar, akıl yürütmesi güçlü. İnceleme/hakemlik, güvenlik mantığı, kenar durum analizi, başka modelin çıktısını denetleme."
+    },
+    "qwen-coder": {
+      "saglayici": "nvidia",
+      "aday": [
+        "qwen/qwen3-coder-480b-a35b-instruct",
+        "qwen/qwen2.5-coder-32b-instruct"
+      ],
+      "fiyat": {
+        "girdi": 0,
+        "cikti": 0
+      },
+      "max_cikti": 16000,
+      "guclu": "Kod uzmanı. Büyük refactor, çok dosyalı değişiklik, tip hatası ayıklama, karmaşık TypeScript/Java."
     }
   },
   "repolar": {
@@ -97,9 +131,10 @@
     "app": "D:\\berberimapp"
   },
   "sinirlar": {
-    "baglam_dosya_max_kb": 60,
+    "baglam_dosya_max_kb": 40,
     "baglam_toplam_max_kb": 400,
-    "zaman_asimi_sn": 1200,
-    "yeniden_deneme": 2
-  }
+    "zaman_asimi_sn": 300,
+    "yeniden_deneme": 6
+  },
+  "varsayilan": "ds-flash"
 }

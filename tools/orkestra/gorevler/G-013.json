@@ -1,0 +1,37 @@
+{
+  "id": "G-013",
+  "model": "ds-flash",
+  "durum": "onaylandi",
+  "deneme": 1,
+  "baslik": "Mobil: isletme bilgileri ve kurulum ekranlarinda 'dukkan' dili",
+  "aciklama": "G-012 ile aynı gerekçe. Bu görevde ağırlıklı olarak \"dükkân\" kelimesi geçiyor; hepsi \"işletme\" olacak ve Türkçe ekler düzgün uyarlanacak. TERİM SÖZLÜĞÜ (kullanıcıya görünen metinlerde): \"berber\" (kişi) -> \"personel\"; \"berberler\" -> \"personeller\"; \"Berber seç\" -> \"Personel seç\"; \"berberi\" -> \"personeli\"; \"berbere\" -> \"personele\"; \"berberin\" -> \"personelin\"; \"Dükkân/dükkan\" -> \"İşletme/işletme\" (ek alarak: \"dükkânın\" -> \"işletmenin\", \"dükkândayım\" -> \"işletmedeyim\", \"dükkana\" -> \"işletmeye\"). Türkçe ek uyumuna dikkat et, cümleler doğal okunmalı. Örnekler: 'Dükkânın konumu işaretli' -> 'İşletmenin konumu işaretli'; 'Şu an dükkândayım, konumumu kullan' -> 'Şu an işletmedeyim, konumumu kullan'; 'Dükkânın içi ya da vitrini' -> 'İşletmenin içi ya da vitrini'; 'dükkana asmak' -> 'işletmeye asmak'; 'Dükkânın adresini yaz' -> 'İşletmenin adresini yaz'.",
+  "baglam": [
+    "app:src/components/BusinessInfoFields.tsx",
+    "app:src/components/PhotoEditor.tsx",
+    "app:src/views/menu/QrScreen.tsx",
+    "app:src/views/onboarding/SetupScreen.tsx",
+    "app:src/viewmodels/useBusinessEditor.ts"
+  ],
+  "cikti": [
+    "app:src/components/BusinessInfoFields.tsx",
+    "app:src/components/PhotoEditor.tsx",
+    "app:src/views/menu/QrScreen.tsx",
+    "app:src/views/onboarding/SetupScreen.tsx",
+    "app:src/viewmodels/useBusinessEditor.ts"
+  ],
+  "kurallar": [
+    "SADECE kullanıcıya GÖRÜNEN metinleri değiştir (JSX metinleri, label/placeholder/title, toast ve uyarı mesajları).",
+    "Değiştirme: değişken/fonksiyon/tip adları, API alan adları (staff, staffId, staffName), CSS sınıfları, import yolları, test kimlikleri, localStorage anahtarları, URL'ler.",
+    "Yorum satırlarını ve Javadoc'u da güncelleyebilirsin ama kod davranışı DEĞİŞMEMELİ.",
+    "Marka adı \"Berberim\"e DOKUNMA — yeni marka adı henüz seçilmedi, ayrı görevde yapılacak.",
+    "TypeScript derlemesi temiz kalmalı; yeni bağımlılık ekleme.",
+    "Her dosyayı TAM ve eksiksiz ver; '... aynı kalacak' gibi kısaltma yapma."
+  ],
+  "kabul": [
+    "Beş dosyada kullanıcıya görünen hiçbir metinde 'dükkân/dükkan' geçmiyor",
+    "Türkçe ekler doğru ('işletmenin', 'işletmedeyim', 'işletmeye')",
+    "Beş dosya da tam ve derlenebilir"
+  ],
+  "son_sonuc": "sonuclar/G-013/deneme-1",
+  "kabul_notu": "Dukkan->isletme, Turkce ekler dogru, 5 dosya sef tarafindan dogrulandi"
+}

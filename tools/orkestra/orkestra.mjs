@@ -58,6 +58,7 @@ export function anahtarlariAyikla(metin) {
     let etiket = null;
     if (/deep\s*seek/.test(kucuk)) etiket = 'deepseek';
     else if (/glm|zhipu|z\.ai|bigmodel|zai/.test(kucuk)) etiket = 'glm';
+    else if (/nvidia|nvapi|nemotron|\bnim\b/.test(kucuk)) etiket = 'nvidia';
     const jetonlar = satir.match(/[A-Za-z0-9_\-]{20,}(?:\.[A-Za-z0-9_\-]{8,})?/g) || [];
     const anahtarlar = jetonlar.filter((j) => !/^(https?|deepseek|bigmodel)/i.test(j));
     if (!anahtarlar.length) {
@@ -66,7 +67,7 @@ export function anahtarlariAyikla(metin) {
     }
     for (const a of anahtarlar) {
       let tur = etiket || bekleyenEtiket;
-      if (!tur) tur = a.startsWith('sk-') ? 'deepseek' : a.includes('.') ? 'glm' : null;
+      if (!tur) tur = a.startsWith('nvapi-') ? 'nvidia' : a.startsWith('sk-') ? 'deepseek' : a.includes('.') ? 'glm' : null;
       if (tur && !sonuc[tur]) sonuc[tur] = a;
     }
     bekleyenEtiket = null;
@@ -170,11 +171,11 @@ async function kur() {
     console.log('   ' + s.replace(/[A-Za-z0-9_\-.]{16,}/g, (m) => `<${m.length} karakter, "${m.slice(0, 3)}…">`).slice(0, 140));
   }
   const bicim = (k) => `${k.length} karakter${k.startsWith('sk-') ? ', sk- ile başlıyor' : ''}${k.includes('.') ? ', nokta içeriyor' : ''}`;
-  for (const t of ['deepseek', 'glm']) {
+  for (const t of ['deepseek', 'glm', 'nvidia']) {
     if (bulunan[t]) ok(`${t} anahtarı bulundu (${maske(bulunan[t])} · ${bicim(bulunan[t])})`);
     else uyari(`${t} anahtarı bulunamadı — dosyada "${t}: ANAHTAR" şeklinde yazabilirsin`);
   }
-  if (!bulunan.deepseek && !bulunan.glm) process.exit(1);
+  if (!bulunan.deepseek && !bulunan.glm && !bulunan.nvidia) process.exit(1);
 
   fs.mkdirSync(EV, { recursive: true });
   fs.writeFileSync(ANAHTAR_DOSYASI, JSON.stringify(bulunan, null, 2), { mode: 0o600 });
@@ -314,6 +315,11 @@ function maliyetHesapla(modelAdi, girdi, cikti, onbellek) {
 }
 
 async function gorevCalistir(g, anahtarlar, secimler) {
+  // Görevde model yazmıyorsa ya da o model kurulu değilse varsayılana düş
+  if ((!g.model || !secimler[g.model]) && AYAR.varsayilan && secimler[AYAR.varsayilan]) {
+    if (g.model && g.model !== AYAR.varsayilan) uyari(`${g.id}: "${g.model}" kurulu değil → ${AYAR.varsayilan} ile çalışıyor`);
+    g = { ...g, model: AYAR.varsayilan };
+  }
   const s = secimler[g.model];
   if (!s) throw new Error(`"${g.model}" modeli kurulu değil (kur çıktısına bak). Seçenekler: ${Object.keys(secimler).join(', ')}`);
   const m = AYAR.modeller[g.model];
