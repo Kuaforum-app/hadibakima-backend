@@ -1,0 +1,29 @@
+{
+  "id": "G-038",
+  "model": "ds-flash",
+  "durum": "onaylandi",
+  "deneme": 1,
+  "baslik": "Test: ThumbnailService (kucuk kopya uretimi ve piksel bombasi siniri)",
+  "aciklama": "ThumbnailService'i birim testiyle sabitle. Spring context YOK.\n\nKURULUM: `@TempDir Path dir`; `AppProperties props = Mockito.mock(AppProperties.class); when(props.uploadDir()).thenReturn(dir.toString());` `new ThumbnailService(props)`. Test resimlerini `dir/1/` altina ImageIO.write ile yaz.\n\nTESTLER:\n1. `allowed(160/320/480/800)` true; `allowed(100)`, `allowed(0)`, `allowed(-1)` false.\n2. 1000x600 PNG icin thumbFor(\"1/foto.png\", 320) null olmayan bir yol doner; dosya var ve genisligi 320 (ImageIO.read ile oku).\n3. Ayni cagri ikinci kez ayni yolu doner (onbellek; dosyanin degistirilme zamani degismez).\n4. Genisligi zaten 320'den kucuk resim (200x100) icin buyutme yapilmaz: donen resmin genisligi 200'u gecmez ya da servis orijinali doner — mevcut koda bak, hangisiyse onu dogrula.\n5. Piksel siniri: 12001x1 boyutlu PNG (tek satir, kucuk dosya) icin thumbFor null doner.\n6. Olmayan dosya icin null doner.\n7. Uploads kokunun disina cikan yol (\"../x.png\") icin null doner ya da istisna firlatmaz.\n8. Resim olmayan dosya (metin, .png uzantili) icin null doner.\nTestleri kisa tut; toplam 200 satiri gecme.",
+  "baglam": [
+    "backend:src/main/java/com/bunyaminbanazili/berberrandevusistemi/service/ThumbnailService.java",
+    "backend:src/main/java/com/bunyaminbanazili/berberrandevusistemi/config/AppProperties.java"
+  ],
+  "cikti": [
+    "backend:src/test/java/com/bunyaminbanazili/berberrandevusistemi/service/ThumbnailServiceTest.java"
+  ],
+  "kurallar": [
+    "Uretim koduna (src/main) DOKUNMA; yalniz cikti listesindeki TEST dosyasini yaz.",
+    "Yeni bagimlilik ekleme (JUnit 5, AssertJ, Mockito, spring-boot-starter-test zaten var).",
+    "Her test GERCEKTEN bir seyi dogrulasin: assert'siz ya da her zaman gecen test yazma. Test adi neyi denedigini Turkce soylesin.",
+    "PlatformFlowTest'e dokunma.",
+    "Plan/aciklama yazma; dosyanin TAM halini dogrudan ver."
+  ],
+  "kabul": [
+    "8 test, gercek resim dosyalariyla",
+    "Sinir asan resimde null",
+    "mvnw test yesil"
+  ],
+  "son_sonuc": "sonuclar/G-038/deneme-1",
+  "kabul_notu": "Temiz; degisiklik yok. Projeye alindi."
+}

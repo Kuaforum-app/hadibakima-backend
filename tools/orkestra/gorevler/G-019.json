@@ -1,0 +1,42 @@
+{
+  "id": "G-019",
+  "model": "ds-flash",
+  "durum": "onaylandi",
+  "deneme": 0,
+  "baslik": "Mobil: hizmet ve fiyatlar profilde ve profil duzenlemede duzenlenebilsin",
+  "aciklama": "Profil ekrani (PreviewScreen -> ProfilePreview) hizmetleri fiyatlariyla ve ekibi gosteriyor ama hicbiri dokunulabilir degil; 'Profili duzenle' butonu da yalniz isletme bilgilerini aciyor. Isletme sahibi fiyati gordugu yerde degistiremiyor, hata sandi. Fiyatlar aslinda Menu -> 'Hizmetler ve fiyatlar' (route 'Services') ekraninda duzenleniyor, ekip 'Staff' ekraninda.\n\nYAPILACAK:\n1. ProfilePreview'a istege bagli bir prop ekle: `onEdit?: { services?: () => void; staff?: () => void }`. Verilmezse bugunku gibi davransin (kurulum sihirbazi SetupScreen bu bileseni propsuz kullaniyor, orada Duzenle gorunmemeli).\n2. Dosyadaki ic `Section` bilesenine istege bagli `onEdit?: () => void` ekle. Verildiginde basligin SAG tarafinda kucuk bir 'Duzenle' dokunma alani goster (Pressable, accessibilityRole=\"button\", accessibilityLabel=`${title} duzenle`, yesil renk colors.green, 'create-outline' Ionicons ikonu + 'Duzenle' metni, hitSlop ile en az 44pt dokunma alani). Baslik ve link ayni satirda: flexDirection row, justifyContent space-between.\n3. Hizmetler Section'ina onEdit.services, Ekip Section'ina onEdit.staff gecir. Hizmet listesi BOSKEN ('Henuz hizmet yok') de Duzenle gorunsun ki eklenebilsin.\n4. PreviewScreen'de `<ProfilePreview onEdit={{ services: () => nav.navigate('Services'), staff: () => nav.navigate('Staff') }} />` olarak kullan.\n\nGeri donuste yenileme zaten var: useResource odaga gelince tekrar yukluyor, ekleme gerekmez.\n\n5. PROFIL DUZENLEME (BusinessProfileScreen): 'Profili duzenle'ye basan sahip profilde gordugu her seyi orada duzenleyebilmeyi bekliyor, fiyatlar orada yok. Ekle:\n   - `const services = useServices();` (viewmodels/useServices) ve fotograf bolumunden SONRA, ekranin en altina:\n     `<SectionTitle title=\"Hizmetler ve fiyatlar\" />`, altinda tek satir aciklama (typography.caption): 'Hizmete dokunup fiyatini degistirebilirsin. Bu degisiklikler aninda kaydedilir.'\n     ve `<ServicesEditor vm={services} />`. ServicesEditor kendi alt sayfasini (Sheet) ve kendi Kaydet butonunu getiriyor; alttaki 'Degisiklikleri kaydet' butonu hizmetleri KAYDETMEZ, aciklama bunun icin. Fotograflar da ayni sekilde aninda kaydediliyor, emsal bu.\n   - Yeni hizmet ekleme: ServicesEditor'un altina kucuk bir `<Button label=\"Hizmet ekle\" icon=\"add\" variant=\"secondary\" onPress={services.openNew} />` (ServicesScreen'de bu buton footer'da; burada footer kayit butonuna ait oldugu icin liste altina koy). Button bileseninde 'secondary' varyanti yoksa ui.tsx'te var olan ikincil varyanti kullan, yeni varyant uydurma.\n   - Hizmetler yuklenirken (services.loading && !services.data) bolumde <Loading /> goster.\n   - Ekip burada DUZENLENMEZ (davet kodu, izinler ayri akis). Hizmetler bolumunun altina 'Ekibi yonet' yazan, 'people-outline' ikonlu, dokununca nav.navigate('Staff') yapan bir satir koy; stil olarak dosyadaki 'Musteri gozuyle gor' Pressable'inin (s.previewLink) aynisini kullan.",
+  "baglam": [
+    "app:src/components/ProfilePreview.tsx",
+    "app:src/views/onboarding/PreviewScreen.tsx",
+    "app:src/views/onboarding/SetupScreen.tsx",
+    "app:src/views/menu/BusinessProfileScreen.tsx",
+    "app:src/views/menu/ServicesScreen.tsx",
+    "app:src/components/ServicesEditor.tsx",
+    "app:src/viewmodels/useServices.ts",
+    "app:src/components/ui.tsx"
+  ],
+  "cikti": [
+    "app:src/components/ProfilePreview.tsx",
+    "app:src/views/onboarding/PreviewScreen.tsx",
+    "app:src/views/menu/BusinessProfileScreen.tsx"
+  ],
+  "kurallar": [
+    "SetupScreen.tsx, ServicesEditor.tsx, useServices.ts ve ui.tsx'i degistirme; yalniz okumak icin baglamda.",
+    "Ekip bolumu personel yokken zaten gizleniyor; bu davranisi degistirme.",
+    "Yeni bagimlilik ekleme. Ionicons zaten import edili.",
+    "Mevcut stilleri ve FadeIn gecikmelerini koru; sadece gerekli satirlari ekle.",
+    "Iki dosyayi da TAM ver; kisaltma yapma."
+  ],
+  "kabul": [
+    "Profil ekraninda Hizmetler basliginin saginda Duzenle var, dokununca Hizmetler ekrani aciliyor",
+    "Ekip basliginin saginda Duzenle var, dokununca Calisanlar ekrani aciliyor",
+    "Kurulum sihirbazinin son adiminda Duzenle gorunmuyor",
+    "Hizmet yokken de Duzenle gorunuyor",
+    "npx tsc --noEmit hatasiz",
+    "Profili duzenle ekraninda en altta 'Hizmetler ve fiyatlar' listesi var; hizmete dokununca fiyat alani aciliyor, Kaydet ile aninda kaydoluyor",
+    "Profili duzenle ekranindan yeni hizmet eklenebiliyor",
+    "'Ekibi yonet' satiri Calisanlar ekranini aciyor",
+    "Alttaki 'Degisiklikleri kaydet' isletme bilgilerini eskisi gibi kaydediyor"
+  ],
+  "not": "sef yazdi (10 Kasim), mobil tsc gecti"
+}

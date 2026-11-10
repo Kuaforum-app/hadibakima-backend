@@ -1,0 +1,26 @@
+{
+  "id": "G-018",
+  "model": "ds-flash",
+  "durum": "onaylandi",
+  "deneme": 0,
+  "baslik": "QR resmi eski adresle onbellekte kaliyor",
+  "aciklama": "QrScreen.tsx QR resmini sunucudan indiriyor: <Image source={{ uri: `${API_BASE_URL}/api/panel/qr?size=720`, headers: authHeader() }} />. React Native resimleri ADRESLERINE gore diske onbellekliyor. Bu adres hic degismedigi icin, isletmenin linki degisse bile (gelistirmede IP degisti, canlida alan adi degisebilir) telefon eski QR resmini gostermeye devam ediyor; uygulamayi kapatip acmak da duzeltmiyor. Sahada yasandi: QR 'localhost' gosterdi, altindaki link yazisi dogruydu.\n\nYAPILACAK: Resim adresine QR'in gosterdigi linki parametre olarak ekle: `${API_BASE_URL}/api/panel/qr?size=720&u=${encodeURIComponent(url)}`. `url` zaten useQr()'dan geliyor ve ekranda yaziliyor. Link degisince resim adresi de degisir, telefon yenisini indirir. Sunucu bilinmeyen parametreyi yok sayiyor, backend degisikligi gerekmiyor.",
+  "baglam": [
+    "app:src/views/menu/QrScreen.tsx"
+  ],
+  "cikti": [
+    "app:src/views/menu/QrScreen.tsx"
+  ],
+  "kurallar": [
+    "Sadece QrScreen.tsx'teki Image source uri satirini degistir; baska hicbir seye dokunma.",
+    "Yeni bagimlilik ekleme.",
+    "Dosyayi TAM ver; kisaltma yapma."
+  ],
+  "kabul": [
+    "Image uri'si url degistiginde degisiyor",
+    "headers: authHeader() aynen duruyor",
+    "Dosyanin geri kalani birebir ayni",
+    "npx tsc --noEmit hatasiz"
+  ],
+  "not": "sef yazdi (10 Kasim), mobil tsc gecti"
+}

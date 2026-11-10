@@ -1,0 +1,33 @@
+{
+  "id": "G-046",
+  "model": "nemotron",
+  "durum": "onaylandi",
+  "deneme": 1,
+  "baslik": "Test: eszamanli istekler (ayni saate ayni anda cift randevu yazilamaz)",
+  "aciklama": "Entegrasyon testi: bicim icin EmailVerificationOffTest'i ornek al (@SpringBootTest + @AutoConfigureMockMvc + ayni @TestPropertySource). Isletmeyi /api/auth/register-business ile kaydet; her calismada benzersiz e-posta (System.nanoTime()). Yeni isletmenin kapali gunu yok, mesai 09:00-19:00. Randevu saatlerini LocalDate.now().plusDays(N) ile gelecege koy. Istek alanlarini API.md'den al.\nAMAC: Stres altinda en tehlikeli hata cift randevu: iki istek ayni anda gelince ikisinin de 'saat bos' gorup kaydedilmesi. AppointmentService bunu satir kilidiyle (findByIdForUpdate) onluyor; bunu YUKSEK ESZAMANLILIKTA dogrula.\nYONTEM: ExecutorService (16 is parcacigi) + CountDownLatch ile tum istekleri ayni anda baslat; MockMvc is parcaciklari arasinda paylasilabilir. Her istegin HTTP kodunu topla.\nTESTLER:\n1. Ayni berbere ayni saate 20 eszamanli elle randevu (POST /api/panel/appointments): TAM OLARAK 1 tanesi 201, kalan 19'u 409; ardindan GET ile o saatte tek onayli randevu var.\n2. Ayni berberin 20 farkli PENDING istegi ayni saate eszamanli onaylanmaya calisilir (/approve): en fazla 1 tanesi basarili, sonrakiler 409.\n3. 30 eszamanli musteri istegi (POST /api/public/businesses/{slug}/appointments, farkli telefonlar, farkli saatler): 5xx yok; basarili olanlarin hepsi listede.\n4. Ayni randevuyu 10 is parcacigi ayni anda iptal etmeye calisir: biri basarili, kalanlar 400/409; 5xx yok.\nHer testte 5xx sayisinin 0 oldugunu ayrica dogrula. Zaman asimi: her test en fazla 30 sn (assertTimeoutPreemptively ya da latch.await(30, SECONDS)).\nNot: testlerde hiz siniri kapali (app.rate-limit.enabled=false).",
+  "baglam": [
+    "backend:src/main/java/com/bunyaminbanazili/berberrandevusistemi/controller/PanelController.java",
+    "backend:src/main/java/com/bunyaminbanazili/berberrandevusistemi/controller/PublicController.java",
+    "backend:src/main/java/com/bunyaminbanazili/berberrandevusistemi/service/AppointmentService.java",
+    "backend:src/test/java/com/bunyaminbanazili/berberrandevusistemi/EmailVerificationOffTest.java",
+    "backend:API.md"
+  ],
+  "cikti": [
+    "backend:src/test/java/com/bunyaminbanazili/berberrandevusistemi/ConcurrentBookingTest.java"
+  ],
+  "kurallar": [
+    "Uretim koduna (src/main) DOKUNMA; yalniz cikti listesindeki TEST dosyasini yaz.",
+    "Yeni bagimlilik ekleme (JUnit 5, AssertJ, Mockito, spring-boot-starter-test var).",
+    "Her test GERCEKTEN bir seyi dogrulasin; assert'siz ya da hep gecen test yazma. Test adlari Turkce, neyi denedigini soylesin.",
+    "Java text block (\"\"\") kullanacaksan acilistan sonra MUTLAKA yeni satir olsun; tek satirlik JSON icin duz String kullan.",
+    "Kontrollu istisna firlatan metotlari cagiran test/kurulum metotlarina `throws Exception` ekle.",
+    "Bir hata mesajinin tam metnine baglanma; istisna turunu ya da HTTP durum kodunu dogrula.",
+    "PlatformFlowTest'e dokunma. Plan/aciklama yazma; dosyanin TAM halini ver."
+  ],
+  "kabul": [
+    "Testler derleniyor ve mvnw test yesil",
+    "Her test gercek bir davranisi dogruluyor"
+  ],
+  "son_sonuc": "sonuclar/G-046/deneme-1",
+  "kabul_notu": "Sef duzeltmeleri: elements().stream() derlenmez -> StreamSupport; is parcaciklari ortak ArrayList e yaziyordu -> synchronizedList; panel/elle randevu cevabinda manageToken yok -> test3 ad ile, test4 musteri istegiyle. Test4 gercek acigi gosterdi: cancelByToken kilitsizdi -> AppointmentRepository.findByManageTokenForUpdate (PESSIMISTIC_WRITE) eklendi ve cancelByToken bunu kullaniyor."
+}

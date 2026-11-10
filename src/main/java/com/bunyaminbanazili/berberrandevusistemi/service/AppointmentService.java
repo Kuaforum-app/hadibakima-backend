@@ -170,7 +170,9 @@ public class AppointmentService {
 
     @Transactional
     public PublicAppointmentResponse cancelByToken(String token) {
-        Appointment a = findByToken(token);
+        // Kilitli okuma: eşzamanlı iki iptal isteğinden yalnız biri geçer, diğeri "zaten iptal" görür
+        Appointment a = appointmentRepository.findByManageTokenForUpdate(token)
+                .orElseThrow(() -> new ResourceNotFoundException("Randevu bulunamadı"));
         if (!a.getStatus().isActive()) {
             throw new BadRequestException("Bu randevu zaten iptal edilmiş veya tamamlanmış");
         }
@@ -234,7 +236,6 @@ public class AppointmentService {
         if (!a.getStatus().canMoveTo(status)) {
             throw new BadRequestException(a.getStatus() + " durumundaki randevu " + status + " yapılamaz");
         }
-        AppointmentStatus before = a.getStatus();
         if (status == AppointmentStatus.CONFIRMED) {
             // CONFIRMED'a çevirmek takvimde yeni bir taahhüt demektir: abonelik aktif olmalı.
             // İptal / COMPLETED / NO_SHOW serbesttir; işletme aboneliği bitse de randevularını kapatabilir.
@@ -255,8 +256,7 @@ public class AppointmentService {
         }
         a.setStatus(status);
         if (status == AppointmentStatus.CANCELED && a.getStartTime().isAfter(LocalDateTime.now(clock))) {
-            if (before == AppointmentStatus.PENDING) sms.rejected(a, null);
-            else sms.canceledByBusiness(a);
+            sms.canceledByBusiness(a);
         }
         notifications.changed(a);
         return mapper.toAppointment(a);

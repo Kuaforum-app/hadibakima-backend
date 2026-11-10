@@ -81,7 +81,12 @@ public class AccountDeletionService {
         jdbc.update("DELETE FROM account_codes WHERE staff_id = ?", id);
         // İleri tarihli engellemeleri (izin, mola) kaldır
         jdbc.update("DELETE FROM time_blocks WHERE staff_id = ?", id);
-        afterCommit(() -> media.forEach(files::deleteByUrl));
+        // Yalnız kendi işletmesinin klasöründeki ve işletme vitrininde kullanılmayan dosyalar silinir
+        Business biz = s.getBusiness();
+        Long businessId = biz.getId();
+        media.removeIf(u -> u == null || u.equals(biz.getAvatarUrl()) || u.equals(biz.getCoverImageUrl())
+                || biz.getGalleryImages().contains(u) || biz.getVideos().contains(u));
+        afterCommit(() -> media.forEach(u -> files.deleteOwnedByUrl(businessId, u)));
         log.info("Çalışan hesabı silindi (id={}, işletme={})", id, s.getBusiness().getId());
     }
 

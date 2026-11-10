@@ -11,9 +11,12 @@ import com.bunyaminbanazili.berberrandevusistemi.response.BusinessResponse;
 import com.bunyaminbanazili.berberrandevusistemi.response.UploadResponse;
 import org.springframework.web.multipart.MultipartFile;
 import com.bunyaminbanazili.berberrandevusistemi.security.CustomUserDetails;
+import com.bunyaminbanazili.berberrandevusistemi.util.MediaUrlPolicy;
 import com.bunyaminbanazili.berberrandevusistemi.util.SlugUtil;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.time.LocalTime;
 import java.util.ArrayList;
@@ -59,14 +62,19 @@ public class BusinessService {
         if (r.phoneNumber() != null) b.setPhoneNumber(r.phoneNumber().isBlank() ? null : r.phoneNumber().trim());
         if (r.address() != null) b.setAddress(r.address());
         if (r.bio() != null) b.setBio(r.bio());
-        if (r.avatarUrl() != null) b.setAvatarUrl(r.avatarUrl());
-        if (r.coverImageUrl() != null) b.setCoverImageUrl(r.coverImageUrl());
+        // Medya adresleri yalnız işletmenin kendi yüklediği dosyalar olabilir (MediaUrlPolicy)
+        if (r.avatarUrl() != null) b.setAvatarUrl(MediaUrlPolicy.requireMedia(b.getId(), r.avatarUrl(), b.getAvatarUrl()));
+        if (r.coverImageUrl() != null) b.setCoverImageUrl(MediaUrlPolicy.requireMedia(b.getId(), r.coverImageUrl(), b.getCoverImageUrl()));
         if (r.coverColor() != null) b.setCoverColor(r.coverColor());
-        if (r.instagramUrl() != null) b.setInstagramUrl(r.instagramUrl());
+        if (r.instagramUrl() != null) b.setInstagramUrl(MediaUrlPolicy.requireInstagram(r.instagramUrl()));
         if (r.latitude() != null) b.setLatitude(r.latitude());
         if (r.longitude() != null) b.setLongitude(r.longitude());
-        if (r.galleryImages() != null) b.setGalleryImages(new ArrayList<>(r.galleryImages()));
-        if (r.videos() != null) b.setVideos(new ArrayList<>(r.videos()));
+        if (r.galleryImages() != null) {
+            b.setGalleryImages(MediaUrlPolicy.requireMediaList(b.getId(), r.galleryImages(), b.getGalleryImages(), MAX_IMAGES, "Fotoğraf sayısı"));
+        }
+        if (r.videos() != null) {
+            b.setVideos(MediaUrlPolicy.requireMediaList(b.getId(), r.videos(), b.getVideos(), MAX_VIDEOS, "Video sayısı"));
+        }
         LocalTime start = r.workStartTime() != null ? r.workStartTime() : b.getWorkStartTime();
         LocalTime end = r.workEndTime() != null ? r.workEndTime() : b.getWorkEndTime();
         if (!end.isAfter(start)) throw new BadRequestException("Kapanış saati açılış saatinden sonra olmalı");
@@ -100,6 +108,12 @@ public class BusinessService {
         Business b = find(user);
         boolean removed = b.getGalleryImages().remove(url) | b.getVideos().remove(url);
         if (!removed) throw new ResourceNotFoundException("Medya bulunamadı");
+        // Dosya diskte kalmasın (yükle-kaldır döngüsüyle disk doldurulmasın). Profil ya da kapak olarak
+        // hâlâ kullanılıyorsa silinmez; silme, kayıt kesinleştikten sonra yapılır.
+        if (!url.equals(b.getAvatarUrl()) && !url.equals(b.getCoverImageUrl())) {
+            Long businessId = b.getId();
+            afterCommit(() -> fileStorageService.deleteOwnedByUrl(businessId, url));
+        }
         return mapper.toBusiness(b);
     }
 
@@ -124,6 +138,19 @@ public class BusinessService {
             if (d == null || d < 1 || d > 7) throw new BadRequestException("Gün değerleri 1 (Pzt) ile 7 (Paz) arasında olmalı");
         }
         return new HashSet<>(days);
+    }
+
+    private static void afterCommit(Runnable task) {
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    task.run();
+                }
+            });
+        } else {
+            task.run();
+        }
     }
 
     private Business find(CustomUserDetails user) {

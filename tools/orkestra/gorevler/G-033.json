@@ -1,0 +1,36 @@
+{
+  "id": "G-033",
+  "model": "ds-pro",
+  "durum": "onaylandi",
+  "deneme": 1,
+  "baslik": "Mobil: Koyu mod 3b/7: profil onizleme",
+  "aciklama": "Bu dosyayı sabit renkten temaya bağlı renge çevir. Görünüm, metin, düzen ve mantık AYNI kalacak; yalnız renklerin kaynağı değişecek. Uzun uzun düşünme, doğrudan dosyayı yaz.\n\nTARİF:\n1. `core/theme` importundan `colors`, `typography`, `shadow` adlarını çıkar (spacing, radius, fonts kalır). Yerine: `import { makeStyles, useTheme } from '../context/ThemeContext';`\n2. `const s = StyleSheet.create({ ... })` → `const useStyles = makeStyles((colors, { typography, shadow }) => ({ ... }))`. Süslü parantezde yalnız blokta kullanılanları yaz; hiçbiri yoksa `(colors) =>`. Blok içi aynı kalır.\n3. JSX döndüren HER fonksiyonun ilk satırlarına, kullandığına göre `const { colors, typography, shadow } = useTheme();` ve `const s = useStyles();` ekle. Kancalar erken `return`'den ÖNCE.\n4. Varsayılan parametrede renk varsa (`color = colors.ink`) parametreyi isteğe bağlı yap, gövdede `color ?? colors.ink`.\n5. Renk anlamı: kart/giriş/zemin `colors.white` → `colors.surface`; ana renk (green) ya da danger/warning zemini ÜSTÜNDEKİ yazı/ikon → `colors.onBrand`; fotoğraf, karartma ya da `<Gradient>` üstündeki yazı → `colors.white` KALIR; `placeholderTextColor=\"#8E8AA3\"` → `colors.placeholder`; elle yazılmış arka plan karartması → `colors.overlay`; fotoğraf üstündeki `rgba(0,0,0,0.55)` gibi koyu düğmeler KALIR.\n6. StyleSheet artık kullanılmıyorsa react-native importundan çıkar; `StyleSheet.absoluteFill` kullanılıyorsa bırak.",
+  "baglam": [
+    "app:src/core/theme.ts",
+    "app:src/context/ThemeContext.tsx",
+    "app:src/components/ProfilePreview.tsx"
+  ],
+  "cikti": [
+    "app:src/components/ProfilePreview.tsx"
+  ],
+  "kurallar": [
+    "Yalniz cikti listesindeki dosyalari degistir; her dosyayi TAM ver, kisaltma ve '...' yok.",
+    "Metin, duzen, mantik, bilesen adi, prop ve import sirasi ayni kalsin; yalniz renk kaynagi degissin.",
+    "theme.ts ve ThemeContext.tsx'i DEGISTIRME, ciktiya koyma.",
+    "Yeni renk sabiti (#hex) yazma; yalniz Palette anahtarlarini kullan.",
+    "Kancalari (useTheme, useStyles) kosullu yazma, erken return'den once koy.",
+    "TypeScript derlemesi temiz kalmali; yeni bagimlilik ekleme.",
+    "Uzun aciklama yazma, yalniz dosyalar ve kisa NOTLAR."
+  ],
+  "kabul": [
+    "ProfilePreview.tsx core/theme'den colors, typography ya da shadow import etmiyor",
+    "StyleSheet.create makeStyles'a donusmus, bilesenler useStyles() ile aliyor",
+    "Kancalar her bilesenin basinda, erken return'den once",
+    "Yeni hex yok; dosya tam ve tsc temiz"
+  ],
+  "once": [
+    "G-023"
+  ],
+  "son_sonuc": "sonuclar/G-033/deneme-1",
+  "kabul_notu": "Sef inceledi ve uyguladi, duzeltme gerekmedi. ProfilePreview.tsx makeStyles/useTheme'e gecti. 148 sn."
+}

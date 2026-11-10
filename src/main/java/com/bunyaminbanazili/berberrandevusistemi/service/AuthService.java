@@ -4,6 +4,7 @@ import com.bunyaminbanazili.berberrandevusistemi.account.AccountCodeService;
 import com.bunyaminbanazili.berberrandevusistemi.entity.Business;
 import com.bunyaminbanazili.berberrandevusistemi.enums.CodePurpose;
 import com.bunyaminbanazili.berberrandevusistemi.exception.TooManyRequestsException;
+import com.bunyaminbanazili.berberrandevusistemi.repository.SaloonServiceRepository;
 import com.bunyaminbanazili.berberrandevusistemi.repository.StaffRepository;
 import com.bunyaminbanazili.berberrandevusistemi.request.ResetPasswordRequest;
 import com.bunyaminbanazili.berberrandevusistemi.entity.Staff;
@@ -16,7 +17,9 @@ import com.bunyaminbanazili.berberrandevusistemi.response.AuthResponse;
 import com.bunyaminbanazili.berberrandevusistemi.security.CustomUserDetails;
 import com.bunyaminbanazili.berberrandevusistemi.security.CustomUserDetailsService;
 import com.bunyaminbanazili.berberrandevusistemi.security.JwtTokenProvider;
+import com.bunyaminbanazili.berberrandevusistemi.security.LoginAttemptGuard;
 import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
@@ -42,12 +45,16 @@ public class AuthService {
     private final AccountCodeService codes;
     private final StaffRepository staffRepository;
     private final CustomUserDetailsService userDetailsService;
+    private final SaloonServiceRepository saloonServiceRepository;
+    private final LoginAttemptGuard loginAttemptGuard;
 
     public AuthService(AuthenticationManager authenticationManager, JwtTokenProvider jwtTokenProvider,
                        PanelAccess access, PasswordEncoder passwordEncoder, Clock clock,
                        OnboardingService onboardingService, AppProperties props,
                        AccountCodeService codes, StaffRepository staffRepository,
-                       CustomUserDetailsService userDetailsService) {
+                       CustomUserDetailsService userDetailsService,
+                       SaloonServiceRepository saloonServiceRepository,
+                       LoginAttemptGuard loginAttemptGuard) {
         this.codes = codes;
         this.staffRepository = staffRepository;
         this.userDetailsService = userDetailsService;
@@ -58,27 +65,38 @@ public class AuthService {
         this.access = access;
         this.passwordEncoder = passwordEncoder;
         this.clock = clock;
+        this.saloonServiceRepository = saloonServiceRepository;
+        this.loginAttemptGuard = loginAttemptGuard;
     }
 
     @Transactional(readOnly = true)
     public AuthResponse login(LoginRequest r) {
-        Authentication auth = authenticationManager.authenticate(
-                new UsernamePasswordAuthenticationToken(r.email().trim(), r.password()));
-        CustomUserDetails user = (CustomUserDetails) auth.getPrincipal();
-        String token = jwtTokenProvider.generateToken(user);
+        String email = r.email().trim();
+        loginAttemptGuard.checkAllowed(email);
 
-        if (user.isAdmin()) {
+        try {
+            Authentication auth = authenticationManager.authenticate(
+                    new UsernamePasswordAuthenticationToken(email, r.password()));
+            loginAttemptGuard.recordSuccess(email);
+            CustomUserDetails user = (CustomUserDetails) auth.getPrincipal();
+            String token = jwtTokenProvider.generateToken(user);
+
+            if (user.isAdmin()) {
+                return new AuthResponse(token, jwtTokenProvider.generateRefreshToken(user), "Bearer",
+                        jwtTokenProvider.getExpirationMs(), jwtTokenProvider.getRefreshExpirationMs(), user.getRole(),
+                        null, null, "Platform Yöneticisi", null, null, null, true, false, true, null, null);
+            }
+            Staff staff = access.currentStaff(user);
+            Business b = staff.getBusiness();
             return new AuthResponse(token, jwtTokenProvider.generateRefreshToken(user), "Bearer",
                     jwtTokenProvider.getExpirationMs(), jwtTokenProvider.getRefreshExpirationMs(), user.getRole(),
-                    null, null, "Platform Yöneticisi", null, null, null, true, false, true, null);
+                    staff.getId(), b.getId(), staff.getFullName(), b.getName(), b.getSlug(),
+                    b.getSubscriptionEndsAt(), b.isOpenForBooking(LocalDate.now(clock)), b.isTrial(),
+                    staff.isEmailVerified(), b.isPublished(), computeSetupCompleted(b));
+        } catch (BadCredentialsException e) {
+            loginAttemptGuard.recordFailure(email);
+            throw e;
         }
-        Staff staff = access.currentStaff(user);
-        Business b = staff.getBusiness();
-        return new AuthResponse(token, jwtTokenProvider.generateRefreshToken(user), "Bearer",
-                jwtTokenProvider.getExpirationMs(), jwtTokenProvider.getRefreshExpirationMs(), user.getRole(),
-                staff.getId(), b.getId(), staff.getFullName(), b.getName(), b.getSlug(),
-                b.getSubscriptionEndsAt(), b.isOpenForBooking(LocalDate.now(clock)), b.isTrial(),
-                staff.isEmailVerified(), b.isPublished());
     }
 
     /**
@@ -112,7 +130,7 @@ public class AuthService {
         if (user.isAdmin()) {
             return new AuthResponse(token, jwtTokenProvider.generateRefreshToken(user), "Bearer",
                     jwtTokenProvider.getExpirationMs(), jwtTokenProvider.getRefreshExpirationMs(), user.getRole(),
-                    null, null, "Platform Yöneticisi", null, null, null, true, false, true, null);
+                    null, null, "Platform Yöneticisi", null, null, null, true, false, true, null, null);
         }
         Staff staff = access.currentStaff(user);
         Business b = staff.getBusiness();
@@ -120,7 +138,7 @@ public class AuthService {
                 jwtTokenProvider.getExpirationMs(), jwtTokenProvider.getRefreshExpirationMs(), user.getRole(),
                 staff.getId(), b.getId(), staff.getFullName(), b.getName(), b.getSlug(),
                 b.getSubscriptionEndsAt(), b.isOpenForBooking(LocalDate.now(clock)), b.isTrial(),
-                staff.isEmailVerified(), b.isPublished());
+                staff.isEmailVerified(), b.isPublished(), computeSetupCompleted(b));
     }
 
     /** Mobil uygulamadan "İşletme hesabıyla kaydol": işletme + sahip hesabı açılır, deneme süresi başlar, giriş yapılmış döner. */
@@ -226,6 +244,17 @@ public class AuthService {
                 staff.isOwner() ? CustomUserDetails.OWNER : CustomUserDetails.STAFF,
                 staff.getId(), b.getId(), staff.getFullName(), b.getName(), b.getSlug(),
                 b.getSubscriptionEndsAt(), b.isOpenForBooking(LocalDate.now(clock)), b.isTrial(),
-                staff.isEmailVerified(), b.isPublished());
+                staff.isEmailVerified(), b.isPublished(), computeSetupCompleted(b));
+    }
+
+    /**
+     * İşletme kurulumu tamamlandı mı: adres dolu VE en az bir aktif hizmet var.
+     * Cihazdan bağımsız, hesaba ait bir bilgidir.
+     */
+    private Boolean computeSetupCompleted(Business b) {
+        String address = b.getAddress();
+        boolean hasAddress = address != null && !address.isBlank();
+        if (!hasAddress) return false;
+        return saloonServiceRepository.countByBusinessIdAndActiveTrue(b.getId()) > 0;
     }
 }

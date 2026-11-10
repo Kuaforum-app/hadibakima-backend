@@ -6,6 +6,8 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 import javax.imageio.ImageIO;
+import javax.imageio.ImageReader;
+import javax.imageio.stream.ImageInputStream;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
@@ -37,11 +39,33 @@ public class ThumbnailService {
 
     private static final Set<String> SOURCE_EXT = Set.of("jpg", "jpeg", "png");
     private static final String THUMB_DIR = ".thumbs";
+    /** Belleğe açılacak en büyük görsel: 40 megapiksel, kenar başına 12.000 px (piksel bombasına karşı). */
+    private static final long MAX_PIXELS = 40_000_000L;
+    private static final int MAX_SIDE = 12_000;
 
     private final Path root;
 
     public ThumbnailService(AppProperties props) {
         this.root = Paths.get(props.uploadDir()).toAbsolutePath().normalize();
+    }
+
+    /** Görselin piksel boyutu sınırlar içinde mi? Yalnız başlık okunur, görsel çözülmez. */
+    private static boolean withinPixelLimit(Path file) {
+        try (ImageInputStream in = ImageIO.createImageInputStream(file.toFile())) {
+            if (in == null) return false;
+            var readers = ImageIO.getImageReaders(in);
+            if (!readers.hasNext()) return false;
+            ImageReader reader = readers.next();
+            try {
+                reader.setInput(in, true, true);
+                int w = reader.getWidth(0), h = reader.getHeight(0);
+                return w > 0 && h > 0 && w <= MAX_SIDE && h <= MAX_SIDE && (long) w * h <= MAX_PIXELS;
+            } finally {
+                reader.dispose();
+            }
+        } catch (Exception e) {
+            return false;
+        }
     }
 
     /** İstenen genişlik beyaz listede mi? Değilse istek reddedilir (CPU tüketimini sınırlar). */
@@ -71,6 +95,12 @@ public class ThumbnailService {
         if (Files.isRegularFile(target)) return target;
 
         try {
+            // Boyut, görsel belleğe AÇILMADAN okunur: küçük dosya boyutlu ama dev pikselli bir görsel
+            // sunucunun belleğini tüketemesin (OutOfMemoryError aşağıdaki catch'e de düşmez).
+            if (!withinPixelLimit(original)) {
+                log.warn("Küçük kopya üretilmedi, görsel çok büyük ya da okunamadı: {}", relativePath);
+                return null;
+            }
             BufferedImage src = ImageIO.read(original.toFile());
             if (src == null) return null;
             // Zaten küçükse büyütme: küçük kopya anlamsız olur.

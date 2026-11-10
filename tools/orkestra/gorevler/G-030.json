@@ -1,0 +1,28 @@
+{
+  "id": "G-030",
+  "model": "ds-flash",
+  "durum": "onaylandi",
+  "deneme": 1,
+  "baslik": "Backend: bekleyen istek iptal edilince musteriye yanlis SMS gidiyor",
+  "aciklama": "HATA: AppointmentService.updateStatus icinde isletme PENDING bir istegi CANCELED yapinca `sms.rejected(a, null)` cagriliyor. Musteri SMS'te 'randevu isteğin uygun değil' okuyor, ama /r/{token} linkinde durum CANCELED oldugu icin 'iptal edildi' goruyor.\n\nYAPILACAK: updateStatus'taki\n```\nif (before == AppointmentStatus.PENDING) sms.rejected(a, null);\nelse sms.canceledByBusiness(a);\n```\nblogunu tek satira indir: `sms.canceledByBusiness(a);`. Gercek reddetme ayri `reject` metodundan geciyor (REJECTED + sms.rejected + gerekce); ona DOKUNMA. `before` baska yerde kullanilmiyorsa kaldir.",
+  "baglam": [
+    "backend:src/main/java/com/bunyaminbanazili/berberrandevusistemi/service/AppointmentService.java",
+    "backend:src/main/java/com/bunyaminbanazili/berberrandevusistemi/sms/CustomerSmsService.java"
+  ],
+  "cikti": [
+    "backend:src/main/java/com/bunyaminbanazili/berberrandevusistemi/service/AppointmentService.java"
+  ],
+  "kurallar": [
+    "Yalniz updateStatus metodundaki SMS satirlarini degistir; dosyanin geri kalani birebir ayni kalsin.",
+    "CustomerSmsService'i ve reject metodunu degistirme.",
+    "Dosyayi TAM ver; kisaltma yapma."
+  ],
+  "kabul": [
+    "PENDING -> CANCELED gecisinde canceledByBusiness cagriliyor",
+    "CONFIRMED -> CANCELED davranisi ayni",
+    "reject metodu degismemis",
+    "Mevcut 38 test yesil"
+  ],
+  "son_sonuc": "sonuclar/G-030/deneme-1",
+  "kabul_notu": "Temiz: yalniz istenen 2 satir + kullanilmayan before. Projeye alindi (10 Kasim)."
+}

@@ -101,15 +101,39 @@ public class FileStorageService {
         }
     }
 
-    /** "/uploads/{businessId}/dosya.jpg" biçimindeki tek dosyayı siler (başka yere işaret eden linklere dokunmaz). */
-    public void deleteByUrl(String url) {
-        if (url == null || !url.startsWith("/uploads/")) return;
-        Path file = root.resolve(url.substring("/uploads/".length())).normalize();
-        if (!file.startsWith(root)) return;
+    /**
+     * İşletmenin KENDİ klasöründeki tek dosyayı siler: "/uploads/{businessId}/dosya.jpg".
+     * Başka işletmeyi ya da klasör dışını gösteren adreste hiçbir şey yapmaz (kiracılar arası silme engeli).
+     * Varsa dosyanın küçük kopyaları (.thumbs/{ad}-{genişlik}.*) da silinir.
+     */
+    public void deleteOwnedByUrl(Long businessId, String url) {
+        if (businessId == null || url == null) return;
+        String prefix = "/uploads/" + businessId + "/";
+        if (!url.startsWith(prefix)) return;
+        Path dir = root.resolve(String.valueOf(businessId)).normalize();
+        Path file = dir.resolve(url.substring(prefix.length())).normalize();
+        if (!dir.startsWith(root) || !dir.equals(file.getParent()) || !Files.isRegularFile(file)) return;
         try {
             Files.deleteIfExists(file);
         } catch (IOException ignored) {
-            // silinemeyen dosya hesabı silmeye engel değil
+            // silinemeyen dosya işlemi engellemez
+            return;
+        }
+        String name = file.getFileName().toString();
+        int dot = name.lastIndexOf('.');
+        Path thumbs = dir.resolve(".thumbs");
+        if (dot <= 0 || !Files.isDirectory(thumbs)) return;
+        String base = name.substring(0, dot) + "-";
+        try (var list = Files.list(thumbs)) {
+            list.filter(p -> p.getFileName().toString().startsWith(base)).forEach(p -> {
+                try {
+                    Files.deleteIfExists(p);
+                } catch (IOException ignored) {
+                    // kalan küçük kopya zararsız
+                }
+            });
+        } catch (IOException ignored) {
+            // klasör okunamadı
         }
     }
 }

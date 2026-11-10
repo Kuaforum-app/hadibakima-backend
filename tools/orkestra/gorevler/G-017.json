@@ -1,0 +1,45 @@
+{
+  "id": "G-017",
+  "model": "nemotron",
+  "durum": "onaylandi",
+  "deneme": 3,
+  "baslik": "Demo isletmeyi dolu randevularla tohumla",
+  "aciklama": "DataSeeder işletmeyi, 5 hizmeti ve 2 çalışanı kuruyor ama HİÇ RANDEVU oluşturmuyor. Sonuç: uygulama ilk açıldığında 'BU HAFTA 0 ₺', 'DOLULUK %0', 'Ekip: 0 randevu' görünüyor. Hem demo hem mağaza/tanıtım ekran görüntüleri için işletmenin dolu görünmesi gerekiyor.\n\nYAPILACAK: DataSeeder'a randevu tohumlama ekle. Yalnızca `props.seedDemo()` true iken VE veritabanında hiç randevu yokken çalışsın (ikinci açılışta tekrar üretmesin).\n\nÜRETİLECEK DAĞILIM (Clock bean'inden alınan 'bugün'e göre):\n- Son 7 gün: günde 5-8 randevu, hepsi COMPLETED; aralarında 1-2 tane NO_SHOW olsun.\n- Bugün: saati geçmiş 3-4 randevu COMPLETED, kalan saatlerde 4-5 randevu CONFIRMED. Doluluk kabaca %60-70 olacak şekilde dağıt (çalışma saati 09:00-20:00, 30 dk adım).\n- Önümüzdeki 3 gün: günde 3-5 randevu CONFIRMED.\n- Ayrıca 3 tane PENDING istek: biri bugün, ikisi yarın; birinde personel atanmamış olsun (müşteri 'fark etmez' demiş) ki onay ekranı dolu görünsün.\n\nKURALLAR:\n- Randevular iki çalışana da dağılsın; Ahmet Usta biraz daha dolu olsun.\n- Hizmetler mevcut 5 hizmetten seçilsin; bazı randevularda iki hizmet birden olsun.\n- durationMinutes hizmetin süresine uysun, endTime = startTime + durationMinutes.\n- totalPrice seçilen hizmetlerin toplamı olsun.\n- manageToken her randevu için benzersiz (UUID, tireler kaldırılmış).\n- source: PENDING ve bazı CONFIRMED'ler ONLINE, geri kalanı MANUAL.\n- Çakışma olmasın: aynı çalışana aynı saat aralığında iki randevu yazma.\n- Kapalı günü (Pazar) ve Mehmet'in izin gününü (Pazartesi) atla.\n\nTELEFON NUMARALARI — ÖNEMLİ: bu veriler tanıtım ekran görüntülerinde kullanılacak. Gerçek bir numaraya denk gelmemesi için TAMAMI `0555 000 00 XX` kalıbında olsun (0555000001, 0555000002 ...). Müşteri adları yaygın Türkçe ad-soyad olsun (Ali Yılmaz, Zeynep Kaya, Murat Demir gibi), kısaltma ya da 'Test' yazma.",
+  "baglam": [
+    "backend:src/main/java/com/bunyaminbanazili/berberrandevusistemi/config/DataSeeder.java",
+    "backend:src/main/java/com/bunyaminbanazili/berberrandevusistemi/entity/Appointment.java",
+    "backend:src/main/java/com/bunyaminbanazili/berberrandevusistemi/enums/AppointmentStatus.java",
+    "backend:src/main/java/com/bunyaminbanazili/berberrandevusistemi/enums/AppointmentSource.java",
+    "backend:src/main/java/com/bunyaminbanazili/berberrandevusistemi/repository/AppointmentRepository.java",
+    "backend:src/main/java/com/bunyaminbanazili/berberrandevusistemi/entity/Business.java",
+    "backend:src/main/java/com/bunyaminbanazili/berberrandevusistemi/entity/Staff.java",
+    "backend:src/main/java/com/bunyaminbanazili/berberrandevusistemi/entity/SaloonService.java",
+    "backend:src/main/java/com/bunyaminbanazili/berberrandevusistemi/service/AppointmentService.java"
+  ],
+  "cikti": [
+    "backend:src/main/java/com/bunyaminbanazili/berberrandevusistemi/config/DataSeeder.java"
+  ],
+  "kurallar": [
+    "Sadece DataSeeder.java'yi degistir.",
+    "Tarih/saat icin mevcut Clock bean'ini kullan, LocalDateTime.now() yazma.",
+    "Yeni bagimlilik ekleme, veritabani gocu yazma.",
+    "seedDemo kapaliyken ya da zaten randevu varken hicbir sey yapma.",
+    "Mevcut 34 test gecmeye devam etmeli — testler kendi verilerini kuruyor, tohumlama onlari bozmamali.",
+    "Dosyayi TAM ver; kisaltma yapma."
+  ],
+  "kabul": [
+    "seedDemo acikken ilk acilista gecmis, bugun ve gelecek randevular olusuyor",
+    "Ikinci acilista tekrar olusturmuyor",
+    "Bugun doluluk %50'nin uzerinde gorunuyor, haftalik ciro sifir degil",
+    "3 PENDING istek var, biri personel atanmamis",
+    "Tum telefonlar 0555 000 00 XX kalibinda",
+    "Ayni calisana cakisan randevu yok",
+    "mvnw test tamamen yesil"
+  ],
+  "son_sonuc": "sonuclar/G-017/deneme-3",
+  "geri_bildirim": [
+    "Deneme 1 (mistral-large-4): 16000 token tukendi, hic dosya gelmedi. Uzun aciklama/plan yazma; dogrudan DataSeeder.java'nin TAM halini ver.",
+    "Deneme 2 (nemotron) REDDEDILDI. Duzelt:\n1) DERLENMEZ: `phoneCounter++` lambda icinde (yerel degisken effectively final olmali). Lambda yerine sayaci dongude artir ya da int[] / AtomicInteger kullan.\n2) DERLENMEZ: Appointment'ta `setCreatedAt` YOK. createdAt'a dokunma (veritabani dolduruyor).\n3) CAKISMA: yalniz ayni baslangic saati kontrol ediliyor. 60 dk'lik 10:00 randevusu ile 10:30 randevusu ayni calisanda cakisiyor. Calisan basina [start,end) araliklari tut; yeni aralik herhangi biriyle kesisiyorsa o saati atla.\n4) KAPANIS: end, business.getWorkEndTime()'i gecmemeli; gecerse o slotu atla.\n5) TESTLER: src/test/resources/application.properties'te app.seed-demo=true, yani tohum testlerde de calisiyor ve PlatformFlowTest'in musaitlik/tablo beklentilerini bozar. Randevu tohumlamasini YALNIZ 'dev' profili aktifken yap: Environment enjekte et, `env.acceptsProfiles(Profiles.of(\"dev\"))` false ise seedAppointments cagrilmasin. Isletme/hizmet/calisan tohumlamasi eskisi gibi kalsin.\n6) AZ KOD: AppointmentBuilder ic sinifini ve 10 tane java.util.function lambdasini kaldir. Tek bir `private Appointment randevu(Staff, LocalDateTime start, List<SaloonService>, AppointmentStatus, AppointmentSource, String ad, String tel, boolean staffAssigned)` yardimcisi yeter. Hedef: dosya 250 satiri gecmesin.\n7) PENDING personelsiz istek: entity'de staffAssigned=false ise staff alani nasil tutuluyor, mevcut AppointmentService.create'e bak; ayni bicimi kullan.\nPlan anlatma, dogrudan DataSeeder.java'nin TAM halini ver."
+  ],
+  "kabul_notu": "3 deneme de reddedildi (1: mistral bos; 2-3: nemotron derlenmez/cakisma hatali). Sef kendisi yazdi (10 Kasim): DataSeeder icinde DemoAppointments, yalniz dev profili, [start,end) cakisma, kapanis siniri, izin/kapali gun. dogrula.bat bekliyor."
+}

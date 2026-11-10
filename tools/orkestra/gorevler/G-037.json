@@ -1,0 +1,30 @@
+{
+  "id": "G-037",
+  "model": "nemotron",
+  "durum": "onaylandi",
+  "deneme": 1,
+  "baslik": "Test: FileStorageService (yukleme siniri, isletmeye kilitli silme)",
+  "aciklama": "FileStorageService'in guvenlik davranisini birim testiyle sabitle. Spring context YOK.\n\nKURULUM: JUnit `@TempDir Path dir`. `AppProperties props = Mockito.mock(AppProperties.class); when(props.uploadDir()).thenReturn(dir.toString());` (AppProperties bir record; Mockito inline mock maker final siniflari mock'layabilir). `new FileStorageService(props)` ve paket-gorunur `init()` cagir (test ayni pakette: service).\nDosya yuklemek icin `org.springframework.mock.web.MockMultipartFile` kullan; gercek kucuk bir PNG uret (BufferedImage 2x2 + ImageIO.write ile byte[]).\n\nTESTLER:\n1. Gecerli PNG yuklenir: donen adres `/uploads/{isletmeId}/` ile baslar ve dosya diskte var.\n2. HTML icerik (`<html>...`) .png adiyla yuklense de reddedilir (store'un mevcut kontrolune bak; hangi istisnayi firlatiyorsa onu bekle).\n3. deleteOwnedByUrl(1, kendi dosyasi) dosyayi siler.\n4. deleteOwnedByUrl(1, \"/uploads/2/...\") isletme 2'nin dosyasini SILMEZ.\n5. deleteOwnedByUrl(1, \"/uploads/1/../2/x.png\") hicbir seyi silmez (yol gezinme).\n6. deleteOwnedByUrl dosyanin `.thumbs/` altindaki `{ad}-160.png`, `{ad}-320.png` kucuk kopyalarini da siler; baska dosyanin kucuk kopyasina dokunmaz.\n7. deleteOwnedByUrl null / bos / dis adres (https://...) ile istisna firlatmaz.\n8. deleteBusinessFiles(1) isletme 1'in klasorunu siler, isletme 2'ninkine dokunmaz.",
+  "baglam": [
+    "backend:src/main/java/com/bunyaminbanazili/berberrandevusistemi/service/FileStorageService.java",
+    "backend:src/main/java/com/bunyaminbanazili/berberrandevusistemi/service/ThumbnailService.java",
+    "backend:src/main/java/com/bunyaminbanazili/berberrandevusistemi/config/AppProperties.java"
+  ],
+  "cikti": [
+    "backend:src/test/java/com/bunyaminbanazili/berberrandevusistemi/service/FileStorageServiceTest.java"
+  ],
+  "kurallar": [
+    "Uretim koduna (src/main) DOKUNMA; yalniz cikti listesindeki TEST dosyasini yaz.",
+    "Yeni bagimlilik ekleme (JUnit 5, AssertJ, Mockito, spring-boot-starter-test zaten var).",
+    "Her test GERCEKTEN bir seyi dogrulasin: assert'siz ya da her zaman gecen test yazma. Test adi neyi denedigini Turkce soylesin.",
+    "PlatformFlowTest'e dokunma.",
+    "Plan/aciklama yazma; dosyanin TAM halini dogrudan ver."
+  ],
+  "kabul": [
+    "8 test, hepsi gercek dosya sistemi uzerinde (@TempDir)",
+    "Baska isletmenin dosyasi hicbir yolla silinmiyor",
+    "mvnw test yesil"
+  ],
+  "son_sonuc": "sonuclar/G-037/deneme-1",
+  "kabul_notu": "Sef duzeltmeleri: setUp throws IOException (init() derlenmezdi); HTML testi yanlis mesaj bekliyordu (gercek: 'icerigi taninmadi') -> yalniz istisna turu + diske yazilmadigi dogrulaniyor. dogrula bekliyor."
+}

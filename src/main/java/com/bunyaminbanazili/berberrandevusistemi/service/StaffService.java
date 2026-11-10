@@ -20,6 +20,7 @@ import com.bunyaminbanazili.berberrandevusistemi.response.StaffPublicResponse;
 import com.bunyaminbanazili.berberrandevusistemi.response.UploadResponse;
 import org.springframework.web.multipart.MultipartFile;
 import com.bunyaminbanazili.berberrandevusistemi.security.CustomUserDetails;
+import com.bunyaminbanazili.berberrandevusistemi.util.MediaUrlPolicy;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -45,6 +46,7 @@ public class StaffService {
     private final Clock clock;
 
     private static final int MAX_PORTFOLIO = 60;
+    private static final int MAX_CERTIFICATES = 20;
 
     public StaffService(StaffRepository staffRepository, BusinessRepository businessRepository,
                         SaloonServiceRepository serviceRepository, PanelAccess access, DtoMapper mapper,
@@ -75,10 +77,19 @@ public class StaffService {
         if (r.phoneNumber() != null) s.setPhoneNumber(r.phoneNumber().isBlank() ? null : r.phoneNumber().trim());
         if (r.title() != null) s.setTitle(r.title());
         if (r.bio() != null) s.setBio(r.bio());
-        if (r.avatarUrl() != null) s.setAvatarUrl(r.avatarUrl());
+        Long businessId = s.getBusiness().getId();
+        if (r.avatarUrl() != null) s.setAvatarUrl(MediaUrlPolicy.requireMedia(businessId, r.avatarUrl(), s.getAvatarUrl()));
         if (r.experienceYears() != null) s.setExperienceYears(r.experienceYears());
-        if (r.certificates() != null) s.setCertificates(new ArrayList<>(r.certificates()));
-        if (r.portfolioImages() != null) s.setPortfolioImages(new ArrayList<>(r.portfolioImages()));
+        if (r.certificates() != null) {
+            if (r.certificates().size() > MAX_CERTIFICATES) throw new BadRequestException("En fazla " + MAX_CERTIFICATES + " sertifika eklenebilir");
+            for (String c : r.certificates()) {
+                if (c == null || c.isBlank() || c.length() > 120) throw new BadRequestException("Sertifika adı 1-120 karakter olmalı");
+            }
+            s.setCertificates(new ArrayList<>(r.certificates()));
+        }
+        if (r.portfolioImages() != null) {
+            s.setPortfolioImages(MediaUrlPolicy.requireMediaList(businessId, r.portfolioImages(), s.getPortfolioImages(), MAX_PORTFOLIO, "Portfolyo fotoğrafı"));
+        }
         applyHours(s, r.workStartTime(), r.workEndTime(), r.useBusinessHours());
         if (r.offDays() != null) s.setOffDays(BusinessService.validateDays(r.offDays()));
         return mapper.toStaffProfile(s);

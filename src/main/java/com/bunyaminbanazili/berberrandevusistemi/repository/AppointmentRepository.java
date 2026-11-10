@@ -2,7 +2,9 @@ package com.bunyaminbanazili.berberrandevusistemi.repository;
 
 import com.bunyaminbanazili.berberrandevusistemi.entity.Appointment;
 import com.bunyaminbanazili.berberrandevusistemi.enums.AppointmentStatus;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -48,6 +50,14 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
             where a.manageToken = :token
             """)
     Optional<Appointment> findByManageToken(@Param("token") String token);
+
+    /**
+     * Müşteri iptali için satır kilidi: aynı link aynı anda iki kez tıklanınca iki istek de
+     * "aktif" görüp iki kez iptal etmesin (işletmeye çift bildirim gitmesin).
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select a from Appointment a where a.manageToken = :token")
+    Optional<Appointment> findByManageTokenForUpdate(@Param("token") String token);
 
     Optional<Appointment> findByIdAndBusinessId(Long id, Long businessId);
 

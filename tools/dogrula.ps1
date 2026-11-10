@@ -178,6 +178,26 @@ try {
         if ($testExit -eq 0 -and $bad -eq 0) {
             Say "Testler GECTI: $run test, 0 hata" 'Green'
             $Summary['1 Testler'] = "GECTI ($run test)"
+            # Test kapsami (JaCoCo): satir yuzdesi + en cok denenmeyen 15 sinif -> tools\kapsam.txt
+            $csv = Join-Path $Root 'target\site\jacoco\jacoco.csv'
+            if (Test-Path $csv) {
+                $rows = @(Import-Csv $csv)
+                $lm = ($rows | Measure-Object -Property LINE_MISSED -Sum).Sum
+                $lc = ($rows | Measure-Object -Property LINE_COVERED -Sum).Sum
+                $bm = ($rows | Measure-Object -Property BRANCH_MISSED -Sum).Sum
+                $bc = ($rows | Measure-Object -Property BRANCH_COVERED -Sum).Sum
+                $lp = if (($lm + $lc) -gt 0) { [math]::Round(100 * $lc / ($lm + $lc), 1) } else { 0 }
+                $bp = if (($bm + $bc) -gt 0) { [math]::Round(100 * $bc / ($bm + $bc), 1) } else { 0 }
+                Say "Kapsam: satir %$lp, dal %$bp (ayrinti: tools\kapsam.txt, target\site\jacoco\index.html)" 'Green'
+                $Summary['1 Testler'] = "GECTI ($run test, satir kapsami %$lp)"
+                $out = @("Kapsam: satir %$lp ($lc/$($lm + $lc)), dal %$bp ($bc/$($bm + $bc))", '', 'En cok denenmeyen siniflar (denenmeyen satir / toplam):')
+                $rows | Sort-Object { [int]$_.LINE_MISSED } -Descending | Select-Object -First 15 | ForEach-Object {
+                    $out += ('  {0,4} / {1,-4} {2}.{3}' -f $_.LINE_MISSED, ([int]$_.LINE_MISSED + [int]$_.LINE_COVERED), $_.PACKAGE.Split('.')[-1], $_.CLASS)
+                }
+                $out | Set-Content -Path (Join-Path $Tools 'kapsam.txt') -Encoding UTF8
+            } else {
+                Say 'Kapsam raporu bulunamadi (target\site\jacoco\jacoco.csv)' 'Yellow'
+            }
         } else {
             Say "Testler BASARISIZ (cikis kodu $testExit, hatali: $bad)" 'Red'
             $Summary['1 Testler'] = 'BASARISIZ'

@@ -1,0 +1,35 @@
+{
+  "id": "G-021",
+  "model": "qwen-coder",
+  "durum": "onaylandi",
+  "deneme": 0,
+  "once": [
+    "G-020"
+  ],
+  "baslik": "Guvenlik: dosya silmeyi isletme klasorune kilitle, kaldirilan medyayi diskten sil",
+  "aciklama": "IKI SORUN:\n(A) FileStorageService.deleteByUrl yalniz 'uploads kokunun icinde mi' diye bakiyor; hangi isletmenin dosyasi oldugunu denetlemiyor. AccountDeletionService.anonymizeStaff calisanin avatar/portfolyo adreslerini bu metoda veriyor. G-020 girisi dogruluyor ama veritabaninda eski/bozuk kayit olabilir; silme tarafinda ikinci kilit gerek.\n(B) BusinessService.removeMedia ogeyi listeden cikariyor ama dosyayi diskte birakiyor. Deneme hesabi acan biri 100 MB'lik videoyu yukle-kaldir dongusuyle diski doldurabilir.\n\nYAPILACAK:\n1. FileStorageService: `deleteByUrl(String url)` yerine `deleteOwnedByUrl(Long businessId, String url)`. Yalniz `root/{businessId}/` altindaki DUZENLI dosyayi siler; normalize sonrasi yol o klasorle baslamiyorsa ya da url \"/uploads/{businessId}/\" ile baslamiyorsa hicbir sey yapmaz. Dosya silinince ayni klasordeki `.thumbs/` altinda adi `{dosyaAdiUzantisiz}-` ile baslayan kucuk kopyalari da sil. Eski deleteByUrl metodunu kaldir.\n2. AccountDeletionService.anonymizeStaff: `files.deleteOwnedByUrl(s.getBusiness().getId(), url)` kullan (isletme id'sini lambda'dan ONCE yerel degiskene al).\n3. BusinessService.removeMedia: oge listeden cikinca, islem COMMIT olduktan sonra `deleteOwnedByUrl(b.getId(), url)` cagir. AccountDeletionService'teki afterCommit yardimcisinin aynisini (TransactionSynchronizationManager.registerSynchronization) kullan; aktif islem yoksa dogrudan calistir.",
+  "baglam": [
+    "backend:src/main/java/com/bunyaminbanazili/berberrandevusistemi/service/FileStorageService.java",
+    "backend:src/main/java/com/bunyaminbanazili/berberrandevusistemi/service/AccountDeletionService.java",
+    "backend:src/main/java/com/bunyaminbanazili/berberrandevusistemi/service/BusinessService.java",
+    "backend:src/main/java/com/bunyaminbanazili/berberrandevusistemi/service/ThumbnailService.java"
+  ],
+  "cikti": [
+    "backend:src/main/java/com/bunyaminbanazili/berberrandevusistemi/service/FileStorageService.java",
+    "backend:src/main/java/com/bunyaminbanazili/berberrandevusistemi/service/AccountDeletionService.java",
+    "backend:src/main/java/com/bunyaminbanazili/berberrandevusistemi/service/BusinessService.java"
+  ],
+  "kurallar": [
+    "BusinessService'te yalniz removeMedia'yi (ve gerekiyorsa kucuk bir private yardimciyi) degistir; G-020'nin update metodundaki dogrulamalar aynen kalmali.",
+    "deleteBusinessFiles'a dokunma.",
+    "ThumbnailService'i degistirme; yalniz .thumbs adlandirmasini gormek icin baglamda.",
+    "Yeni bagimlilik ekleme. Dosyalari TAM ver."
+  ],
+  "kabul": [
+    "Baska isletmenin dosyasini gosteren adres deleteOwnedByUrl ile silinmiyor",
+    "Galeriden kaldirilan fotograf/video commit sonrasi diskten ve .thumbs'tan siliniyor",
+    "Islem geri alinirsa dosya silinmiyor",
+    "Mevcut testler yesil (PlatformFlowTest medya kaldirma adimi dahil)"
+  ],
+  "not": "sef yazdi (10 Kasim); dogrula.bat ile test bekliyor"
+}

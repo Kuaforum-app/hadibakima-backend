@@ -1,0 +1,44 @@
+{
+  "id": "G-024",
+  "model": "ds-flash",
+  "durum": "onaylandi",
+  "deneme": 1,
+  "baslik": "Mobil: Koyu mod 2/7: hesap, menu cekmecesi, telefon alani, randevu karti",
+  "aciklama": "Uygulamaya koyu mod geliyor. Altyapı hazır (bağlamdaki `theme.ts` ve `ThemeContext.tsx`). Senin işin: aşağıdaki dosyaları sabit renkten temaya bağlı renge çevirmek. Görünüm, metin, düzen ve mantık DEĞİŞMEYECEK; yalnız renklerin nereden geldiği değişecek.\n\nTARİF (her dosyada aynısını uygula):\n1. `core/theme` importundan `colors`, `typography`, `shadow` adlarını çıkar (spacing, radius, fonts vb. kalır). Yerine `import { makeStyles, useTheme } from '<göreli yol>/context/ThemeContext';` ekle (components için '../context/ThemeContext', views/x için '../../context/ThemeContext').\n2. `const s = StyleSheet.create({ ... });` bloğunu `const useStyles = makeStyles((colors, { typography, shadow }) => ({ ... }));` yap. Süslü parantezde yalnız blokta kullanılanları yaz (hiçbiri yoksa sadece `(colors) =>`). Bloğun içi aynı kalır; parametre adları eski adlarla aynı olduğu için `colors.ink` gibi yazımlar değişmez. Dosyada başka adla StyleSheet varsa (ör. `const qr = StyleSheet.create`) onu da `const useQrStyles = makeStyles(...)` yap.\n3. JSX döndüren HER fonksiyonun en başına, kullandıklarına göre `const { colors, typography, shadow } = useTheme();` ve `const s = useStyles();` ekle. Kancalar her zaman ilk satırlarda, herhangi bir `if (...) return` satırından ÖNCE olmalı.\n4. Varsayılan parametrede renk varsa (`color = colors.ink`) parametreyi isteğe bağlı yap, gövdede `color ?? colors.ink` kullan.\n5. Modül seviyesinde renk kullanan sabitler (ör. `const STATUS = { ... colors.warning ... }`) `(colors: Palette) => ({ ... })` fonksiyonuna dönüşür, bileşen içinde `STATUS(colors)` diye çağrılır. `Palette` tipini `core/theme`'den import et.\n6. Renk anlamı düzeltmeleri (önemli, koyu modda okunurluk buna bağlı):\n   - `colors.white` bir KART, giriş alanı, alt çubuk, çekmece ya da sayfa ZEMİNİ ise → `colors.surface`\n   - `colors.white` ana renk (`colors.green`) ya da `colors.danger`/`colors.warning` zemininin ÜSTÜNDEKİ yazı/ikon ise → `colors.onBrand`\n   - `colors.white` fotoğraf, karartma ya da `<Gradient>` üstündeki yazı/ikon ise → `colors.white` olarak KALIR\n   - `placeholderTextColor=\"#8E8AA3\"` → `placeholderTextColor={colors.placeholder}`\n   - Arka plan karartması `'rgba(..., 0.45)'` gibi elle yazılmışsa → `colors.overlay`\n   - Fotoğraf üstündeki `'rgba(0,0,0,0.55)'` gibi koyu düğmeler ve `'rgba(255,255,255,0.14)'` gibi geçiş üstü yarı saydamlar KALIR.\n7. StyleSheet artık kullanılmıyorsa react-native importundan çıkar. Kullanılmayan import bırakma.\n\nÖRNEK\nÖnce:\n  import { colors, radius, spacing, typography } from '../core/theme';\n  export function Kutu({ title }: { title: string }) {\n    return <View style={s.box}><Text style={typography.subtitle}>{title}</Text><Ionicons name=\"add\" color={colors.white} /></View>;\n  }\n  const s = StyleSheet.create({ box: { backgroundColor: colors.green, borderRadius: radius.md } });\nSonra:\n  import { makeStyles, useTheme } from '../context/ThemeContext';\n  import { radius, spacing } from '../core/theme';\n  export function Kutu({ title }: { title: string }) {\n    const { colors, typography } = useTheme();\n    const s = useStyles();\n    return <View style={s.box}><Text style={typography.subtitle}>{title}</Text><Ionicons name=\"add\" color={colors.onBrand} /></View>;\n  }\n  const useStyles = makeStyles((colors) => ({ box: { backgroundColor: colors.green, borderRadius: radius.md } }));\n",
+  "baglam": [
+    "app:src/core/theme.ts",
+    "app:src/context/ThemeContext.tsx",
+    "app:src/components/AccountList.tsx",
+    "app:src/components/MenuDrawer.tsx",
+    "app:src/components/PhoneField.tsx",
+    "app:src/components/AppointmentCard.tsx"
+  ],
+  "cikti": [
+    "app:src/components/AccountList.tsx",
+    "app:src/components/MenuDrawer.tsx",
+    "app:src/components/PhoneField.tsx",
+    "app:src/components/AppointmentCard.tsx"
+  ],
+  "kurallar": [
+    "Yalniz cikti listesindeki dosyalari degistir; her dosyayi TAM ver, kisaltma ve '...' yok.",
+    "Metin, duzen, mantik, bilesen adi, prop ve import sirasi ayni kalsin; yalniz renk kaynagi degissin.",
+    "theme.ts ve ThemeContext.tsx'i DEGISTIRME, ciktiya koyma.",
+    "Yeni renk sabiti (#hex) yazma; yalniz Palette anahtarlarini kullan.",
+    "Kancalari (useTheme, useStyles) kosullu yazma, erken return'den once koy.",
+    "TypeScript derlemesi temiz kalmali; yeni bagimlilik ekleme.",
+    "Uzun aciklama yazma, yalniz dosyalar ve kisa NOTLAR."
+  ],
+  "kabul": [
+    "Ciktidaki hicbir dosya core/theme'den colors, typography ya da shadow import etmiyor",
+    "Her StyleSheet.create makeStyles'a donusmus, bilesenler useStyles() ile aliyor",
+    "Kancalar her bilesenin basinda, erken return'den once",
+    "Kart/zemin beyazlari colors.surface, ana renk ustu yazi/ikon colors.onBrand",
+    "Acik modda gorunum eskisiyle ayni (surface ve onBrand acik modda beyaz)",
+    "Dosyalar tam ve tsc --noEmit temiz"
+  ],
+  "once": [
+    "G-023"
+  ],
+  "son_sonuc": "sonuclar/G-024/deneme-1",
+  "kabul_notu": "Sef inceledi ve uyguladi, duzeltme gerekmedi. AccountList, MenuDrawer, PhoneField, AppointmentCard makeStyles/useTheme'e gecti. MenuButton'un varsayilan renk parametresi opsiyonele cevrildi. tsc --noEmit temiz; emulatorde denenmedi."
+}

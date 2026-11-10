@@ -58,32 +58,6 @@
       "max_cikti": 16000,
       "guclu": "Mantık ve akıl yürütme: algoritma, hata analizi, backend iş kuralları, matematik/zaman hesapları."
     },
-    "glm": {
-      "saglayici": "evren",
-      "aday": [
-        "glm-5.3",
-        "glm-5.2"
-      ],
-      "fiyat": {
-        "girdi": 0,
-        "cikti": 0
-      },
-      "max_cikti": 16000,
-      "guclu": "RAFTA — 7 Kasım 2026: 4 görevin 4u de düştü (3 zaman aşımı, 1 ECONNRESET). Göreve atama; bir hafta sonra tek satırlık denemeyle tekrar yokla."
-    },
-    "glm-flash": {
-      "saglayici": "evren",
-      "aday": [
-        "qwen3.8-flash-next",
-        "glm-4.7-flash"
-      ],
-      "fiyat": {
-        "girdi": 0,
-        "cikti": 0
-      },
-      "max_cikti": 8000,
-      "guclu": "En hızlı (Qwen Flash). Taslak, sınıflandırma, kısa metin."
-    },
     "uzun": {
       "saglayici": "evren",
       "aday": [
@@ -99,10 +73,9 @@
     "nemotron": {
       "saglayici": "nvidia",
       "aday": [
-        "nvidia/nemotron-3-super-120b-a12b",
-        "nvidia/llama-3.3-nemotron-super-49b-v1.5",
-        "nvidia/llama-3.1-nemotron-70b-instruct",
-        "nvidia/nvidia-nemotron-nano-9b-v2"
+        "nvidia/nemotron-3-ultra-550b-a55b",
+        "nvidia/nemotron-4-340b-instruct",
+        "nvidia/nemotron-3-super-120b-a12b"
       ],
       "fiyat": {
         "girdi": 0,
@@ -110,19 +83,6 @@
       },
       "max_cikti": 16000,
       "guclu": "Talimata sıkı uyar, akıl yürütmesi güçlü. İnceleme/hakemlik, güvenlik mantığı, kenar durum analizi, başka modelin çıktısını denetleme."
-    },
-    "qwen-coder": {
-      "saglayici": "nvidia",
-      "aday": [
-        "qwen/qwen3-coder-480b-a35b-instruct",
-        "qwen/qwen2.5-coder-32b-instruct"
-      ],
-      "fiyat": {
-        "girdi": 0,
-        "cikti": 0
-      },
-      "max_cikti": 16000,
-      "guclu": "Kod uzmanı. Büyük refactor, çok dosyalı değişiklik, tip hatası ayıklama, karmaşık TypeScript/Java."
     }
   },
   "repolar": {
@@ -133,8 +93,10 @@
   "sinirlar": {
     "baglam_dosya_max_kb": 40,
     "baglam_toplam_max_kb": 400,
-    "zaman_asimi_sn": 300,
-    "yeniden_deneme": 6
+    "zaman_asimi_sn": 1800,
+    "yeniden_deneme": 2,
+    "bosta_sn": 180
   },
-  "varsayilan": "ds-flash"
+  "varsayilan": "ds-flash",
+  "kullanim_kurali": "10 Kasim 2026: yalniz DeepSeek (ds-flash, ds-pro, uzun) ve nemotron. kimi/glm/qwen kararsiz, kaldirildi."
 }

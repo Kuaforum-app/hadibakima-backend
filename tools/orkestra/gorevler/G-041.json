@@ -1,0 +1,33 @@
+{
+  "id": "G-041",
+  "model": "nemotron",
+  "durum": "onaylandi",
+  "deneme": 1,
+  "baslik": "Test: AvailabilityService (calisma penceresi, bos saatler, cakisma)",
+  "aciklama": "Birim testi, Spring context YOK; repository'leri Mockito ile mock'la (AvailabilityService constructor'ina bak). Staff/Business nesnelerini new + setter ile kur.\nTESTLER (en az 12):\n- workingWindow: isletmenin kapali gunu -> bos; calisanin izin gunu -> bos; useBusinessHours true ise isletme saatleri, false ise calisanin kendi saatleri; aktif olmayan calisan (varsa kural) -> bos.\n- freeSlots: bos gunde 30 dk'lik adimlarla mesai basindan, 'sure' sigacak son saate kadar (19:00 kapanista 60 dk icin son slot 18:00).\n- freeSlots: onayli randevuyla cakisan slotlar dusuyor; PENDING randevu slotu KAPATMIYOR (AppointmentStatus.BLOCKING'e bak).\n- freeSlots: saat kapatma (TimeBlock) araligi dusuyor.\n- freeSlots: excludeAppointmentId verilince o randevunun kendisi cakisma sayilmiyor (yeniden planlama).\n- isFree: siniri ayni olan randevular cakismaz ([10:00-11:00) ile [11:00-12:00)); 1 dk ust uste binerse cakisir.\n- isFree: mesai disina tasan aralik false; isFreeIgnoringWorkingWindow ayni aralik icin yalniz cakismaya bakar.\n- bookedMinutes: pencere icindeki randevu dakikalarini toplar, pencere disini saymaz.\nMock'lardan donecek randevu/blok listelerini her test icin acikca kur.",
+  "baglam": [
+    "backend:src/main/java/com/bunyaminbanazili/berberrandevusistemi/service/AvailabilityService.java",
+    "backend:src/main/java/com/bunyaminbanazili/berberrandevusistemi/entity/Staff.java",
+    "backend:src/main/java/com/bunyaminbanazili/berberrandevusistemi/entity/Business.java",
+    "backend:src/main/java/com/bunyaminbanazili/berberrandevusistemi/enums/AppointmentStatus.java",
+    "backend:src/main/java/com/bunyaminbanazili/berberrandevusistemi/repository/AppointmentRepository.java"
+  ],
+  "cikti": [
+    "backend:src/test/java/com/bunyaminbanazili/berberrandevusistemi/service/AvailabilityServiceTest.java"
+  ],
+  "kurallar": [
+    "Uretim koduna (src/main) DOKUNMA; yalniz cikti listesindeki TEST dosyasini yaz.",
+    "Yeni bagimlilik ekleme (JUnit 5, AssertJ, Mockito, spring-boot-starter-test var).",
+    "Her test GERCEKTEN bir seyi dogrulasin; assert'siz ya da hep gecen test yazma. Test adlari Turkce, neyi denedigini soylesin.",
+    "Java text block (\"\"\") kullanacaksan acilistan sonra MUTLAKA yeni satir olsun; tek satirlik JSON icin duz String kullan.",
+    "Kontrollu istisna firlatan metotlari cagiran test/kurulum metotlarina `throws Exception` ekle.",
+    "Bir hata mesajinin tam metnine baglanma; istisna turunu ya da HTTP durum kodunu dogrula.",
+    "PlatformFlowTest'e dokunma. Plan/aciklama yazma; dosyanin TAM halini ver."
+  ],
+  "kabul": [
+    "Testler derleniyor ve mvnw test yesil",
+    "Her test gercek bir davranisi dogruluyor"
+  ],
+  "son_sonuc": "sonuclar/G-041/deneme-1",
+  "kabul_notu": "Sef duzeltmeleri: Optional importu (derlenmezdi); MockitoExtension kati modu kullanilmayan ortak stub nedeniyle testleri dusururdu -> LENIENT; olmayan kurali (pasif calisan) test eden ve mock ile anlamsiz olan isFree sinir testi kaldirildi; timeBlock testinde 12:30 yanlis beklentisi duzeltildi. 19 test."
+}

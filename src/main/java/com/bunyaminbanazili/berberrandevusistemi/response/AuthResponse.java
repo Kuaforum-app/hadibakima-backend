@@ -25,6 +25,8 @@ public record AuthResponse(
         /** E-posta doğrulandı mı. Uygulamadan kaydolan sahip doğrulayana kadar işletme sayfası müşteriye kapalıdır. */
         boolean emailVerified,
         /** İşletme sayfası müşterilere açık mı (yönetici için null). */
-        Boolean businessPublished
+        Boolean businessPublished,
+        /** İşletme kurulumu tamamlandı mı (adres dolu ve en az bir aktif hizmet var). Yönetici için null. */
+        Boolean setupCompleted
 ) {
 }

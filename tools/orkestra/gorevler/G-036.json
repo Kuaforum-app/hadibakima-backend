@@ -1,0 +1,31 @@
+{
+  "id": "G-036",
+  "model": "nemotron",
+  "durum": "onaylandi",
+  "deneme": 1,
+  "baslik": "Test: kiracilar arasi izolasyon (bir isletme digerinin verisine dokunamaz)",
+  "aciklama": "Guvenlikte en kritik kural: A isletmesinin sahibi/calisani, B isletmesinin kaydini goremez ve degistiremez. Bu kural bugun tek tek test edilmiyor.\n\nYeni entegrasyon testi `TenantIsolationTest` yaz. Bicim icin baglamdaki EmailVerificationOffTest'i ornek al (@SpringBootTest + @AutoConfigureMockMvc + @TestPropertySource(locations=\"classpath:application.properties\", properties=\"app.email-verification-required=false\")).\n\nKURULUM (@BeforeEach ya da yardimci metot): `/api/auth/register-business` ile IKI isletme kaydet (A ve B; her test calismasinda benzersiz e-posta ve isletme adi kullan, ornegin System.nanoTime() ekle). Donen accessToken'lari sakla. B'nin tokeniyle B'ye ait: bir hizmet (POST /api/owner/services), bir calisan (POST /api/owner/staff), bir saat kapatma (POST /api/panel/blocks) ve bir elle randevu (POST /api/panel/appointments) olustur; id'lerini sakla. Istek govdelerinin alan adlarini API.md'den al.\n\nTESTLER (A'nin tokeniyle B'nin kaynaklarina; cevap 403 ya da 404 olmali, ASLA 2xx olmamali; ardindan B'nin tokeniyle kaydin DEGISMEDIGINI dogrula):\n1. PUT /api/owner/services/{B hizmet id} -> reddedilir, B'nin hizmet adi/fiyati ayni.\n2. DELETE /api/owner/services/{B hizmet id} -> reddedilir, hizmet B'nin listesinde duruyor.\n3. PUT /api/owner/staff/{B calisan id} -> reddedilir.\n4. DELETE /api/panel/blocks/{B blok id} -> reddedilir, blok B'de duruyor.\n5. PATCH /api/panel/appointments/{B randevu id}/status (CANCELED) -> reddedilir, randevu durumu degismemis.\n6. PATCH /api/panel/appointments/{B randevu id}/reschedule -> reddedilir.\n7. GET /api/panel/appointments (A) cevabinda B'nin randevu id'si YOK.\n8. DELETE /api/owner/business/media?url=/uploads/{B isletme id}/x.jpg (A'nin tokeniyle) -> 2xx olsa bile B'nin galerisi/dosyasi etkilenmemeli; en azindan 5xx DONMEMELI.\n\nYardimci metotlarla tekrari azalt (orn. `String register(String ad)`, `long createService(String token)`). 400 satiri gecme.",
+  "baglam": [
+    "backend:src/main/java/com/bunyaminbanazili/berberrandevusistemi/controller/OwnerController.java",
+    "backend:src/main/java/com/bunyaminbanazili/berberrandevusistemi/controller/PanelController.java",
+    "backend:src/test/java/com/bunyaminbanazili/berberrandevusistemi/EmailVerificationOffTest.java",
+    "backend:API.md"
+  ],
+  "cikti": [
+    "backend:src/test/java/com/bunyaminbanazili/berberrandevusistemi/TenantIsolationTest.java"
+  ],
+  "kurallar": [
+    "Uretim koduna (src/main) DOKUNMA; yalniz cikti listesindeki TEST dosyasini yaz.",
+    "Yeni bagimlilik ekleme (JUnit 5, AssertJ, Mockito, spring-boot-starter-test zaten var).",
+    "Her test GERCEKTEN bir seyi dogrulasin: assert'siz ya da her zaman gecen test yazma. Test adi neyi denedigini Turkce soylesin.",
+    "PlatformFlowTest'e dokunma.",
+    "Plan/aciklama yazma; dosyanin TAM halini dogrudan ver."
+  ],
+  "kabul": [
+    "En az 8 test, her biri A->B erisimini reddediyor ve B'nin verisinin degismedigini dogruluyor",
+    "Testler birbirinden bagimsiz, tekrar calistirilinca da geciyor",
+    "mvnw test yesil"
+  ],
+  "son_sonuc": "sonuclar/G-036/deneme-1",
+  "kabul_notu": "Sef duzeltmeleri: tek satirlik text block'lar (derlenmez) duz string yapildi; reschedule testi artik saati de karsilastiriyor; sifreler guclu-sifre-123. dogrula bekliyor."
+}

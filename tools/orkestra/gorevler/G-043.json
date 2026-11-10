@@ -1,0 +1,31 @@
+{
+  "id": "G-043",
+  "model": "ds-flash",
+  "durum": "onaylandi",
+  "deneme": 1,
+  "baslik": "Test: RateLimitFilter (hangi istek hangi kovaya sayiliyor)",
+  "aciklama": "Birim testi, Spring context YOK. AppProperties'i mock'la: rateLimit() icin gercek bir AppProperties.RateLimit record'u don (enabled=true, kucuk sinirlar: login '2/1', register '1/1', booking '2/1' vb. — record alanlarini AppProperties.java'dan al). Sabit Clock. ObjectMapper new.\nIstekleri MockHttpServletRequest (method, requestURI, remoteAddr) ve MockHttpServletResponse + MockFilterChain ile gonder; filtreyi `doFilter` ile cagir.\nTESTLER:\n1. POST /api/auth/login: siniri kadar istek gecer (zincir cagrilir), bir fazlasi 429 ve Retry-After basligi.\n2. Farkli IP'ler birbirinin kotasini yemez.\n3. GET /api/auth/login (yanlis metot) login kovasina sayilmaz.\n4. register ve join ayni kovayi paylasir.\n5. /thumbs/ GET istekleri public kovasina sayilir (siniri asinca 429).\n6. Siniri olmayan bir yol (/api/panel/appointments GET) hic sinirlanmaz.\n7. rateLimit().enabled=false iken hicbir istek sinirlanmaz.\n8. 429 cevabinin govdesi JSON ve bir 'message' alani iceriyor.\nZaman penceresi icin Clock'u ilerletmen gerekirse kendi ileri alinabilir Clock alt sinifini yaz.",
+  "baglam": [
+    "backend:src/main/java/com/bunyaminbanazili/berberrandevusistemi/ratelimit/RateLimitFilter.java",
+    "backend:src/main/java/com/bunyaminbanazili/berberrandevusistemi/ratelimit/RateLimiter.java",
+    "backend:src/main/java/com/bunyaminbanazili/berberrandevusistemi/config/AppProperties.java"
+  ],
+  "cikti": [
+    "backend:src/test/java/com/bunyaminbanazili/berberrandevusistemi/ratelimit/RateLimitFilterTest.java"
+  ],
+  "kurallar": [
+    "Uretim koduna (src/main) DOKUNMA; yalniz cikti listesindeki TEST dosyasini yaz.",
+    "Yeni bagimlilik ekleme (JUnit 5, AssertJ, Mockito, spring-boot-starter-test var).",
+    "Her test GERCEKTEN bir seyi dogrulasin; assert'siz ya da hep gecen test yazma. Test adlari Turkce, neyi denedigini soylesin.",
+    "Java text block (\"\"\") kullanacaksan acilistan sonra MUTLAKA yeni satir olsun; tek satirlik JSON icin duz String kullan.",
+    "Kontrollu istisna firlatan metotlari cagiran test/kurulum metotlarina `throws Exception` ekle.",
+    "Bir hata mesajinin tam metnine baglanma; istisna turunu ya da HTTP durum kodunu dogrula.",
+    "PlatformFlowTest'e dokunma. Plan/aciklama yazma; dosyanin TAM halini ver."
+  ],
+  "kabul": [
+    "Testler derleniyor ve mvnw test yesil",
+    "Her test gercek bir davranisi dogruluyor"
+  ],
+  "son_sonuc": "sonuclar/G-043/deneme-1",
+  "kabul_notu": "Temiz; record imzasi, kova eslesmeleri ve JSON govde dogru. Degisiklik yok."
+}

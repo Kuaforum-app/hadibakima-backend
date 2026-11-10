@@ -94,46 +94,134 @@ function tabanlar(saglayici) {
 
 const bekle = (ms) => new Promise((r) => setTimeout(r, ms));
 
-async function sohbet({ taban, anahtar, model, mesajlar, maxCikti = 4000, deneme: denemeSayisi }) {
+/**
+ * Modele istek atar. Cevap AKIŞ (stream) olarak alınır: sunucu başlıkları hemen gönderir,
+ * metin parça parça gelir. Böylece büyük dosya yazan modeller Node'un 300 sn'lik
+ * "başlık bekleme" sınırına (UND_ERR_HEADERS_TIMEOUT) takılmaz.
+ * Zaman aşımı iki türlü: bosta_sn boyunca hiç parça gelmezse, ya da toplam zaman_asimi_sn dolarsa.
+ * Sağlayıcı akışı desteklemeyip düz JSON dönerse o da okunur.
+ */
+export async function sohbet({ taban, anahtar, model, mesajlar, maxCikti = 4000, deneme: denemeSayisi }) {
   const { zaman_asimi_sn } = AYAR.sinirlar;
+  const bosta_sn = AYAR.sinirlar.bosta_sn || 180;
   const yeniden_deneme = denemeSayisi || AYAR.sinirlar.yeniden_deneme;
+  let kullanimIste = true;
   let sonHata;
   for (let deneme = 1; deneme <= yeniden_deneme; deneme++) {
     const ctrl = new AbortController();
-    const zamanlayici = setTimeout(() => ctrl.abort(), zaman_asimi_sn * 1000);
+    let neden = '';
+    const toplam = setTimeout(() => { neden = 'toplam'; ctrl.abort(); }, zaman_asimi_sn * 1000);
+    let bosta;
+    const canli = () => {
+      clearTimeout(bosta);
+      bosta = setTimeout(() => { neden = 'bosta'; ctrl.abort(); }, bosta_sn * 1000);
+    };
+    canli();
     try {
+      const govdeIstek = { model, messages: mesajlar, max_tokens: maxCikti, temperature: 0.2, stream: true };
+      if (kullanimIste) govdeIstek.stream_options = { include_usage: true };
       const yanit = await fetch(`${taban.replace(/\/$/, '')}/chat/completions`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${anahtar}` },
-        body: JSON.stringify({ model, messages: mesajlar, max_tokens: maxCikti, temperature: 0.2, stream: false }),
+        headers: { 'Content-Type': 'application/json', Accept: 'text/event-stream', Authorization: `Bearer ${anahtar}` },
+        body: JSON.stringify(govdeIstek),
         signal: ctrl.signal,
       });
-      const govde = await yanit.text();
+      canli();
       if (yanit.status === 429 || yanit.status >= 500) {
+        const govde = await yanit.text();
         sonHata = new Error(`HTTP ${yanit.status}: ${govde.slice(0, 200)}`);
         await bekle(2000 * deneme * deneme);
         continue;
       }
       if (!yanit.ok) {
+        const govde = await yanit.text();
+        // Bazı sağlayıcılar stream_options'ı tanımıyor: bir kez onsuz dene (deneme hakkı yemez)
+        if (kullanimIste && yanit.status === 400 && /stream_options|include_usage/i.test(govde)) {
+          kullanimIste = false;
+          deneme--;
+          continue;
+        }
         const e = new Error(`HTTP ${yanit.status}: ${govde.slice(0, 300)}`);
         e.kalici = true;
         throw e;
       }
-      const veri = JSON.parse(govde);
+
+      const tur = yanit.headers.get('content-type') || '';
+      if (!tur.includes('event-stream')) {
+        // Akış desteklenmiyor: düz JSON
+        const veri = JSON.parse(await yanit.text());
+        return {
+          metin: veri.choices?.[0]?.message?.content ?? '',
+          dusunce: veri.choices?.[0]?.message?.reasoning_content ?? '',
+          bitis: veri.choices?.[0]?.finish_reason,
+          girdi: veri.usage?.prompt_tokens ?? 0,
+          cikti: veri.usage?.completion_tokens ?? 0,
+          onbellek: veri.usage?.prompt_cache_hit_tokens ?? veri.usage?.prompt_tokens_details?.cached_tokens ?? 0,
+          model: veri.model || model,
+        };
+      }
+
+      const cozucu = new TextDecoder();
+      let tampon = '';
+      let metin = '';
+      let dusunce = '';
+      let bitis;
+      let kullanim;
+      let gercekModel = model;
+      let bitti = false;
+      const satirIsle = (satir) => {
+        satir = satir.trim();
+        if (!satir.startsWith('data:')) return;
+        const veri = satir.slice(5).trim();
+        if (veri === '[DONE]') { bitti = true; return; }
+        let p;
+        try { p = JSON.parse(veri); } catch { return; }
+        if (p.error) {
+          const e = new Error(`Akış hatası: ${JSON.stringify(p.error).slice(0, 300)}`);
+          throw e;
+        }
+        if (p.model) gercekModel = p.model;
+        if (p.usage) kullanim = p.usage;
+        const c = p.choices?.[0];
+        if (c?.delta?.content) metin += c.delta.content;
+        const d = c?.delta?.reasoning_content ?? c?.delta?.reasoning;
+        if (d) dusunce += d;
+        if (c?.finish_reason) bitis = c.finish_reason;
+      };
+      for await (const parca of yanit.body) {
+        canli();
+        tampon += cozucu.decode(parca, { stream: true });
+        let i;
+        while ((i = tampon.indexOf('\n')) >= 0) {
+          satirIsle(tampon.slice(0, i));
+          tampon = tampon.slice(i + 1);
+        }
+        if (bitti) break;
+      }
+      if (tampon) satirIsle(tampon);
+      if (!metin && !bitis) throw new Error('Boş akış: model hiç metin göndermedi');
       return {
-        metin: veri.choices?.[0]?.message?.content ?? '',
-        bitis: veri.choices?.[0]?.finish_reason,
-        girdi: veri.usage?.prompt_tokens ?? 0,
-        cikti: veri.usage?.completion_tokens ?? 0,
-        onbellek: veri.usage?.prompt_cache_hit_tokens ?? veri.usage?.prompt_tokens_details?.cached_tokens ?? 0,
-        model: veri.model || model,
+        metin,
+        dusunce,
+        bitis,
+        girdi: kullanim?.prompt_tokens ?? 0,
+        cikti: kullanim?.completion_tokens ?? 0,
+        onbellek: kullanim?.prompt_cache_hit_tokens ?? kullanim?.prompt_tokens_details?.cached_tokens ?? 0,
+        model: gercekModel,
       };
     } catch (e) {
       if (e.kalici) throw e;
-      sonHata = e.name === 'AbortError' ? new Error('Zaman aşımı') : new Error(`Bağlantı hatası: ${e.cause?.code || e.cause?.message || e.message}`);
+      if (e.name === 'AbortError') {
+        sonHata = new Error(neden === 'bosta' ? `Zaman aşımı: ${bosta_sn} sn boyunca modelden ses gelmedi` : `Zaman aşımı: toplam ${zaman_asimi_sn} sn doldu`);
+      } else if (e.message?.startsWith('Akış hatası') || e.message?.startsWith('Boş akış')) {
+        sonHata = e;
+      } else {
+        sonHata = new Error(`Bağlantı hatası: ${e.cause?.code || e.cause?.message || e.message}`);
+      }
       await bekle(2000 * deneme);
     } finally {
-      clearTimeout(zamanlayici);
+      clearTimeout(toplam);
+      clearTimeout(bosta);
     }
   }
   throw sonHata;
@@ -333,6 +421,7 @@ async function gorevCalistir(g, anahtarlar, secimler) {
   const t0 = Date.now();
   const r = await sohbet({ taban: s.taban, anahtar, model: s.model, mesajlar: [{ role: 'system', content: SISTEM }, { role: 'user', content: mesaj }], maxCikti: g.max_cikti || m.max_cikti });
   fs.writeFileSync(path.join(hedef, 'yanit.md'), r.metin);
+  if (r.dusunce) fs.writeFileSync(path.join(hedef, 'dusunce.md'), r.dusunce);
 
   const { dosyalar, notlar } = ciktiAyikla(r.metin);
   const izinli = new Set((g.cikti || []).map((x) => x.replace(/\\/g, '/')));
@@ -354,6 +443,7 @@ async function gorevCalistir(g, anahtarlar, secimler) {
     fs.writeFileSync(yaz, d.icerik);
   }
   for (const beklenen of izinli) if (!dosyalar.some((d) => d.ref === beklenen)) sorunlar.push(`Beklenen dosya gelmedi: ${beklenen}`);
+  if (!r.metin && r.dusunce) sorunlar.push(`Model bütün çıktıyı düşünmeye harcadı, kod yazmadı (dusunce.md, ${r.dusunce.length} karakter) — başka modele ver`);
   if (r.bitis === 'length') sorunlar.push('Yanıt uzunluk sınırında kesildi — görevi böl ya da max_cikti artır');
   if (/\.\.\.\s*$|\/\/ ?\.\.\.|aynı kalır|rest of (the )?code/im.test(dosyalar.map((d) => d.icerik).join('\n'))) sorunlar.push('Dosyada kısaltma işareti var ("..." / "aynı kalır") — eksik içerik olabilir');
 
@@ -419,6 +509,40 @@ function durum() {
   }
 }
 
+/**
+ * Nöbetçi: açık kaldığı sürece görev klasörünü izler; çalıştırılabilir görev belirince
+ * kendiliğinden çalıştırır. Böylece her görev için orkestra.bat'a basmak gerekmez.
+ * Durumunu nobetci-durum.txt dosyasına yazar (şef oradan canlı olup olmadığını görür).
+ */
+async function izle() {
+  const durumDosyasi = path.join(path.dirname(fileURLToPath(import.meta.url)), 'nobetci-durum.txt');
+  const yaz = (m) => fs.writeFileSync(durumDosyasi, `${new Date().toISOString()} ${m}\n`);
+  console.log('Nöbetçi açık: yeni görev gelince kendiliğinden çalıştırılır. Kapatmak için bu pencereyi kapat.');
+  for (;;) {
+    let hazir = [];
+    try {
+      const hepsi = gorevleriOku();
+      const onayli = new Set(hepsi.filter((g) => g.durum === 'onaylandi').map((g) => g.id));
+      hazir = hepsi.filter((g) => (g.durum === 'bekliyor' || g.durum === 'tekrar') && (g.once || []).every((x) => onayli.has(x))).map((g) => g.id);
+    } catch (e) {
+      // Şef dosyayı yazarken yarım JSON okunabilir; bir sonraki turda düzelir
+      yaz(`okuma hatasi: ${e.message}`);
+    }
+    if (hazir.length) {
+      yaz(`calisiyor: ${hazir.join(', ')}`);
+      try {
+        await calistir(hazir);
+      } catch (e) {
+        hata(e.message);
+      }
+      yaz(`bitti: ${hazir.join(', ')}`);
+    } else {
+      yaz('bekliyor');
+    }
+    await new Promise((r) => setTimeout(r, 15000));
+  }
+}
+
 /* ---------------- giriş ---------------- */
 
 const [komut, ...arg] = process.argv.slice(2);
@@ -426,9 +550,9 @@ const calisan = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPa
 if (calisan) {
   // Çift tıklamada (argümansız): kurulum yoksa kur, varsa bekleyen görevleri çalıştır
   const varsayilan = komut ? komut : fs.existsSync(ANAHTAR_DOSYASI) ? 'calistir' : 'kur';
-  const islem = { kur, calistir: () => calistir(arg), durum }[varsayilan];
+  const islem = { kur, calistir: () => calistir(arg), durum, izle }[varsayilan];
   if (!islem) {
-    console.log('Kullanım: orkestra kur | orkestra calistir [görev-id ...] | orkestra durum');
+    console.log('Kullanım: orkestra kur | orkestra calistir [görev-id ...] | orkestra durum | orkestra izle');
     process.exit(1);
   }
   Promise.resolve(islem()).catch((e) => {

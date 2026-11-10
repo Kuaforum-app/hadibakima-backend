@@ -52,7 +52,8 @@ public class RateLimitFilter extends OncePerRequestFilter {
                 r.booking(), "Kısa sürede çok fazla randevu isteği gönderildi. Lütfen daha sonra tekrar deneyin.");
         add("cancel", req -> isPost(req) && req.getRequestURI().matches("/api/public/appointments/[^/]+/cancel"), r.cancel(), wait);
         add("public", req -> "GET".equals(req.getMethod())
-                        && (req.getRequestURI().startsWith("/api/public/") || req.getRequestURI().startsWith("/paylas/")),
+                        && (req.getRequestURI().startsWith("/api/public/") || req.getRequestURI().startsWith("/paylas/")
+                        || req.getRequestURI().startsWith("/thumbs/")),
                 r.publicRead(), wait);
     }
 

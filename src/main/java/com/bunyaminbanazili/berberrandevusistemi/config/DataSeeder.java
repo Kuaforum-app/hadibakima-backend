@@ -1,15 +1,22 @@
 package com.bunyaminbanazili.berberrandevusistemi.config;
 
+import com.bunyaminbanazili.berberrandevusistemi.entity.Appointment;
 import com.bunyaminbanazili.berberrandevusistemi.entity.Business;
 import com.bunyaminbanazili.berberrandevusistemi.entity.SaloonService;
 import com.bunyaminbanazili.berberrandevusistemi.entity.Staff;
+import com.bunyaminbanazili.berberrandevusistemi.enums.AppointmentSource;
+import com.bunyaminbanazili.berberrandevusistemi.enums.AppointmentStatus;
 import com.bunyaminbanazili.berberrandevusistemi.enums.StaffRole;
+import com.bunyaminbanazili.berberrandevusistemi.repository.AppointmentRepository;
 import com.bunyaminbanazili.berberrandevusistemi.repository.BusinessRepository;
 import com.bunyaminbanazili.berberrandevusistemi.repository.SaloonServiceRepository;
 import com.bunyaminbanazili.berberrandevusistemi.repository.StaffRepository;
+import com.bunyaminbanazili.berberrandevusistemi.util.PhoneUtil;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.CommandLineRunner;
+import org.springframework.core.env.Environment;
+import org.springframework.core.env.Profiles;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -17,6 +24,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.*;
 
@@ -24,6 +32,8 @@ import java.util.*;
  * Geliştirme için örnek işletme (app.seed-demo=true ve veritabanı boşsa):
  * PWA: {publicBaseUrl}/b/usta-berber
  * Sahip: owner@demo.com / 123456  —  Çalışan: mehmet@demo.com / 123456
+ * Yalnız 'dev' profilinde ayrıca geçmiş/bugün/gelecek randevularla doldurulur (tanıtım ekranları dolu görünsün).
+ * Testlerde (seed-demo=true ama dev profili yok) randevu üretilmez; testler kendi verisini kurar.
  */
 @Component
 public class DataSeeder implements CommandLineRunner {
@@ -34,17 +44,22 @@ public class DataSeeder implements CommandLineRunner {
     private final BusinessRepository businessRepository;
     private final StaffRepository staffRepository;
     private final SaloonServiceRepository serviceRepository;
+    private final AppointmentRepository appointmentRepository;
     private final PasswordEncoder passwordEncoder;
     private final Clock clock;
+    private final Environment env;
 
     public DataSeeder(AppProperties props, BusinessRepository businessRepository, StaffRepository staffRepository,
-                      SaloonServiceRepository serviceRepository, PasswordEncoder passwordEncoder, Clock clock) {
+                      SaloonServiceRepository serviceRepository, AppointmentRepository appointmentRepository,
+                      PasswordEncoder passwordEncoder, Clock clock, Environment env) {
         this.props = props;
         this.businessRepository = businessRepository;
         this.staffRepository = staffRepository;
         this.serviceRepository = serviceRepository;
+        this.appointmentRepository = appointmentRepository;
         this.passwordEncoder = passwordEncoder;
         this.clock = clock;
+        this.env = env;
     }
 
     @Override
@@ -96,7 +111,172 @@ public class DataSeeder implements CommandLineRunner {
         mehmet.setOffDays(new HashSet<>(Set.of(1)));
         staffRepository.saveAll(List.of(owner, mehmet));
 
+        if (env.acceptsProfiles(Profiles.of("dev")) && appointmentRepository.count() == 0) {
+            int n = new DemoAppointments(b, owner, mehmet).seed();
+            log.info("Örnek işletmeye {} randevu eklendi", n);
+        }
+
         log.info("Örnek işletme oluşturuldu: {}/b/usta-berber (owner@demo.com / 123456)", props.publicBaseUrl());
+    }
+
+    /**
+     * Tanıtım randevuları. Sabit tohumlu Random: her kurulumda aynı dağılım.
+     * Kurallar: kapalı gün ve çalışanın izin günü atlanır; randevu kapanış saatini aşmaz;
+     * aynı çalışanın randevuları çakışmaz (yarı açık [başlangıç, bitiş) aralıklarıyla denetlenir).
+     */
+    private final class DemoAppointments {
+        private static final String[] NAMES = {
+                "Ali Yılmaz", "Zeynep Kaya", "Murat Demir", "Elif Şahin", "Can Özkan", "Ayşe Çelik",
+                "Emre Arslan", "Seda Yıldız", "Burak Kılıç", "Deniz Aydın", "Merve Koç", "Kaan Polat",
+                "İrem Öztürk", "Onur Yavuz", "Ceren Güneş", "Tolga Erdem", "Selin Çetin", "Arda Özdemir"};
+
+        private final Business b;
+        private final Staff owner;
+        private final Staff mehmet;
+        private final Random rnd = new Random(42);
+        private final Map<Staff, List<LocalDateTime[]>> busy = new HashMap<>();
+        private final List<Appointment> out = new ArrayList<>();
+        private final LocalDate today = LocalDate.now(clock);
+        private final LocalDateTime now = LocalDateTime.now(clock);
+
+        DemoAppointments(Business b, Staff owner, Staff mehmet) {
+            this.b = b;
+            this.owner = owner;
+            this.mehmet = mehmet;
+            busy.put(owner, new ArrayList<>());
+            busy.put(mehmet, new ArrayList<>());
+        }
+
+        int seed() {
+            // Son 7 gün: 5-8 tamamlanmış, aralarında 1-2 gelmedi
+            for (int d = 7; d >= 1; d--) {
+                LocalDate day = today.minusDays(d);
+                int noShow = 1 + rnd.nextInt(2);
+                fill(day, 5 + rnd.nextInt(4), AppointmentStatus.NO_SHOW, noShow, t -> true);
+            }
+            // Bugün: bitmiş saatler tamamlandı (en uzun randevu 105 dk), kalanlar onaylı
+            fill(today, 3 + rnd.nextInt(2), AppointmentStatus.COMPLETED, 0, t -> !today.atTime(t).plusMinutes(105).isAfter(now));
+            fill(today, 4 + rnd.nextInt(2), AppointmentStatus.CONFIRMED, 0, t -> today.atTime(t).isAfter(now));
+            // Önümüzdeki 3 gün: 3-5 onaylı
+            for (int d = 1; d <= 3; d++) {
+                fill(today.plusDays(d), 3 + rnd.nextInt(3), AppointmentStatus.CONFIRMED, 0, t -> true);
+            }
+            // 3 bekleyen istek: bugün 1, sonraki açık gün 2 (biri "fark etmez": sahibe düşer, berber atanmamış)
+            if (!isClosed(today)) pending(today, true);
+            LocalDate next = nextOpenDay(today.plusDays(1));
+            pending(next, true);
+            pending(next, false);
+
+            appointmentRepository.saveAll(out);
+            return out.size();
+        }
+
+        /**
+         * Gün için {@code count} randevu üretir. Geçmiş günlerde ilk {@code specialCount} tanesi
+         * {@code status} (NO_SHOW), kalanı COMPLETED; bugün ve sonrası için hepsi {@code status}.
+         */
+        private int fill(LocalDate day, int count, AppointmentStatus status, int specialCount,
+                         java.util.function.Predicate<LocalTime> slotOk) {
+            if (isClosed(day)) return 0;
+            List<LocalTime> slots = slots();
+            Collections.shuffle(slots, rnd);
+            int made = 0;
+            for (LocalTime t : slots) {
+                if (made >= count) break;
+                if (!slotOk.test(t)) continue;
+                Staff first = rnd.nextDouble() < 0.6 ? owner : mehmet;   // Ahmet Usta biraz daha dolu
+                Staff second = first == owner ? mehmet : owner;
+                for (Staff s : List.of(first, second)) {
+                    List<SaloonService> svc = pickServices(s);
+                    int minutes = svc.stream().mapToInt(SaloonService::getDurationMinutes).sum();
+                    LocalDateTime start = day.atTime(t);
+                    LocalDateTime end = start.plusMinutes(minutes);
+                    if (!canWork(s, day) || end.toLocalTime().isAfter(b.getWorkEndTime())
+                            || !end.toLocalDate().equals(day) || overlaps(s, start, end)) continue;
+                    AppointmentStatus st = day.isBefore(today)
+                            ? (made < specialCount ? status : AppointmentStatus.COMPLETED)
+                            : status;
+                    AppointmentSource src = st == AppointmentStatus.CONFIRMED && rnd.nextBoolean()
+                            ? AppointmentSource.ONLINE : AppointmentSource.MANUAL;
+                    add(s, start, minutes, svc, st, src, true);
+                    busy.get(s).add(new LocalDateTime[]{start, end});
+                    made++;
+                    break;
+                }
+            }
+            return made;
+        }
+
+        /** Bekleyen istek 30 dk'lık sabit aralık; saati kapatmaz (iş kuralı), o yüzden busy'e eklenmez. */
+        private void pending(LocalDate day, boolean assigned) {
+            // "Fark etmez" istekleri de sahibe düşer (AppointmentService.createPublic ile aynı)
+            List<LocalTime> free = new ArrayList<>();
+            for (LocalTime t : slots()) {
+                LocalDateTime start = day.atTime(t);
+                if (start.isAfter(now) && !overlaps(owner, start, start.plusMinutes(30))) free.add(t);
+            }
+            if (free.isEmpty()) return;
+            LocalDateTime start = day.atTime(free.get(rnd.nextInt(free.size())));
+            add(owner, start, 30, pickServices(owner).subList(0, 1), AppointmentStatus.PENDING,
+                    AppointmentSource.ONLINE, assigned);
+        }
+
+        private void add(Staff s, LocalDateTime start, int minutes, List<SaloonService> svc,
+                         AppointmentStatus status, AppointmentSource source, boolean staffAssigned) {
+            Appointment a = new Appointment();
+            a.setBusiness(b);
+            a.setStaff(s);
+            a.setStaffAssigned(staffAssigned);
+            a.setServices(new ArrayList<>(svc));
+            a.setStartTime(start);
+            a.setEndTime(start.plusMinutes(minutes));
+            a.setDurationMinutes(minutes);
+            a.setTotalPrice(svc.stream().map(SaloonService::getPrice).reduce(BigDecimal.ZERO, BigDecimal::add));
+            a.setStatus(status);
+            a.setSource(source);
+            a.setCustomerName(NAMES[out.size() % NAMES.length]);
+            // Tanıtım görüntülerinde gerçek numaraya denk gelmesin: 0555 000 00 XX
+            a.setCustomerPhone(PhoneUtil.normalize(String.format("055500000%02d", out.size() + 1)));
+            a.setManageToken(UUID.randomUUID().toString().replace("-", ""));
+            out.add(a);
+        }
+
+        /** Çalışanın verebildiği hizmetlerden 1 ya da (%30) 2 tane. */
+        private List<SaloonService> pickServices(Staff s) {
+            List<SaloonService> own = new ArrayList<>(s.getServices());
+            own.sort(Comparator.comparing(SaloonService::getSortOrder));
+            Collections.shuffle(own, rnd);
+            return own.subList(0, rnd.nextDouble() < 0.3 && own.size() > 1 ? 2 : 1);
+        }
+
+        private boolean overlaps(Staff s, LocalDateTime start, LocalDateTime end) {
+            for (LocalDateTime[] r : busy.get(s)) {
+                if (start.isBefore(r[1]) && r[0].isBefore(end)) return true;
+            }
+            return false;
+        }
+
+        private boolean canWork(Staff s, LocalDate day) {
+            return !s.getOffDays().contains(day.getDayOfWeek().getValue());
+        }
+
+        private boolean isClosed(LocalDate day) {
+            return b.getClosedDays().contains(day.getDayOfWeek().getValue());
+        }
+
+        private LocalDate nextOpenDay(LocalDate from) {
+            LocalDate d = from;
+            while (isClosed(d)) d = d.plusDays(1);
+            return d;
+        }
+
+        private List<LocalTime> slots() {
+            List<LocalTime> list = new ArrayList<>();
+            for (LocalTime t = b.getWorkStartTime(); t.isBefore(b.getWorkEndTime()); t = t.plusMinutes(30)) {
+                list.add(t);
+            }
+            return list;
+        }
     }
 
     private SaloonService service(Business b, String name, String desc, String price, int minutes, int order) {
