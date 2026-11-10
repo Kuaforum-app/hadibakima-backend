@@ -1,10 +1,10 @@
 {
   "id": "G-032",
   "model": "nemotron",
-  "durum": "taslak",
+  "durum": "onaylandi",
   "deneme": 0,
   "baslik": "Backend guvenlik: SMS kotuye kullanimina gunluk sinir",
-  "not": "KARAR BEKLIYOR. Sayilar oneri. Kullanici onaylayinca 'bekliyor' yapilacak.",
+  "not": "10 Kasim: kullanici 3/20 sayilarini onayladi; sef dogrudan yazdi (CustomerSmsService + CustomerSmsLimitTest). dogrula.bat bekliyor.",
   "aciklama": "SORUN: Online istek herkese acik; baskasinin numarasiyla istek gonderip o numaraya SMS yagdirilabilir, deneme isletmesiyle SMS kredisi tuketilebilir.\n\nYAPILACAK: CustomerSmsService.send icinde, mevcut kontrollerden SONRA ve publishEvent'ten ONCE: ayni numaraya platform genelinde gunde en fazla 3 SMS; isTrial() isletmeye gunde en fazla 20 SMS. Gun = LocalDate.now(clock). Sayaclar bellekte ConcurrentHashMap<String, AtomicInteger> (\"tel|no|tarih\", \"isl|id|tarih\"); tarih degisince eski anahtarlari temizle. Sinir asilinca SMS gonderilmez, istisna firlatilmaz; maskeli numarayla bir satir log.warn. Sayilar `static final int`.",
   "baglam": [
     "backend:src/main/java/com/bunyaminbanazili/berberrandevusistemi/sms/CustomerSmsService.java",

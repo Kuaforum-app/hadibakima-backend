@@ -3,6 +3,8 @@ package com.bunyaminbanazili.berberrandevusistemi.sms;
 import com.bunyaminbanazili.berberrandevusistemi.config.AppProperties;
 import com.bunyaminbanazili.berberrandevusistemi.entity.Appointment;
 import com.bunyaminbanazili.berberrandevusistemi.enums.AppointmentSource;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 
@@ -10,7 +12,9 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.HashMap;
 import java.util.Locale;
+import java.util.Map;
 
 /**
  * Müşteriye giden bilgilendirme SMS'leri. Sadece online istekler (müşteri numarasını kendisi verdi ve
@@ -19,6 +23,13 @@ import java.util.Locale;
 @Service
 public class CustomerSmsService {
 
+    private static final Logger log = LoggerFactory.getLogger(CustomerSmsService.class);
+
+    /** Kötüye kullanıma karşı: aynı numaraya platform genelinde günlük SMS üst sınırı. */
+    static final int PHONE_DAILY_LIMIT = 3;
+    /** Deneme sürümündeki işletmenin günlük SMS üst sınırı (SMS kredisi tüketilmesin). */
+    static final int TRIAL_BUSINESS_DAILY_LIMIT = 20;
+
     private static final Locale TR = Locale.forLanguageTag("tr-TR");
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm");
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("d MMMM EEEE", TR);
@@ -26,6 +37,9 @@ public class CustomerSmsService {
     private final AppProperties props;
     private final ApplicationEventPublisher events;
     private final Clock clock;
+    // Sayaçlar bellekte ve günlük; sunucu yeniden başlarsa sıfırlanır (tek sunucu için yeterli)
+    private final Map<String, Integer> sentToday = new HashMap<>();
+    private LocalDate counterDay;
 
     public CustomerSmsService(AppProperties props, ApplicationEventPublisher events, Clock clock) {
         this.props = props;
@@ -69,7 +83,35 @@ public class CustomerSmsService {
         if (a.getSource() != AppointmentSource.ONLINE || a.getCustomerPhone() == null) return;
         // SMS sağlayıcısı (Netgsm) sadece Türkiye numaralarına gönderir; yabancı numaralı müşteri linkinden takip eder
         if (!com.bunyaminbanazili.berberrandevusistemi.util.PhoneUtil.isTurkish(a.getCustomerPhone())) return;
+        if (!withinDailyLimit(a, kind)) return;
         events.publishEvent(new SmsMessage(a.getCustomerPhone(), text, kind));
+    }
+
+    /** Sınır aşılırsa SMS sessizce atlanır; randevu işlemi etkilenmez. */
+    private synchronized boolean withinDailyLimit(Appointment a, String kind) {
+        LocalDate today = LocalDate.now(clock);
+        if (!today.equals(counterDay)) {
+            sentToday.clear();
+            counterDay = today;
+        }
+        String phoneKey = "tel|" + a.getCustomerPhone();
+        String businessKey = "isl|" + a.getBusiness().getId();
+        boolean trial = a.getBusiness().isTrial();
+        if (sentToday.getOrDefault(phoneKey, 0) >= PHONE_DAILY_LIMIT) {
+            log.warn("SMS atlandı ({}): numaranın günlük sınırı doldu, telefon: {}", kind, mask(a.getCustomerPhone()));
+            return false;
+        }
+        if (trial && sentToday.getOrDefault(businessKey, 0) >= TRIAL_BUSINESS_DAILY_LIMIT) {
+            log.warn("SMS atlandı ({}): deneme işletmesinin günlük sınırı doldu, işletme: {}", kind, a.getBusiness().getId());
+            return false;
+        }
+        sentToday.merge(phoneKey, 1, Integer::sum);
+        if (trial) sentToday.merge(businessKey, 1, Integer::sum);
+        return true;
+    }
+
+    private static String mask(String phone) {
+        return phone.length() <= 4 ? "****" : "****" + phone.substring(phone.length() - 4);
     }
 
     private String staff(Appointment a) {

@@ -140,6 +140,18 @@
 			<version>3.5.3</version>
 		</dependency>
 
+		<!-- Hata izleme: SENTRY_DSN bossa kapali. log.error satirlari da Sentry'ye gider (sentry-logback) -->
+		<dependency>
+			<groupId>io.sentry</groupId>
+			<artifactId>sentry-spring-boot-starter-jakarta</artifactId>
+			<version>8.62.0</version>
+		</dependency>
+		<dependency>
+			<groupId>io.sentry</groupId>
+			<artifactId>sentry-logback</artifactId>
+			<version>8.62.0</version>
+		</dependency>
+
 		<!-- Testler için bellek içi veritabanı -->
 		<dependency>
 			<groupId>com.h2database</groupId>

@@ -7,12 +7,12 @@ cd /d "%~dp0.."
 echo.
 echo === 1/3 Degisiklikler ekleniyor ===
 git add src/ pom.xml .gitignore tools/dogrula.ps1 tools/dogrula.bat tools/kaydet-gonder.bat tools/calistir-hepsi.bat tools/calistir-hepsi.ps1 tools/durdur-hepsi.bat tools/orkestra-nobetci.bat tools/orkestra/
-git add -u tools/
+git add -u tools/ deploy/
 if errorlevel 1 goto hata
 
 echo.
 echo === 2/3 Kaydediliyor (commit) ===
-git commit -m "Guvenlik yamalari, giris ve iptal kilidi, demo randevular, JaCoCo, 165 test, orkestra stream"
+git commit -m "SMS gunluk siniri (numara 3, deneme isletmesi 20) ve Sentry hata izleme"
 if errorlevel 1 goto hata
 
 echo.
