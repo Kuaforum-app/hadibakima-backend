@@ -112,6 +112,14 @@ await step('Hazırlık: test işletmesi + hizmet + 2 berber', async () => {
   return `${SLUG}: 1 hizmet, 2 berber`;
 });
 
+await step('Kısa ad (slug) değiştirilemez: basılı QR bozulmasın', async () => {
+  const r = await call('PUT', '/api/owner/business', { token: need(s.owner, 'sahip'), body: { slug: `baska-ad-${run}` } });
+  expectStatus(r, 400, 'slug değiştirme');
+  const same = await call('PUT', '/api/owner/business', { token: s.owner, body: { slug: SLUG } });
+  expectStatus(same, 200, 'aynı slug ile güncelleme');
+  expectStatus(await call('GET', `/api/public/businesses/${SLUG}`), 200, 'eski adres');
+});
+
 await step('İşletme vitrini (herkese açık)', async () => {
   const r = await call('GET', `/api/public/businesses/${need(SLUG, 'test işletmesi')}`);
   expectStatus(r, 200, 'vitrin');
@@ -285,6 +293,66 @@ await step('Red: müşteri gerekçeyi linkinde görür', async () => {
   expect(pub.data.status === 'REJECTED' && pub.data.rejectReason === 'Test: o saat dolu', `müşteri tarafı: ${JSON.stringify(pub.data)}`);
 });
 
+// ---------------------------------------------------------------- taşıma, durum, müşteri iptali
+
+await step('Taşıma: onaylı randevu başka saate alınır, müşteri linkinde yeni saat görünür', async () => {
+  const id = need(s.id1, 'id1');
+  const staff1 = need(s.staff1, 'berber');
+  // Sondan başlayarak berberin boş olduğu, mevcut saatten farklı bir saat dene
+  const candidates = [...need(s.slots, 'saatler')].reverse().filter((x) => x.staffIds.includes(staff1) && x.time !== s.slotA);
+  for (const c of candidates) {
+    const r = await call('PATCH', `/api/panel/appointments/${id}/reschedule`, {
+      token: s.owner,
+      body: { startTime: `${s.date}T${hm(c.time)}:00`, staffId: staff1 },
+    });
+    if (r.status === 409) continue;
+    expectStatus(r, 200, 'taşıma');
+    expect(hm(r.data.startTime.slice(11)) === hm(c.time), `yeni saat ${hm(c.time)} bekleniyordu: ${r.data.startTime}`);
+    const min = (new Date(r.data.endTime) - new Date(r.data.startTime)) / 60000;
+    expect(min === 60, `taşımada süre korunmalı (60): ${min}`);
+    const pub = await call('GET', `/api/public/appointments/${s.req1.manageToken}`);
+    expect(hm(pub.data.startTime.slice(11)) === hm(c.time), `müşteri linkinde yeni saat yok: ${pub.data.startTime}`);
+    return `${hm(s.slotA)} → ${hm(c.time)}`;
+  }
+  throw new Error('taşıma için boş saat bulunamadı');
+});
+
+await step('Durum: tamamlandı → gelmedi → yeniden onaylı; geçersiz geçiş reddedilir', async () => {
+  const id = need(s.id1, 'id1');
+  const st = (status) => call('PATCH', `/api/panel/appointments/${id}/status`, { token: s.owner, body: { status } });
+  let r = await st('COMPLETED');
+  expectStatus(r, 200, 'tamamlandı');
+  expect(r.data.status === 'COMPLETED', `COMPLETED bekleniyordu: ${r.data.status}`);
+  r = await st('NO_SHOW');
+  expectStatus(r, 200, 'gelmedi');
+  expect(r.data.status === 'NO_SHOW', `NO_SHOW bekleniyordu: ${r.data.status}`);
+  r = await st('PENDING');
+  expectStatus(r, 400, 'NO_SHOW → PENDING');
+  r = await st('CONFIRMED');
+  expectStatus(r, 200, 'yanlış işaretlemeyi geri alma');
+  expect(r.data.status === 'CONFIRMED', `CONFIRMED bekleniyordu: ${r.data.status}`);
+});
+
+await step('Müşteri linkten iptal eder; ikinci iptal reddedilir', async () => {
+  const r = await call('POST', `/api/public/businesses/${SLUG}/appointments`, {
+    body: {
+      staffId: null,
+      serviceIds: [need(s.service, 'hizmet').id],
+      startTime: `${s.date}T${hm(need(s.slotA, 'saat'))}:00`,
+      customerName: 'Duman İptal',
+      customerPhone: newPhone(),
+    },
+  });
+  expectStatus(r, 201, 'iptal edilecek istek');
+  const c1 = await call('POST', `/api/public/appointments/${r.data.manageToken}/cancel`);
+  expectStatus(c1, 200, 'müşteri iptali');
+  expect(c1.data.status === 'CANCELED', `CANCELED bekleniyordu: ${c1.data.status}`);
+  const c2 = await call('POST', `/api/public/appointments/${r.data.manageToken}/cancel`);
+  expectStatus(c2, 400, 'ikinci iptal');
+  const bad = await call('GET', '/api/public/appointments/olmayan-anahtar-123');
+  expect(bad.status === 404 || bad.status === 400, `geçersiz link 404/400 bekleniyordu: ${bad.status}`);
+});
+
 // ---------------------------------------------------------------- manuel randevu, saat kapatma, tablo
 
 await step('Berber manuel randevu ekler (kendi müşterisi) — süre zorunlu', async () => {
@@ -344,6 +412,45 @@ await step('QR kod PNG üretir', async () => {
   return `${r.data.length} bayt`;
 });
 
+// ---------------------------------------------------------------- davet, oturum yenileme
+
+const JOINER = { email: `smoke.davet.${run}@test.com`, password: 'smoke-davet-1' };
+
+await step('Çalışan daveti: sahip kod üretir, çalışan katılır; kod tek kullanımlık', async () => {
+  const inv = await call('POST', '/api/owner/invites', { token: need(s.owner, 'sahip'), body: { fullName: 'Duman Davetli' } });
+  expectStatus(inv, 201, 'davet oluşturma');
+  expect(inv.data.code, 'davet kodu yok');
+  const info = await call('GET', `/api/auth/invites/${inv.data.displayCode ?? inv.data.code}`);
+  expectStatus(info, 200, 'davet bilgisi');
+  expect(info.data.businessName === s.biz.name, `işletme adı yanlış: ${info.data.businessName}`);
+  const join = await call('POST', '/api/auth/join', {
+    body: { code: inv.data.code, fullName: 'Duman Davetli', email: JOINER.email, password: JOINER.password },
+  });
+  expectStatus(join, 201, 'katılım');
+  expect(join.data.role === 'STAFF', `rol STAFF bekleniyordu: ${join.data.role}`);
+  expect(join.data.businessSlug === SLUG, `yanlış işletmeye bağlandı: ${join.data.businessSlug}`);
+  const reuse = await call('GET', `/api/auth/invites/${inv.data.code}`);
+  expectStatus(reuse, 404, 'kullanılmış kod');
+  const pub = await call('GET', `/api/public/businesses/${SLUG}`);
+  expect(pub.data.staff.length >= 3, `vitrinde 3 çalışan bekleniyordu: ${pub.data.staff.length}`);
+  s.joiner = join.data.accessToken;
+  return `kod ${inv.data.displayCode ?? inv.data.code}`;
+});
+
+await step('Oturum yenileme: yenileme jetonu yeni erişim jetonu verir; erişim jetonu yerine geçmez', async () => {
+  const o = await login(OWNER.email, OWNER.password);
+  expect(o.refreshToken, 'girişte yenileme jetonu yok');
+  const r = await call('POST', '/api/auth/refresh', { body: { refreshToken: o.refreshToken } });
+  expectStatus(r, 200, 'yenileme');
+  expect(r.data.accessToken, 'yeni erişim jetonu yok');
+  const use = await call('GET', `/api/panel/dashboard?date=${s.date}`, { token: r.data.accessToken });
+  expectStatus(use, 200, 'yeni jetonla istek');
+  const wrong = await call('POST', '/api/auth/refresh', { body: { refreshToken: o.accessToken } });
+  expectStatus(wrong, 400, 'erişim jetonuyla yenileme');
+  const junk = await call('GET', '/api/panel/dashboard', { token: 'bozuk.jeton.degeri' });
+  expectStatus(junk, 401, 'bozuk jeton');
+});
+
 // ---------------------------------------------------------------- kendi kaydı, medya, yönetici
 
 const stamp = Date.now().toString(36);
@@ -394,7 +501,35 @@ await step('Fotoğraf yükleme: herkese açık sayfada görünür; HTML yüklene
   bad.append('files', new Blob(['<script>'], { type: 'text/html' }), 'x.html');
   const html = await call('POST', '/api/owner/business/media', { token: s.newOwner, form: bad });
   expectStatus(html, 400, 'HTML yükleme');
+  s.mediaUrl = url;
   return url;
+});
+
+await step('Kiracı izolasyonu: başka işletmenin sahibi bu randevuyu göremez ve değiştiremez', async () => {
+  const other = need(s.newOwner, 'ikinci işletme sahibi');
+  const id = need(s.id1, 'id1');
+  const list = await call('GET', `/api/panel/appointments?from=${s.date}&to=${s.date}`, { token: other });
+  expectStatus(list, 200, 'ikinci işletmenin listesi');
+  expect(!list.data.some((x) => x.id === id), 'başka işletmenin randevusu listede görünüyor');
+  const change = await call('PATCH', `/api/panel/appointments/${id}/status`, { token: other, body: { status: 'CANCELED' } });
+  expect(change.status === 404 || change.status === 403, `404/403 bekleniyordu: ${change.status}`);
+  const move = await call('PATCH', `/api/panel/appointments/${id}/reschedule`, {
+    token: other, body: { startTime: `${s.date}T${hm(s.slotA)}:00`, staffId: null },
+  });
+  expect(move.status === 404 || move.status === 403, `taşıma 404/403 bekleniyordu: ${move.status}`);
+  const mine = await call('GET', `/api/public/appointments/${s.req1.manageToken}`);
+  expect(mine.data.status === 'CONFIRMED', `randevu bozulmamalıydı: ${mine.data.status}`);
+});
+
+await step('Küçük resim: yüklenen fotoğrafın küçüğü üretilir, olmayan dosya 404', async () => {
+  const url = need(s.mediaUrl, 'yüklenen fotoğraf');
+  const thumb = url.replace(/^\/uploads\//, '/thumbs/');
+  const r = await call('GET', thumb);
+  expectStatus(r, 200, `küçük resim (${thumb})`);
+  expect(r.ct.startsWith('image/'), `resim bekleniyordu: ${r.ct}`);
+  const missing = await call('GET', thumb.replace(/[^/]+$/, '00000000-0000-0000-0000-000000000000.png'));
+  expectStatus(missing, 404, 'olmayan dosya');
+  return thumb;
 });
 
 await step('Yönetici: listeler, ödemeyi işler (1 yıl uzat), test işletmesini pasife alır', async () => {
@@ -412,6 +547,37 @@ await step('Yönetici: listeler, ödemeyi işler (1 yıl uzat), test işletmesin
   const forbidden = await call('GET', '/api/admin/businesses', { token: s.owner });
   expectStatus(forbidden, 403, 'sahibin yönetici ucuna erişimi');
   return `${list.data.length} işletme, bitiş ${ext.data.subscriptionEndsAt}`;
+});
+
+// ---------------------------------------------------------------- hesap silme, abonelik bitişi
+
+await step('Hesap silme: yanlış şifre reddedilir, silinen çalışan giriş yapamaz', async () => {
+  const t = need(s.joiner, 'davetli çalışan');
+  const bad = await call('POST', '/api/panel/me/delete-account', { token: t, body: { password: 'yanlis-sifre' } });
+  expectStatus(bad, 400, 'yanlış şifreyle silme');
+  const ok = await call('POST', '/api/panel/me/delete-account', { token: t, body: { password: JOINER.password } });
+  expectStatus(ok, 204, 'hesap silme');
+  const again = await call('POST', '/api/auth/login', { body: { email: JOINER.email, password: JOINER.password } });
+  expectStatus(again, 401, 'silinen hesapla giriş');
+  const old = await call('GET', `/api/panel/dashboard?date=${s.date}`, { token: t });
+  expect(old.status === 401 || old.status === 403, `eski jeton geçersiz olmalı: ${old.status}`);
+});
+
+await step('Abonelik biterse müşteri randevu isteği gönderemez; uzatınca açılır', async () => {
+  const a = await login(ADMIN_EMAIL, ADMIN_PASSWORD);
+  const list = await call('GET', '/api/admin/businesses', { token: a.accessToken });
+  const biz = list.data.find((x) => x.slug === need(SLUG, 'test işletmesi'));
+  const yesterday = iso(new Date(Date.now() - 86400000));
+  expectStatus(await call('PATCH', `/api/admin/businesses/${biz.id}`, { token: a.accessToken, body: { endsAt: yesterday } }), 200, 'bitişi düne çekme');
+  const pub = await call('GET', `/api/public/businesses/${SLUG}`);
+  expect(pub.status === 200 && pub.data.bookingOpen === false, `bookingOpen=false bekleniyordu: ${pub.status}/${pub.data?.bookingOpen}`);
+  const r = await call('POST', `/api/public/businesses/${SLUG}/appointments`, {
+    body: { staffId: null, serviceIds: [s.service.id], startTime: `${s.date}T${hm(s.slotA)}:00`, customerName: 'Duman Süre', customerPhone: newPhone() },
+  });
+  expectStatus(r, 403, 'süresi bitmiş işletmeye istek');
+  expectStatus(await call('PATCH', `/api/admin/businesses/${biz.id}`, { token: a.accessToken, body: { extendYears: 1 } }), 200, 'yeniden uzatma');
+  const back = await call('GET', `/api/public/businesses/${SLUG}`);
+  expect(back.data.bookingOpen === true, 'uzatınca yeniden açılmalı');
 });
 
 // ---------------------------------------------------------------- temizlik

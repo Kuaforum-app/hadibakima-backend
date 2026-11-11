@@ -1,0 +1,39 @@
+{
+  "id": "G-047",
+  "model": "nemotron",
+  "durum": "onaylandi",
+  "deneme": 1,
+  "baslik": "Performans: musteri takvimi N+1 (AvailabilityService araliktan tek sorgu)",
+  "aciklama": "SORUN: AppointmentService.getPublicDays 14 gun x her calisan icin availability.freeSlots cagiriyor; her cagri 2 sorgu (findOverlapping randevu + TimeBlock). 5 calisanli isletmede tek takvim acilisi ~140 sorgu; QR okutan her musterinin ilk istegi bu.\n\nYAPILACAK (yalniz AvailabilityService):\n1) Yeni public metot: `public Map<LocalDate, Integer> freeSlotCountsByDay(List<Staff> staff, LocalDate from, int days, int durationMinutes)` @Transactional(readOnly = true). Donus: from'dan baslayan `days` gunun HER BIRI icin anahtar (bos gun 0), deger = o gun calisanlarin bos baslangic saatlerinin BIRLESIMINDEKI farkli saat sayisi (iki calisan 10:00'da bossa 1 sayilir). LinkedHashMap, gun sirasiyla.\n2) Her calisan icin aralik basinda TEK SEFER: appointmentRepository.findOverlapping(staff.getId(), from.atStartOfDay(), from.plusDays(days).atStartOfDay(), AppointmentStatus.BLOCKING) ve timeBlockRepository.findOverlapping(staff.getId(), ayni aralik). Yani calisan basina 2 sorgu, gun sayisindan bagimsiz. Mevcut busyIntervals(staff, from, to, exclude) bunu zaten yapiyor, onu kullan.\n3) Gun basina slot hesabini freeSlots ile ORTAK bir private metoda cikar, ornek: `private List<LocalTime> slotsIn(Window window, List<Busy> busy, int durationMinutes)` (simdi `now`, `step`, dongu ve overlaps kontrolu freeSlots icinde). freeSlots da bu metodu kullansin; davranisi BIRE BIR ayni kalsin (gecmis saatler atlanir, adim max(5, props.slotMinutes()), sure kapanisi asmaz, PENDING saati kapatmaz).\n4) Gun icin pencere workingWindow(staff, date) ile; pencere yoksa o calisan o gun katki yapmaz.\n\nTEST: yeni dosya AvailabilityRangeTest (Spring context YOK, Mockito; kurulumu mevcut AvailabilityServiceTest'ten ogren). En az 6 test:\n- 3 gunluk araligin her gunu icin sayilar, gun basina freeSlots(...).size() ile AYNI (tek calisan).\n- Iki calisan ayni saatte bossa saat bir kez sayilir; farkli saatlerde bossa toplanir.\n- Kapali gun 0 doner ama anahtar olarak var.\n- Onayli randevu ve TimeBlock ilgili gunun sayisini dusurur, diger gunleri etkilemez.\n- Calisan basina findOverlapping (randevu) ve timeBlock findOverlapping TAM 1 kez cagrilir (Mockito verify times(1)), gun sayisi 14 olsa bile.\n- Bos calisan listesi -> tum gunler 0.",
+  "baglam": [
+    "backend:src/main/java/com/bunyaminbanazili/berberrandevusistemi/service/AvailabilityService.java",
+    "backend:src/main/java/com/bunyaminbanazili/berberrandevusistemi/entity/Staff.java",
+    "backend:src/main/java/com/bunyaminbanazili/berberrandevusistemi/entity/Business.java",
+    "backend:src/main/java/com/bunyaminbanazili/berberrandevusistemi/entity/Appointment.java",
+    "backend:src/main/java/com/bunyaminbanazili/berberrandevusistemi/entity/TimeBlock.java",
+    "backend:src/main/java/com/bunyaminbanazili/berberrandevusistemi/enums/AppointmentStatus.java",
+    "backend:src/main/java/com/bunyaminbanazili/berberrandevusistemi/repository/AppointmentRepository.java",
+    "backend:src/main/java/com/bunyaminbanazili/berberrandevusistemi/repository/TimeBlockRepository.java",
+    "backend:src/main/java/com/bunyaminbanazili/berberrandevusistemi/config/AppProperties.java",
+    "backend:src/test/java/com/bunyaminbanazili/berberrandevusistemi/service/AvailabilityServiceTest.java"
+  ],
+  "cikti": [
+    "backend:src/main/java/com/bunyaminbanazili/berberrandevusistemi/service/AvailabilityService.java",
+    "backend:src/test/java/com/bunyaminbanazili/berberrandevusistemi/service/AvailabilityRangeTest.java"
+  ],
+  "kurallar": [
+    "Yalniz cikti listesindeki iki dosya. AppointmentService'e DOKUNMA (sef baglayacak).",
+    "Mevcut public metotlarin imzasi ve davranisi degismez; AvailabilityServiceTest aynen gecmeli.",
+    "Repository'lere yeni metot ekleme; mevcut findOverlapping yeterli.",
+    "Yeni bagimlilik yok. Java 17.",
+    "Java text block kullanma. Var olmayan alan/metot uydurma: baglamdaki dosyalarda olan adlari kullan.",
+    "Plan/aciklama yazma; her iki dosyanin TAM halini ver."
+  ],
+  "kabul": [
+    "Derleniyor, mvnw test yesil (AvailabilityServiceTest dahil)",
+    "freeSlotCountsByDay calisan basina 2 sorgu yapiyor",
+    "Sayilar gun gun freeSlots ile tutarli"
+  ],
+  "son_sonuc": "sonuclar/G-047/deneme-1",
+  "not": "Sef duzeltmesi: testte LinkedHashSet importu eksikti, 2 beklenen sayi yanlisti (17, tek calisanla 13/11/15); kullanilmayan step ve Collectors kaldirildi, IdentityHashMap. AppointmentService.getPublicDays sef bagladi. dogrula.bat bekliyor."
+}

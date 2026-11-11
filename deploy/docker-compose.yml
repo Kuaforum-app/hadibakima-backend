@@ -2,10 +2,18 @@
 # Kullanım (deploy klasöründe): cp .env.example .env  ->  .env'i doldur  ->  docker compose up -d --build
 name: berberim
 
+# Kayıt (log) dosyaları sınırsız büyüyüp diski doldurmasın: servis başına en fazla 5 × 10 MB
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
 services:
   db:
     image: postgres:17-alpine
     restart: unless-stopped
+    logging: *logging
     environment:
       POSTGRES_DB: ${DB_NAME:-berberim}
       POSTGRES_USER: ${DB_USERNAME}
@@ -24,6 +32,7 @@ services:
       context: ..
       dockerfile: deploy/backend.Dockerfile
     restart: unless-stopped
+    logging: *logging
     depends_on:
       db:
         condition: service_healthy
@@ -53,6 +62,7 @@ services:
         VITE_MAP_TILE_URL: ${MAP_TILE_URL:-}
         VITE_MAP_ATTRIBUTION: ${MAP_ATTRIBUTION:-}
     restart: unless-stopped
+    logging: *logging
     depends_on:
       - backend
     ports:

@@ -109,10 +109,14 @@ public class AppointmentService {
         List<SaloonService> services = resolveServices(b, serviceIds);
         List<Staff> staff = eligibleStaff(b, staffId, services);
 
+        // Çalışan başına aralık için tek sorgu (gün başına sorgu yerine; G-047)
+        Map<LocalDate, Integer> counts = open
+                ? availability.freeSlotCountsByDay(staff, start, count, REQUEST_MINUTES)
+                : Map.of();
         List<DayAvailabilityResponse> result = new ArrayList<>();
         for (int i = 0; i < count; i++) {
             LocalDate d = start.plusDays(i);
-            int free = open && withinBookingWindow(d) ? mergeSlots(staff, d, REQUEST_MINUTES).size() : 0;
+            int free = open && withinBookingWindow(d) ? counts.getOrDefault(d, 0) : 0;
             result.add(new DayAvailabilityResponse(d, free > 0, free));
         }
         return result;

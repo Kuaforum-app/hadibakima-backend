@@ -10,7 +10,7 @@ import java.util.Set;
 /** İşletme sahibinin işletme profilini güncellemesi. Boş (null) alanlar değişmez. */
 public record UpdateBusinessRequest(
         @Size(min = 2, max = 80) String name,
-        /** Değişirse eski QR kodlar çalışmaz! */
+        /** Değiştirilemez: mevcut değerden farklıysa 400 (basılı QR kodlar bozulmasın). */
         @Pattern(regexp = "^[a-z0-9]+(-[a-z0-9]+)*$", message = "Kısa ad sadece küçük harf, rakam ve tire içerebilir")
         @Size(min = 3, max = 60) String slug,
         String phoneNumber,

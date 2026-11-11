@@ -53,11 +53,10 @@ public class BusinessService {
     public BusinessResponse update(CustomUserDetails user, UpdateBusinessRequest r) {
         Business b = find(user);
         if (r.name() != null) b.setName(r.name().trim());
+        // Kısa ad kalıcıdır: basılı QR kodlar ve gönderilmiş SMS linkleri bu adrese gider (11 Kasım kararı).
+        // Aynı değer gönderilirse sorun yok; farklıysa reddedilir.
         if (r.slug() != null && !r.slug().equals(b.getSlug())) {
-            if (businessRepository.existsBySlug(r.slug())) {
-                throw new ResourceAlreadyExistsException("Bu kısa ad başka bir işletme tarafından kullanılıyor");
-            }
-            b.setSlug(r.slug());
+            throw new BadRequestException("İşletme kısa adı değiştirilemez: basılı QR kodlarınız ve müşterilere giden linkler çalışmaz olur");
         }
         if (r.phoneNumber() != null) b.setPhoneNumber(r.phoneNumber().isBlank() ? null : r.phoneNumber().trim());
         if (r.address() != null) b.setAddress(r.address());

@@ -12,10 +12,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.*;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Objects;
-import java.util.Optional;
+import java.util.*;
 
 /** Müsaitlik hesabı: çalışma saatleri + kapalı/izinli günler + mevcut randevular + kapatılan saatler. */
 @Service
@@ -78,18 +75,7 @@ public class AvailabilityService {
         LocalDateTime close = window.get().close();
         List<Busy> busy = busyIntervals(staff, open, close, excludeAppointmentId);
         LocalDateTime now = LocalDateTime.now(clock);
-        int step = Math.max(5, props.slotMinutes());
-
-        List<LocalTime> result = new ArrayList<>();
-        for (LocalDateTime cursor = open; !cursor.plusMinutes(durationMinutes).isAfter(close); cursor = cursor.plusMinutes(step)) {
-            if (cursor.isBefore(now)) continue;
-            final LocalDateTime start = cursor;
-            final LocalDateTime end = cursor.plusMinutes(durationMinutes);
-            if (busy.stream().noneMatch(b -> overlaps(b.start(), b.end(), start, end))) {
-                result.add(start.toLocalTime());
-            }
-        }
-        return result;
+        return slotsIn(window.get(), busy, durationMinutes, now);
     }
 
     /**
@@ -128,6 +114,63 @@ public class AvailabilityService {
         return busyIntervals(staff, start, end, excludeAppointmentId).isEmpty();
     }
 
+    /**
+     * Belirli bir aralıktaki her gün için, verilen sürede başlayabilecek <b>farklı</b> boş başlangıç saatlerinin sayısını döner.
+     * Birden fazla çalışan aynı saatte boşsa o saat <b>bir kez</b> sayılır.
+     *
+     * @param staffList     çalışan listesi (boşsa tüm günler 0 döner)
+     * @param from          başlangıç tarihi (dahil)
+     * @param days          kaç gün ileri (örn. 14 → from dahil 14 gün)
+     * @param durationMinutes hizmet süresi (dakika)
+     * @return LinkedHashMap: anahtar = tarih (from'dan itibaren days adet, sıralı), değer = o gün için birleşimdeki farklı boş saat sayısı (pencere yoksa 0)
+     */
+    @Transactional(readOnly = true)
+    public Map<LocalDate, Integer> freeSlotCountsByDay(List<Staff> staffList, LocalDate from, int days, int durationMinutes) {
+        Map<LocalDate, Integer> result = new LinkedHashMap<>();
+        if (staffList == null || staffList.isEmpty() || days <= 0) {
+            for (int i = 0; i < days; i++) {
+                result.put(from.plusDays(i), 0);
+            }
+            return result;
+        }
+
+        LocalDateTime rangeStart = from.atStartOfDay();
+        LocalDateTime rangeEnd = from.plusDays(days).atStartOfDay();
+        LocalDateTime now = LocalDateTime.now(clock);
+
+        // Her çalışan için aralık başında TEK sefer busy intervals çek
+        Map<Staff, List<Busy>> staffBusyMap = new IdentityHashMap<>();
+        for (Staff staff : staffList) {
+            List<Busy> busy = busyIntervals(staff, rangeStart, rangeEnd, null);
+            staffBusyMap.put(staff, busy);
+        }
+
+        // Her gün için birleşim kümesi hesapla
+        for (int i = 0; i < days; i++) {
+            LocalDate date = from.plusDays(i);
+            Set<LocalTime> unionSlots = new LinkedHashSet<>();
+
+            for (Staff staff : staffList) {
+                Optional<Window> windowOpt = workingWindow(staff, date);
+                if (windowOpt.isEmpty()) continue;
+
+                Window window = windowOpt.get();
+                List<Busy> busy = staffBusyMap.get(staff);
+                // Bu günün busy aralıklarını filtrele
+                List<Busy> dayBusy = busy.stream()
+                        .filter(b -> b.end().isAfter(window.open()) && b.start().isBefore(window.close()))
+                        .toList();
+
+                List<LocalTime> slots = slotsIn(window, dayBusy, durationMinutes, now);
+                unionSlots.addAll(slots);
+            }
+
+            result.put(date, unionSlots.size());
+        }
+
+        return result;
+    }
+
     /** O günün dolu dakikaları (doluluk oranı için). */
     @Transactional(readOnly = true)
     public long bookedMinutes(Staff staff, Window window) {
@@ -135,6 +178,27 @@ public class AvailabilityService {
                 .stream()
                 .mapToLong(a -> Duration.between(max(a.getStartTime(), window.open()), min(a.getEndTime(), window.close())).toMinutes())
                 .sum();
+    }
+
+    /**
+     * Verilen pencere ve dolu aralıklar için, verilen sürede başlayabilecek boş saatleri hesaplar.
+     * Geçmiş saatler atlanır, adım max(5, props.slotMinutes()), süre kapanışı aşmaz, PENDING saati kapatmaz.
+     */
+    private List<LocalTime> slotsIn(Window window, List<Busy> busy, int durationMinutes, LocalDateTime now) {
+        LocalDateTime open = window.open();
+        LocalDateTime close = window.close();
+        int step = Math.max(5, props.slotMinutes());
+
+        List<LocalTime> result = new ArrayList<>();
+        for (LocalDateTime cursor = open; !cursor.plusMinutes(durationMinutes).isAfter(close); cursor = cursor.plusMinutes(step)) {
+            if (cursor.isBefore(now)) continue;
+            final LocalDateTime start = cursor;
+            final LocalDateTime end = cursor.plusMinutes(durationMinutes);
+            if (busy.stream().noneMatch(b -> overlaps(b.start(), b.end(), start, end))) {
+                result.add(start.toLocalTime());
+            }
+        }
+        return result;
     }
 
     private List<Busy> busyIntervals(Staff staff, LocalDateTime from, LocalDateTime to, Long excludeAppointmentId) {

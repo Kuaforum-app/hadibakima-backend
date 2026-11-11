@@ -243,7 +243,7 @@ try {
     }
 
     # ------------------------------------------------------------ [3] duman testi
-    Head '[3/5] Duman testi: 19 adim, gercek PostgreSQL uzerinde'
+    Head '[3/5] Duman testi: 30 adim, gercek PostgreSQL uzerinde'
     if (-not $backendOk) {
         Say 'Backend acik olmadigi icin atlandi.' 'Yellow'
         $Summary['3 Duman testi'] = 'ATLANDI'
