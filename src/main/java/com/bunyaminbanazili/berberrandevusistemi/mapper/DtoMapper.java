@@ -76,7 +76,8 @@ public class DtoMapper {
     public StaffProfileResponse toStaffProfile(Staff s) {
         Business b = s.getBusiness();
         var summary = new StaffProfileResponse.BusinessSummary(b.getId(), b.getName(), b.getSlug(),
-                publicUrl(b.getSlug()), b.getSubscriptionEndsAt(), b.isOpenForBooking(LocalDate.now(clock)));
+                publicUrl(b.getSlug()), b.getSubscriptionEndsAt(), b.isOpenForBooking(LocalDate.now(clock)),
+                b.getWorkStartTime(), b.getWorkEndTime());
         return new StaffProfileResponse(s.getId(), s.getFullName(), s.getEmail(), s.getPhoneNumber(),
                 s.getRole().name(), s.getTitle(), s.getBio(), s.getAvatarUrl(), s.getExperienceYears(),
                 new ArrayList<>(s.getCertificates()), new ArrayList<>(s.getPortfolioImages()),

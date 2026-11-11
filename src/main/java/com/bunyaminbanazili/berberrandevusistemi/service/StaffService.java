@@ -213,6 +213,12 @@ public class StaffService {
         LocalTime newEnd = end != null ? end
                 : (s.getWorkEndTime() != null ? s.getWorkEndTime() : s.getBusiness().getWorkEndTime());
         if (!newEnd.isAfter(newStart)) throw new BadRequestException("Bitiş saati başlangıçtan sonra olmalı");
+        // Çalışan saati işletme saatinin içinde olmalı (M9)
+        LocalTime bizStart = s.getBusiness().getWorkStartTime();
+        LocalTime bizEnd = s.getBusiness().getWorkEndTime();
+        if ((bizStart != null && newStart.isBefore(bizStart)) || (bizEnd != null && newEnd.isAfter(bizEnd))) {
+            throw new BadRequestException("Çalışma saati işletme saatinin (" + bizStart + " – " + bizEnd + ") içinde olmalı");
+        }
         s.setWorkStartTime(newStart);
         s.setWorkEndTime(newEnd);
     }

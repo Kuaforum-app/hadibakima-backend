@@ -53,6 +53,10 @@ public class AvailabilityService {
         }
         LocalTime open = staff.getWorkStartTime() != null ? staff.getWorkStartTime() : b.getWorkStartTime();
         LocalTime close = staff.getWorkEndTime() != null ? staff.getWorkEndTime() : b.getWorkEndTime();
+        // Çalışan saati işletme saatinin dışına taşamaz (M9): işletme saati sonradan daraltılırsa
+        // eski çalışan saatleri burada kırpılır; dükkân kapalıyken online istek alınmaz.
+        if (b.getWorkStartTime() != null && open != null && open.isBefore(b.getWorkStartTime())) open = b.getWorkStartTime();
+        if (b.getWorkEndTime() != null && close != null && close.isAfter(b.getWorkEndTime())) close = b.getWorkEndTime();
         if (open == null || close == null || !close.isAfter(open)) {
             return Optional.empty();
         }

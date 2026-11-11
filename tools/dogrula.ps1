@@ -73,9 +73,19 @@ function Free-Port([int]$port, [string[]]$allowed) {
     if ($allowed -contains $name) {
         $ans = Read-Host '  Eski islemi kapatayim mi? (E/H)'
         if ($ans -match '^[eE]') {
-            Stop-Process -Id $conn.OwningProcess -Force -ErrorAction SilentlyContinue
-            Start-Sleep -Seconds 2
-            return (-not (Port-Open $port))
+            # Alt surecleriyle kapat (mvnw -> java, npm -> node) ve port gercekten bosalana kadar bekle (en cok 15 sn)
+            & taskkill /PID $conn.OwningProcess /T /F 2>&1 | Out-Null
+            for ($i = 0; $i -lt 30; $i++) {
+                Start-Sleep -Milliseconds 500
+                if (-not (Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue)) { return $true }
+                if ($i -eq 10) {
+                    $c2 = Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue | Select-Object -First 1
+                    if ($c2) { & taskkill /PID $c2.OwningProcess /T /F 2>&1 | Out-Null }
+                }
+            }
+            Say "  Port $port kapatilamadi. Islem buyuk ihtimalle YONETICI olarak acildi." 'Red'
+            Say '  Cozum: dogrula.bat -> sag tik -> "Yonetici olarak calistir" (ya da Gorev Yoneticisi -> java.exe/node.exe sonlandir).' 'Yellow'
+            return $false
         }
     }
     return $false
@@ -243,7 +253,7 @@ try {
     }
 
     # ------------------------------------------------------------ [3] duman testi
-    Head '[3/5] Duman testi: 30 adim, gercek PostgreSQL uzerinde'
+    Head '[3/5] Duman testi: 31 adim, gercek PostgreSQL uzerinde'
     if (-not $backendOk) {
         Say 'Backend acik olmadigi icin atlandi.' 'Yellow'
         $Summary['3 Duman testi'] = 'ATLANDI'

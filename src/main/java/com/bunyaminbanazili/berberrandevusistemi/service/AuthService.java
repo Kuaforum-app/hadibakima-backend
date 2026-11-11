@@ -167,8 +167,17 @@ public class AuthService {
         return login(new LoginRequest(r.email().trim().toLowerCase(java.util.Locale.ROOT), r.password()));
     }
 
+    /**
+     * Şifre değiştirme (M4): diğer cihazlardaki oturumlar kapanır, bu cihaz yeni jetonlarla devam eder.
+     *
+     * <p>Değişiklik anı GERÇEK saatle yazılır (jetonlar da gerçek saatle imzalanır; bkz. resetPassword).
+     * Yeni jetonlar bundan sonra üretildiği için {@code iat >= tokensValidAfter} olur ve geçerli kalır;
+     * eski cihazlardaki daha önce verilmiş jetonlar düşer.</p>
+     *
+     * @return giriş yanıtıyla aynı biçim (yeni erişim + yenileme jetonu)
+     */
     @Transactional
-    public void changePassword(CustomUserDetails user, ChangePasswordRequest r) {
+    public AuthResponse changePassword(CustomUserDetails user, ChangePasswordRequest r) {
         if (user.isAdmin()) {
             throw new BadRequestException("Yönetici şifresi sunucu ayarlarından (ADMIN_PASSWORD) değiştirilir");
         }
@@ -177,6 +186,14 @@ public class AuthService {
             throw new BadRequestException("Mevcut şifre yanlış");
         }
         staff.setPassword(passwordEncoder.encode(r.newPassword()));
+        staff.setCredentialsChangedAt(LocalDateTime.now(ZoneId.of(props.timezone())));
+
+        Business b = staff.getBusiness();
+        return new AuthResponse(jwtTokenProvider.generateToken(user), jwtTokenProvider.generateRefreshToken(user), "Bearer",
+                jwtTokenProvider.getExpirationMs(), jwtTokenProvider.getRefreshExpirationMs(), user.getRole(),
+                staff.getId(), b.getId(), staff.getFullName(), b.getName(), b.getSlug(),
+                b.getSubscriptionEndsAt(), b.isOpenForBooking(LocalDate.now(clock)), b.isTrial(),
+                staff.isEmailVerified(), b.isPublished(), computeSetupCompleted(b));
     }
 
     // ------------------------------------------------------------------ e-posta doğrulama

@@ -27,7 +27,9 @@ public record StaffProfileResponse(
         int sortOrder,
         BusinessSummary business
 ) {
+    /** workStartTime/workEndTime: işletme saati; çalışan kendi saatini bu aralığın içinde seçer (M9). */
     public record BusinessSummary(Long id, String name, String slug, String publicUrl,
-                                  LocalDate subscriptionEndsAt, boolean subscriptionActive) {
+                                  LocalDate subscriptionEndsAt, boolean subscriptionActive,
+                                  LocalTime workStartTime, LocalTime workEndTime) {
     }
 }

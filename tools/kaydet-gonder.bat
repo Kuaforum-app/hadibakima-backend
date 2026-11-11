@@ -12,7 +12,7 @@ if errorlevel 1 goto hata
 
 echo.
 echo === 2/3 Kaydediliyor (commit) ===
-git commit -m "Mantik duzeltmeleri M1 M2 M3 M5 M6 M7, takvim tek sorgu, hiz siniri 60/saat, Docker log siniri, duman testi 30 adim"
+git commit -m "Mantik denetimi M1 M3 M4 M5 M6 M7 M9: ayrilan calisan, randevu kilidi, sifre degisince oturum kapatma, IP bazli giris kilidi, calisan saati isletme saati icinde, 210 test, duman 31 adim"
 if errorlevel 1 goto hata
 
 echo.

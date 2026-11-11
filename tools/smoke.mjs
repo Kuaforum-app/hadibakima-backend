@@ -374,6 +374,18 @@ await step('Berber manuel randevu ekler (kendi müşterisi) — süre zorunlu', 
   throw new Error('manuel randevu için çakışmasız saat bulunamadı');
 });
 
+await step('Çalışan saati işletme saatinin dışına taşamaz', async () => {
+  const t = need(s.mehmet, 'Mehmet');
+  const out = await call('PUT', '/api/panel/me', { token: t, body: { workStartTime: '06:00:00', workEndTime: '23:00:00', useBusinessHours: false } });
+  expectStatus(out, 400, 'işletme saati dışı');
+  const me = await call('GET', '/api/panel/me', { token: t });
+  expect(me.data.business.workStartTime && me.data.business.workEndTime, `panel/me işletme saatini vermeli: ${JSON.stringify(me.data.business)}`);
+  const inside = await call('PUT', '/api/panel/me', { token: t, body: { workStartTime: '10:00:00', workEndTime: '18:00:00', useBusinessHours: false } });
+  expectStatus(inside, 200, 'işletme saati içi');
+  // Sonraki adımlar etkilenmesin: işletme saatine geri dön
+  expectStatus(await call('PUT', '/api/panel/me', { token: t, body: { useBusinessHours: true } }), 200, 'işletme saatine dönüş');
+});
+
 await step('Saat kapatma: kapalı aralık müsait saatlerden düşer', async () => {
   const block = await call('POST', '/api/panel/blocks', {
     token: s.mehmet,

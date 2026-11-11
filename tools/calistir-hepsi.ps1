@@ -28,8 +28,33 @@ function LanIp {
 }
 
 if ($Durdur) {
-    foreach ($p in 8080, 5173, 8081) { PortKapat $p }
-    Say 'Backend, PWA ve Metro durduruldu. (PostgreSQL servisi calismaya devam ediyor.)' 'Yellow'
+    # Portu tutan sureci ALT SURECLERIYLE kapatir (mvnw -> java, npm -> node) ve gercekten bosalana kadar bekler.
+    # Yonetici olarak acilmis surec normal pencereden kapatilamaz: o durumda ne yapilacagi yazilir.
+    $kalan = @()
+    foreach ($p in 8080, 5173, 8081) {
+        $bagli = @(Get-NetTCPConnection -LocalPort $p -State Listen -ErrorAction SilentlyContinue)
+        if ($bagli.Count -eq 0) { Say "  $p bos" 'DarkGray'; continue }
+        foreach ($b in $bagli) {
+            $ad = (Get-Process -Id $b.OwningProcess -ErrorAction SilentlyContinue).ProcessName
+            Say "  $p -> $ad (PID $($b.OwningProcess)) kapatiliyor" 'Gray'
+            cmd /c "taskkill /PID $($b.OwningProcess) /T /F >nul 2>&1"
+        }
+        $bos = $false
+        for ($i = 0; $i -lt 20; $i++) {
+            Start-Sleep -Milliseconds 500
+            if (-not (Get-NetTCPConnection -LocalPort $p -State Listen -ErrorAction SilentlyContinue)) { $bos = $true; break }
+        }
+        if ($bos) { Say "  $p kapandi" 'Green' } else { $kalan += $p }
+    }
+    if ($kalan.Count -gt 0) {
+        Say ''
+        Say ("  KAPANMADI: " + ($kalan -join ', ')) 'Red'
+        Say '  Bu surecler buyuk ihtimalle YONETICI olarak acildi.' 'Yellow'
+        Say '  Cozum: durdur-hepsi.bat -> sag tik -> "Yonetici olarak calistir".' 'Yellow'
+        Say '  Olmazsa: Gorev Yoneticisi -> Ayrintilar -> java.exe ve node.exe -> Gorevi sonlandir.' 'Yellow'
+        Read-Host 'Kapatmak icin Enter'; exit 1
+    }
+    Say 'Backend, PWA ve Metro durduruldu. (PostgreSQL servisi calismaya devam ediyor.)' 'Green'
     Read-Host 'Kapatmak icin Enter'; exit 0
 }
 

@@ -173,10 +173,11 @@ Yeni kod gönderir, öncekini geçersiz kılar. Bir dakika dolmadan tekrar isten
 
 **Kod kuralları:** tek kullanımlık; yeni kod eskisini geçersiz kılar; 5 yanlış denemede kod yanar; kodlar veritabanında sadece özet (SHA-256) olarak tutulur.
 
-### `POST /api/auth/change-password` → `204`
+### `POST /api/auth/change-password` → `200` (11 Kasım'dan beri; önce `204`)
 ```json
 { "oldPassword": "eski-sifre", "newPassword": "yeni-sifre-123" }
 ```
+Yanıt **`/login` ile aynı** (`accessToken`, `refreshToken`, rol, işletme bilgisi…). Şifre değişince **diğer cihazlardaki bütün oturumlar kapanır** (eski erişim ve yenileme jetonları `401`/`400`); bu cihaz yanıttaki yeni jetonları kaydedip devam eder. Mevcut şifre yanlışsa `400`, hiçbir oturum etkilenmez.
 Tüm şifreler **en az 8 karakter**.
 
 ---
@@ -249,12 +250,13 @@ Kart önerileri: "Bugün 8 randevu · 4 kaldı", "Bugün 1.200 ₺ (hedef 2.650 
 - `DELETE /api/panel/blocks/{id}` → `204`
 
 ### Profil ("sanatını konuştursun")
-- `GET /api/panel/me` — kendi profili + işletme özeti (`business.publicUrl`, abonelik)
+- `GET /api/panel/me` — kendi profili + işletme özeti (`business.publicUrl`, abonelik, `business.workStartTime`/`workEndTime`: çalışanın saat seçebileceği aralık)
 - `PUT /api/panel/me` — boş bırakılan alanlar değişmez:
   ```json
   { "fullName": "Mehmet Kaya", "title": "Fade Uzmanı", "bio": "…", "avatarUrl": "/uploads/1/a.jpg",
     "experienceYears": 6, "certificates": ["…"], "portfolioImages": ["/uploads/1/b.jpg"],
-    "workStartTime": "10:00:00", "workEndTime": "21:00:00", "offDays": [1], "useBusinessHours": false }
+    "workStartTime": "10:00:00", "workEndTime": "18:00:00", "offDays": [1], "useBusinessHours": false }
+  Çalışma saati **işletme saatinin içinde** olmalı; dışına taşarsa `400`. İşletme saati sonradan daraltılırsa çalışanın taşan kısmı müsaitlikte kendiliğinden kırpılır (`PUT /api/owner/staff/{id}` için de aynı kural).
   ```
 - `PUT /api/panel/me/services` — `{ "serviceIds": [1, 2, 3] }` (yaptığı hizmetler)
 - `POST /api/panel/me/portfolio` (multipart, alan adı `files`, birden fazla) — yaptığı işlerin fotoğraflarını yükleyip portfolyoya ekler, güncel profili döner. `DELETE /api/panel/me/portfolio?url=/uploads/…` çıkarır.

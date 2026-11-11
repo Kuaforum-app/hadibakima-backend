@@ -123,6 +123,8 @@ class AvailabilityServiceTest {
 
     @Test
     void workingWindow_kapanis23_59_ise_geceYarisinaKadarAcikSayilmali() throws Exception {
+        // Çalışan saati işletme saatini aşamaz (M9): işletme de gece yarısına kadar açık olmalı
+        business.setWorkEndTime(AvailabilityService.MIDNIGHT);
         staff.setWorkEndTime(AvailabilityService.MIDNIGHT); // 23:59
 
         Optional<AvailabilityService.Window> window = service.workingWindow(staff, TEST_DATE);
@@ -454,5 +456,37 @@ class AvailabilityServiceTest {
         long minutes = service.bookedMinutes(staff, window);
 
         assertThat(minutes).isEqualTo(60L); // Sadece confirmed 60 dk
+    }
+
+    // ==================== M9: çalışan saati işletme saatini aşamaz ====================
+
+    @Test
+    void workingWindow_calisanSaatiIsletmeSaatiniAsarsaKirpilir() throws Exception {
+        // İşletme 09:00-19:00; çalışan 07:00-22:00 kaydedilmiş (işletme saati sonradan daraltılmış olabilir)
+        staff.setWorkStartTime(LocalTime.of(7, 0));
+        staff.setWorkEndTime(LocalTime.of(22, 0));
+
+        Optional<AvailabilityService.Window> window = service.workingWindow(staff, TEST_DATE);
+
+        assertThat(window).isPresent();
+        assertThat(window.get().open()).isEqualTo(TEST_DATE.atTime(BUSINESS_OPEN));
+        assertThat(window.get().close()).isEqualTo(TEST_DATE.atTime(BUSINESS_CLOSE));
+    }
+
+    @Test
+    void workingWindow_calisanSaatiTamamenIsletmeSaatiDisindaysaBos() throws Exception {
+        staff.setWorkStartTime(LocalTime.of(20, 0));
+        staff.setWorkEndTime(LocalTime.of(22, 0));
+
+        assertThat(service.workingWindow(staff, TEST_DATE)).isEmpty();
+    }
+
+    @Test
+    void workingWindow_calisanSaatiIsletmeSaatiIcindeyseAynenKullanilir() throws Exception {
+        // Kurulumdaki 10:00-18:00, işletme 09:00-19:00 içinde
+        Optional<AvailabilityService.Window> window = service.workingWindow(staff, TEST_DATE);
+
+        assertThat(window.get().open()).isEqualTo(TEST_DATE.atTime(STAFF_OPEN));
+        assertThat(window.get().close()).isEqualTo(TEST_DATE.atTime(STAFF_CLOSE));
     }
 }

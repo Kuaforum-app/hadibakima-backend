@@ -96,9 +96,9 @@ public class AuthController {
     }
 
     @PostMapping("/change-password")
-    public ResponseEntity<Void> changePassword(@AuthenticationPrincipal CustomUserDetails user,
-                                               @Valid @RequestBody ChangePasswordRequest request) {
-        authService.changePassword(user, request);
-        return ResponseEntity.noContent().build();
+    public AuthResponse changePassword(@AuthenticationPrincipal CustomUserDetails user,
+                                       @Valid @RequestBody ChangePasswordRequest request) {
+        // 200 + giriş yanıtı: diğer cihazların oturumu kapanır, bu cihaz dönen jetonlarla devam eder (M4)
+        return authService.changePassword(user, request);
     }
 }
