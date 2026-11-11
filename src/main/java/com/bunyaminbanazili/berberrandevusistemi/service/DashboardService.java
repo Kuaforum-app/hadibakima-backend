@@ -69,10 +69,18 @@ public class DashboardService {
         List<Appointment> today = appointmentRepository.findForPanel(businessId, staffId, dayStart, dayEnd);
         List<Appointment> todayLive = today.stream().filter(a -> a.getStatus() != AppointmentStatus.CANCELED).toList();
 
-        long completedToday = count(todayLive, AppointmentStatus.COMPLETED);
-        long remainingToday = todayLive.stream().filter(a -> a.getStatus().isActive() && a.getStartTime().isAfter(now)).count();
-        BigDecimal todayRevenue = revenue(todayLive, true);
-        BigDecimal expectedToday = revenue(todayLive, false);
+        // "Günün randevusu" = saati gerçekten kullananlar (onaylı, tamamlandı, gelmedi). Reddedilen /
+        // süresi dolan / bekleyen istekler sayıya ve ciroya girmez (M7); zaman çizelgesinde (today) yine görünür.
+        List<Appointment> todayBlocking = todayLive.stream()
+                .filter(a -> AppointmentStatus.BLOCKING.contains(a.getStatus()))
+                .toList();
+
+        long completedToday = count(todayBlocking, AppointmentStatus.COMPLETED);
+        long remainingToday = todayBlocking.stream()
+                .filter(a -> a.getStatus() == AppointmentStatus.CONFIRMED && a.getStartTime().isAfter(now))
+                .count();
+        BigDecimal todayRevenue = revenue(todayBlocking, true);
+        BigDecimal expectedToday = revenue(todayBlocking, false);
 
         // Hafta: Pazartesi -> seçilen gün; geçen hafta aynı aralık
         LocalDate weekStart = date.with(DayOfWeek.MONDAY);
@@ -104,7 +112,7 @@ public class DashboardService {
             bookedMinutes += sBooked;
             freeSlots += availability.freeSlots(s, date, FREE_SLOT_PROBE_MINUTES, null).size();
             if (withSummaries) {
-                List<Appointment> mine = todayLive.stream().filter(a -> a.getStaff().getId().equals(s.getId())).toList();
+                List<Appointment> mine = todayBlocking.stream().filter(a -> a.getStaff().getId().equals(s.getId())).toList();
                 summaries.add(new DashboardResponse.StaffDaySummary(s.getId(), s.getFullName(), s.getAvatarUrl(),
                         mine.size(), count(mine, AppointmentStatus.COMPLETED), revenue(mine, true),
                         percent(sBooked, sWork)));
@@ -112,7 +120,7 @@ public class DashboardService {
         }
 
         List<AppointmentResponse> list = today.stream().map(mapper::toAppointment).toList();
-        return new DashboardResponse(date, todayLive.size(), completedToday, remainingToday, pending,
+        return new DashboardResponse(date, todayBlocking.size(), completedToday, remainingToday, pending,
                 next.map(mapper::toAppointment).orElse(null),
                 todayRevenue, expectedToday, weekRevenue, lastWeekRevenue, change,
                 count(week, AppointmentStatus.COMPLETED),
@@ -123,10 +131,10 @@ public class DashboardService {
         return list.stream().filter(a -> a.getStatus() == status).count();
     }
 
-    /** onlyCompleted=true: gerçekleşen ciro; false: tamamlanan + bekleyen/onaylı (beklenen ciro). */
+    /** onlyCompleted=true: gerçekleşen ciro; false: tamamlanan + onaylı (beklenen ciro). */
     private static BigDecimal revenue(List<Appointment> list, boolean onlyCompleted) {
         return list.stream()
-                .filter(a -> a.getStatus() == AppointmentStatus.COMPLETED || (!onlyCompleted && a.getStatus().isActive()))
+                .filter(a -> a.getStatus() == AppointmentStatus.COMPLETED || (!onlyCompleted && a.getStatus() == AppointmentStatus.CONFIRMED))
                 .map(Appointment::getTotalPrice)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
     }

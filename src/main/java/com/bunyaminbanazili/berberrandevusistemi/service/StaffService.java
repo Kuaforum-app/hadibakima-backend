@@ -42,6 +42,7 @@ public class StaffService {
     private final PasswordEncoder passwordEncoder;
     private final AppProperties props;
     private final FileStorageService fileStorageService;
+    private final StaffDepartureService departure;
     /** Saat kaynağı enjekte edilir: testte sabitlenebilsin (CredentialsChangedAt hesabı dahil). */
     private final Clock clock;
 
@@ -51,7 +52,8 @@ public class StaffService {
     public StaffService(StaffRepository staffRepository, BusinessRepository businessRepository,
                         SaloonServiceRepository serviceRepository, PanelAccess access, DtoMapper mapper,
                         PasswordEncoder passwordEncoder, AppProperties props, FileStorageService fileStorageService,
-                        Clock clock) {
+                        Clock clock, StaffDepartureService departure) {
+        this.departure = departure;
         this.fileStorageService = fileStorageService;
         this.clock = clock;
         this.staffRepository = staffRepository;
@@ -165,6 +167,8 @@ public class StaffService {
         if (r.title() != null) s.setTitle(r.title());
         if (r.active() != null) {
             if (!r.active() && s.isOwner()) throw new BadRequestException("İşletme sahibi pasife alınamaz");
+            // Ayrılan çalışanın ileri randevuları sahipsiz kalmasın (M1): onaylı varsa durur, bekleyenler sahibe geçer
+            if (!r.active() && s.isActive()) departure.release(s);
             s.setActive(r.active());
         }
         applyHours(s, r.workStartTime(), r.workEndTime(), r.useBusinessHours());

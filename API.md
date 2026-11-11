@@ -302,7 +302,7 @@ Ortak alanlar: `appointmentId`, `date` (`2026-11-05`). Uygulama kapalıyken bu b
 ## 4. İşletme sahibi — `/api/owner` (sadece OWNER)
 
 - `GET /api/owner/business` — işletme detayı + `publicUrl`, `subscriptionEndsAt`, `daysUntilExpiry` (≤30 ise yenileme uyarısı gösterin)
-- `PUT /api/owner/business` — profil, saatler, kapalı günler, galeri sırası, `slug` (değişirse eski QR'lar çalışmaz, uyarın). Cevapta `trial` ve `daysUntilExpiry` var: denemedeyken "Deneme sürenizin bitmesine X gün kaldı" gösterin.
+- `PUT /api/owner/business` — profil, saatler, kapalı günler, galeri sırası, `slug` **değiştirilemez**: mevcut değerden farklı gönderilirse `400` (basılı QR kodlar ve SMS linkleri bozulmasın; alan gönderilmeyebilir). Cevapta `trial` ve `daysUntilExpiry` var: denemedeyken "Deneme sürenizin bitmesine X gün kaldı" gösterin.
 - `POST /api/owner/business/media` (multipart, alan adı `files`, birden fazla) — fotoğraflar galeriye, videolar videolara eklenir; güncel işletmeyi döner. İzinli: jpg, png, webp, heic (≤10 MB), mp4, mov, webm (≤100 MB). En fazla 60 fotoğraf, 20 video.
 - `DELETE /api/owner/business/media?url=/uploads/…` — galeriden/videolardan çıkarır.
 - `GET /api/owner/qr?size=1024` — QR kod PNG (dükkana asılır, Instagram'a konur)

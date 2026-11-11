@@ -1,0 +1,39 @@
+{
+  "id": "G-050",
+  "model": "nemotron",
+  "durum": "onaylandi",
+  "deneme": 2,
+  "baslik": "Mantik M7: panel ozetinde sayilar sisiyor (reddedilen istekler, onaylanmamis ciro)",
+  "aciklama": "SORUN (DashboardService.build): `todayLive` yalniz CANCELED'i cikariyor; bu yuzden todayCount ve StaffDaySummary.todayCount REJECTED (reddedilen / suresi dolan) istekleri de sayiyor. `expectedToday` (beklenen ciro) PENDING istekleri de topluyor.\n\nYAPILACAK (yalniz DashboardService):\n- 'Gunun randevusu' = durumu CONFIRMED, COMPLETED ya da NO_SHOW olanlar (AppointmentStatus.BLOCKING kumesi). todayCount, StaffDaySummary.todayCount ve calisan ozetindeki `mine` listesi bu kumeden hesaplansin.\n- expectedTodayRevenue = COMPLETED + CONFIRMED toplam fiyat (PENDING ve NO_SHOW haric).\n- remainingToday = CONFIRMED ve startTime > now olanlar.\n- todayAppointments listesi (ekrandaki zaman cizelgesi), pendingCount, nextAppointment, hafta cirosu, doluluk ve freeSlotsToday AYNEN kalsin.\n- DashboardResponse'a DOKUNMA (API sozlesmesi degismez).\n\nTEST: YENI `service/DashboardServiceTest.java` (Spring context YOK, Mockito; tarz icin AvailabilityServiceTest). DtoMapper ve AvailabilityService'i mock'la; appointmentRepository.findForPanel her cagrida ayni listeyi donebilir. En az 4 test: bir CONFIRMED + bir REJECTED + bir PENDING + bir CANCELED varken todayCount 1; expectedTodayRevenue PENDING fiyatini icermiyor; remainingToday PENDING'i saymiyor; forBusiness'ta calisan ozetinin todayCount'u REJECTED'i saymiyor.",
+  "baglam": [
+    "backend:src/main/java/com/bunyaminbanazili/berberrandevusistemi/service/DashboardService.java",
+    "backend:src/main/java/com/bunyaminbanazili/berberrandevusistemi/response/DashboardResponse.java",
+    "backend:src/main/java/com/bunyaminbanazili/berberrandevusistemi/repository/AppointmentRepository.java",
+    "backend:src/main/java/com/bunyaminbanazili/berberrandevusistemi/service/AvailabilityService.java",
+    "backend:src/main/java/com/bunyaminbanazili/berberrandevusistemi/service/PanelAccess.java",
+    "backend:src/main/java/com/bunyaminbanazili/berberrandevusistemi/entity/Appointment.java",
+    "backend:src/main/java/com/bunyaminbanazili/berberrandevusistemi/entity/Staff.java",
+    "backend:src/main/java/com/bunyaminbanazili/berberrandevusistemi/enums/AppointmentStatus.java",
+    "backend:src/main/java/com/bunyaminbanazili/berberrandevusistemi/security/CustomUserDetails.java",
+    "backend:src/test/java/com/bunyaminbanazili/berberrandevusistemi/service/AvailabilityServiceTest.java"
+  ],
+  "cikti": [
+    "backend:src/main/java/com/bunyaminbanazili/berberrandevusistemi/service/DashboardService.java",
+    "backend:src/test/java/com/bunyaminbanazili/berberrandevusistemi/service/DashboardServiceTest.java"
+  ],
+  "kurallar": [
+    "Yalniz cikti listesindeki dosyalar; baska dosyaya DOKUNMA (baglamayi sef yapacak).",
+    "Mevcut public metot imzalari ve davranisi, aciklamada degistir denmedikce AYNI kalir; mevcut testler gecmeli.",
+    "Yeni bagimlilik ve Flyway gocu yok. Java 17.",
+    "Java text block kullanma. Var olmayan alan/metot UYDURMA: yalniz baglamdaki dosyalarda gordugun adlari kullan.",
+    "Testlerde bir hata mesajinin tam metnine baglanma; istisna turunu ya da HTTP durum kodunu dogrula. Kontrollu istisna firlatan metotlara `throws Exception` ekle.",
+    "Plan/aciklama yazma; her cikti dosyasinin TAM halini ver."
+  ],
+  "kabul": [
+    "Derleniyor, mvnw test yesil",
+    "todayCount reddedilen/bekleyen istegi saymiyor",
+    "DashboardResponse degismedi"
+  ],
+  "son_sonuc": "sonuclar/G-050/deneme-2",
+  "not": "Deneme 1 ds-flash: 0 kod. Deneme 2 nemotron: servis dogru (sef BLOCKING kumesiyle sadelestirdi); testte uydurma AppointmentResponse yapicisi ve olmayan setCreatedAt duzeltildi."
+}

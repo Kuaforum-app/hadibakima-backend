@@ -36,9 +36,11 @@ public class AccountDeletionService {
     private final PasswordEncoder passwordEncoder;
     private final JdbcTemplate jdbc;
     private final FileStorageService files;
+    private final StaffDepartureService departure;
 
     public AccountDeletionService(PanelAccess access, PasswordEncoder passwordEncoder, JdbcTemplate jdbc,
-                                  FileStorageService files) {
+                                  FileStorageService files, StaffDepartureService departure) {
+        this.departure = departure;
         this.access = access;
         this.passwordEncoder = passwordEncoder;
         this.jdbc = jdbc;
@@ -55,6 +57,8 @@ public class AccountDeletionService {
         if (staff.isOwner()) {
             deleteBusiness(staff.getBusiness());
         } else {
+            // Önce ileri randevular: onaylı randevusu olan çalışan hesabını silemez (sahip taşımalı/iptal etmeli)
+            departure.release(staff);
             anonymizeStaff(staff);
         }
     }

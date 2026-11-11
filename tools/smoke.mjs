@@ -317,20 +317,15 @@ await step('Taşıma: onaylı randevu başka saate alınır, müşteri linkinde 
   throw new Error('taşıma için boş saat bulunamadı');
 });
 
-await step('Durum: tamamlandı → gelmedi → yeniden onaylı; geçersiz geçiş reddedilir', async () => {
+await step('Durum: saati gelmemiş randevu "tamamlandı/gelmedi" yapılamaz; geçersiz geçiş reddedilir', async () => {
   const id = need(s.id1, 'id1');
   const st = (status) => call('PATCH', `/api/panel/appointments/${id}/status`, { token: s.owner, body: { status } });
-  let r = await st('COMPLETED');
-  expectStatus(r, 200, 'tamamlandı');
-  expect(r.data.status === 'COMPLETED', `COMPLETED bekleniyordu: ${r.data.status}`);
-  r = await st('NO_SHOW');
-  expectStatus(r, 200, 'gelmedi');
-  expect(r.data.status === 'NO_SHOW', `NO_SHOW bekleniyordu: ${r.data.status}`);
-  r = await st('PENDING');
-  expectStatus(r, 400, 'NO_SHOW → PENDING');
-  r = await st('CONFIRMED');
-  expectStatus(r, 200, 'yanlış işaretlemeyi geri alma');
-  expect(r.data.status === 'CONFIRMED', `CONFIRMED bekleniyordu: ${r.data.status}`);
+  // Duman testinin randevusu en az 3 gün ileride: henüz başlamadı (gerçek sunucuda saat sabitlenemez)
+  expectStatus(await st('COMPLETED'), 400, 'gelecekteki randevuyu tamamlandı yapma');
+  expectStatus(await st('NO_SHOW'), 400, 'gelecekteki randevuyu gelmedi yapma');
+  expectStatus(await st('PENDING'), 400, 'CONFIRMED → PENDING');
+  const pub = await call('GET', `/api/public/appointments/${s.req1.manageToken}`);
+  expect(pub.data.status === 'CONFIRMED', `randevu onaylı kalmalı: ${pub.data.status}`);
 });
 
 await step('Müşteri linkten iptal eder; ikinci iptal reddedilir', async () => {

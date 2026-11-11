@@ -341,6 +341,23 @@ class PlatformFlowTest {
         String mehmet = login("mehmet@demo.com");
         mvc.perform(auth(post("/api/panel/me/delete-account"), mehmet).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"password\":\"yanlis-1\"}")).andExpect(status().isBadRequest());
+        // M1: ileri tarihli onaylı randevusu varken hesabını silemez (müşteri sahipsiz kalmasın)
+        mvc.perform(auth(post("/api/panel/appointments"), mehmet).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"serviceIds\":[" + service.get("Saç Kesimi") + "],\"startTime\":\"2026-12-21T10:00:00\","
+                        + "\"customerName\":\"Ileri Musteri\",\"durationMinutes\":30}"))
+                .andExpect(status().isCreated());
+        mvc.perform(auth(post("/api/panel/me/delete-account"), mehmet).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"password\":\"123456\"}")).andExpect(status().isConflict());
+        // Onaylı ileri randevularını iptal edince silebilir
+        JsonNode mine = read(mvc.perform(auth(get("/api/panel/appointments").param("from", "2026-11-04")
+                .param("to", "2027-01-04"), mehmet)).andExpect(status().isOk()));
+        for (JsonNode a : mine) {
+            if ("CONFIRMED".equals(a.get("status").asText())) {
+                mvc.perform(auth(patch("/api/panel/appointments/" + a.get("id").asLong() + "/status"), mehmet)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"CANCELED\"}"))
+                        .andExpect(status().isOk());
+            }
+        }
         mvc.perform(auth(post("/api/panel/me/delete-account"), mehmet).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"password\":\"123456\"}")).andExpect(status().isNoContent());
         // Artık giriş yapamaz, işletme sayfasında görünmez
@@ -424,13 +441,13 @@ class PlatformFlowTest {
     @Test
     void manualAppointmentStatusFlowAndDashboard() throws Exception {
         String mehmet = login("mehmet@demo.com");
-        // Mesai dışına kendi müşterisi
-        JsonNode m = read(panelManual(mehmet, null, "2026-11-04T21:00:00", "Kendi Müşterim", "05351234567")
+        // Mesai dışına (açılıştan önce) kendi müşterisi; saat 08:00, randevu 07:45'te başladı (tamamlandı yapılabilsin)
+        JsonNode m = read(panelManual(mehmet, null, "2026-11-04T07:45:00", "Kendi Müşterim", "05351234567")
                 .andExpect(status().isCreated()));
         assertThat(m.get("source").asText()).isEqualTo("MANUAL");
         assertThat(m.get("customerPhone").asText()).isEqualTo("5351234567");
         // Çakışan manuel randevu
-        panelManual(mehmet, null, "2026-11-04T21:15:00", "Başka", null).andExpect(status().isConflict());
+        panelManual(mehmet, null, "2026-11-04T07:50:00", "Başka", null).andExpect(status().isConflict());
         // Süre zorunlu
         mvc.perform(auth(post("/api/panel/appointments"), mehmet).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"serviceIds\":[" + service.get("Saç Kesimi") + "],\"startTime\":\"2026-11-04T22:00:00\",\"customerName\":\"X\"}"))

@@ -61,6 +61,15 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
 
     Optional<Appointment> findByIdAndBusinessId(Long id, Long businessId);
 
+    /**
+     * Panel yazma yolları için satır kilidi: approve/reject/reschedule/updateStatus
+     * bu metotla randevuyu kilitli okur; ikinci istek güncel durumu görür.
+     * join fetch KULLANILMAZ: PostgreSQL dış birleştirmede FOR UPDATE'e izin vermez.
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select a from Appointment a where a.id = :id and a.business.id = :businessId")
+    Optional<Appointment> findByIdAndBusinessIdForUpdate(@Param("id") Long id, @Param("businessId") Long businessId);
+
     /** Aynı telefonun bu işletmede gelecekteki aktif randevu sayısı (spam koruması). */
     @Query("""
             select count(a) from Appointment a
@@ -89,7 +98,12 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
             @Param("businessId") Long businessId, @Param("staffId") Long staffId, @Param("q") String q,
             org.springframework.data.domain.Pageable pageable);
 
-    /** Saati geçmiş ama hâlâ yanıt bekleyen istekler (otomatik düşürülür). */
+    /**
+     * Saati geçmiş ama hâlâ yanıt bekleyen istekler (otomatik düşürülür).
+     * Kilitli: onayla aynı anda gelirse onaylanmış randevu "süresi doldu" diye ezilmesin
+     * (PostgreSQL kilit beklendikten sonra satırı yeniden süzer, artık PENDING değilse dönmez).
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("""
             select a from Appointment a
             where a.status = com.bunyaminbanazili.berberrandevusistemi.enums.AppointmentStatus.PENDING

@@ -13,6 +13,7 @@ import com.bunyaminbanazili.berberrandevusistemi.response.InvitePreviewResponse;
 import com.bunyaminbanazili.berberrandevusistemi.security.CustomUserDetails;
 import com.bunyaminbanazili.berberrandevusistemi.service.AuthService;
 import com.bunyaminbanazili.berberrandevusistemi.service.InviteService;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -46,8 +47,9 @@ public class AuthController {
     }
 
     @PostMapping("/login")
-    public AuthResponse login(@Valid @RequestBody LoginRequest request) {
-        return authService.login(request);
+    public AuthResponse login(@Valid @RequestBody LoginRequest request, HttpServletRequest http) {
+        // server.forward-headers-strategy=native: vekil (Caddy) arkasında da gerçek istemci adresi
+        return authService.login(request, http.getRemoteAddr());
     }
 
     /**

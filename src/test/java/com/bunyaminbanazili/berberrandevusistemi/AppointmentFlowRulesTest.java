@@ -247,8 +247,15 @@ class AppointmentFlowRulesTest {
 
     @Test
     void confirmed_ile_completed_noShow_canceled_gecislerine_izin_verir() throws Exception {
-        // Elle CONFIRMED randevu oluştur
-        String apptIdStr = createManualAppointment(slot10_00, 30, "Müşteri A", nextPhone());
+        // "Tamamlandı/gelmedi" yalnız saati gelmiş randevuya verilir (M6): 10 dk önce başlamış, sürmekte olan randevu.
+        // Geri alma (→ CONFIRMED) çalışma penceresine bakar: test her saatte çalışsın diye işletme tüm gün açık.
+        // (Gece yarısının ±20 dakikasında randevu iki güne taştığı için geri alma 409 verebilir.)
+        mvc.perform(put("/api/owner/business").header("Authorization", authHeader())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"workStartTime\":\"00:00:00\",\"workEndTime\":\"23:59:00\",\"closedDays\":[]}"))
+                .andExpect(status().isOk());
+        LocalDateTime started = LocalDateTime.now().minusMinutes(10).withSecond(0).withNano(0);
+        String apptIdStr = createManualAppointment(started, 30, "Müşteri A", nextPhone());
         Long apptId = Long.valueOf(apptIdStr);
 
         // CONFIRMED -> COMPLETED
@@ -418,16 +425,22 @@ class AppointmentFlowRulesTest {
 
     @Test
     void completed_den_confirmed_geri_alma_arada_baska_onayli_varsa_409() throws Exception {
-        // 1) Elle randevu -> COMPLETED yap
-        String apptIdStr = createManualAppointment(slot10_00, 30, "Müşteri I", nextPhone());
+        // 1) Saati gelmiş (10 dk önce başlamış) randevu -> COMPLETED (M6: gelecekteki randevu tamamlanamaz).
+        // İşletme tüm gün açık: geri alma kontrolü çalışma penceresine bakar, test her saatte aynı sonucu versin.
+        mvc.perform(put("/api/owner/business").header("Authorization", authHeader())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"workStartTime\":\"00:00:00\",\"workEndTime\":\"23:59:00\",\"closedDays\":[]}"))
+                .andExpect(status().isOk());
+        LocalDateTime started = LocalDateTime.now().minusMinutes(10).withSecond(0).withNano(0);
+        String apptIdStr = createManualAppointment(started, 30, "Müşteri I", nextPhone());
         Long apptId = Long.valueOf(apptIdStr);
-        updateStatus(apptId, "COMPLETED");
+        assertThat(updateStatus(apptId, "COMPLETED").get("status").asText()).isEqualTo("COMPLETED");
 
         // 2) COMPLETED da saati kapattığı için araya randevu konamaz; arada saat "yine de kapat" ile kapatılmış olsun
         mvc.perform(post("/api/panel/blocks")
                         .header("Authorization", authHeader())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"staffId\":null,\"startTime\":\"" + slot10_00 + "\",\"endTime\":\"" + slot10_30
+                        .content("{\"staffId\":null,\"startTime\":\"" + started + "\",\"endTime\":\"" + started.plusMinutes(30)
                                 + "\",\"reason\":\"Kapalı\",\"force\":true}"))
                 .andExpect(status().isCreated());
 

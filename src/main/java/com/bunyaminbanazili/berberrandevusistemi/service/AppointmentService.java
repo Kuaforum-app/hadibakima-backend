@@ -240,6 +240,11 @@ public class AppointmentService {
         if (!a.getStatus().canMoveTo(status)) {
             throw new BadRequestException(a.getStatus() + " durumundaki randevu " + status + " yapılamaz");
         }
+        // M6: Gelecekteki randevu COMPLETED/NO_SHOW yapılamaz
+        if ((status == AppointmentStatus.COMPLETED || status == AppointmentStatus.NO_SHOW)
+                && a.getStartTime().isAfter(LocalDateTime.now(clock))) {
+            throw new BadRequestException("Randevu saati gelmeden tamamlandı ya da gelmedi olarak işaretlenemez");
+        }
         if (status == AppointmentStatus.CONFIRMED) {
             // CONFIRMED'a çevirmek takvimde yeni bir taahhüt demektir: abonelik aktif olmalı.
             // İptal / COMPLETED / NO_SHOW serbesttir; işletme aboneliği bitse de randevularını kapatabilir.
@@ -393,7 +398,7 @@ public class AppointmentService {
     // =====================================================================
 
     private Appointment findForPanel(CustomUserDetails user, Long id) {
-        Appointment a = appointmentRepository.findByIdAndBusinessId(id, user.getBusinessId())
+        Appointment a = appointmentRepository.findByIdAndBusinessIdForUpdate(id, user.getBusinessId())
                 .orElseThrow(() -> new ResourceNotFoundException("Randevu bulunamadı"));
         if (!user.isOwner() && !a.getStaff().getId().equals(user.getStaffId())) {
             // Başka berberin randevusunun varlığını bile belli etme

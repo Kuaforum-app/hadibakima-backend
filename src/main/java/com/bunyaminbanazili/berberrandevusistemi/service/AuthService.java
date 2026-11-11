@@ -69,15 +69,25 @@ public class AuthService {
         this.loginAttemptGuard = loginAttemptGuard;
     }
 
+    /** Sunucu içinden giriş (kayıt ve davetle katılım sonrası): istemci adresi yok. */
     @Transactional(readOnly = true)
     public AuthResponse login(LoginRequest r) {
+        return login(r, null);
+    }
+
+    /**
+     * Giriş. Hatalı deneme sayacı e-posta + istemci adresine göre tutulur (M5): başka adresten
+     * deneyen biri gerçek sahibi dışarıda bırakamaz. Dağıtık denemeye karşı e-posta başına üst sınır ayrıca var.
+     */
+    @Transactional(readOnly = true)
+    public AuthResponse login(LoginRequest r, String clientIp) {
         String email = r.email().trim();
-        loginAttemptGuard.checkAllowed(email);
+        loginAttemptGuard.checkAllowed(email, clientIp);
 
         try {
             Authentication auth = authenticationManager.authenticate(
                     new UsernamePasswordAuthenticationToken(email, r.password()));
-            loginAttemptGuard.recordSuccess(email);
+            loginAttemptGuard.recordSuccess(email, clientIp);
             CustomUserDetails user = (CustomUserDetails) auth.getPrincipal();
             String token = jwtTokenProvider.generateToken(user);
 
@@ -94,7 +104,7 @@ public class AuthService {
                     b.getSubscriptionEndsAt(), b.isOpenForBooking(LocalDate.now(clock)), b.isTrial(),
                     staff.isEmailVerified(), b.isPublished(), computeSetupCompleted(b));
         } catch (BadCredentialsException e) {
-            loginAttemptGuard.recordFailure(email);
+            loginAttemptGuard.recordFailure(email, clientIp);
             throw e;
         }
     }
@@ -214,6 +224,8 @@ public class AuthService {
                 .orElseThrow(() -> new BadRequestException("Kod hatalı veya süresi dolmuş. Yeni kod isteyebilirsiniz."));
         codes.consume(staff, CodePurpose.PASSWORD_RESET, r.code());
         staff.setPassword(passwordEncoder.encode(r.newPassword()));
+        // Şifresini e-postayla sıfırlayan gerçek sahip: hatalı deneme kilitleri kalkar
+        loginAttemptGuard.reset(staff.getEmail());
         // Oturum iptali gerçek saatle yapılır (token'lar da gerçek saatle imzalanır)
         staff.setCredentialsChangedAt(LocalDateTime.now(ZoneId.of(props.timezone())));
         // Kodu e-postadan aldığı için adres de doğrulanmış olur

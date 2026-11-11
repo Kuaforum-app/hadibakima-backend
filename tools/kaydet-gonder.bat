@@ -6,13 +6,13 @@ cd /d "%~dp0.."
 
 echo.
 echo === 1/3 Degisiklikler ekleniyor ===
-git add src/ pom.xml .gitignore tools/dogrula.ps1 tools/dogrula.bat tools/kaydet-gonder.bat tools/calistir-hepsi.bat tools/calistir-hepsi.ps1 tools/durdur-hepsi.bat tools/orkestra-nobetci.bat tools/orkestra/
+git add src/ pom.xml .gitignore API.md tools/dogrula.ps1 tools/dogrula.bat tools/kaydet-gonder.bat tools/calistir-hepsi.bat tools/calistir-hepsi.ps1 tools/durdur-hepsi.bat tools/orkestra-nobetci.bat tools/orkestra/
 git add -u tools/ deploy/
 if errorlevel 1 goto hata
 
 echo.
 echo === 2/3 Kaydediliyor (commit) ===
-git commit -m "Hiz siniri 60/saat, Docker log siniri, takvim tek sorgu (G-047), duman testi 30 adim, kisa ad degistirilemez"
+git commit -m "Mantik duzeltmeleri M1 M2 M3 M5 M6 M7, takvim tek sorgu, hiz siniri 60/saat, Docker log siniri, duman testi 30 adim"
 if errorlevel 1 goto hata
 
 echo.

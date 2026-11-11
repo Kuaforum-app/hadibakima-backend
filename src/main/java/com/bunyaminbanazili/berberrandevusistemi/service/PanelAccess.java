@@ -2,6 +2,7 @@ package com.bunyaminbanazili.berberrandevusistemi.service;
 
 import com.bunyaminbanazili.berberrandevusistemi.entity.Business;
 import com.bunyaminbanazili.berberrandevusistemi.entity.Staff;
+import com.bunyaminbanazili.berberrandevusistemi.exception.BadRequestException;
 import com.bunyaminbanazili.berberrandevusistemi.exception.ForbiddenException;
 import com.bunyaminbanazili.berberrandevusistemi.exception.ResourceNotFoundException;
 import com.bunyaminbanazili.berberrandevusistemi.repository.StaffRepository;
@@ -44,8 +45,11 @@ public class PanelAccess {
         if (!user.isOwner()) {
             throw new ForbiddenException("Sadece kendi takviminizde işlem yapabilirsiniz");
         }
-        return staffRepository.findByIdAndBusinessId(staffId, user.getBusinessId())
+        Staff target = staffRepository.findByIdAndBusinessId(staffId, user.getBusinessId())
                 .orElseThrow(() -> new ResourceNotFoundException("Berber bulunamadı"));
+        // Pasif (ayrılmış) çalışana randevu yazılamaz, onaylanamaz, taşınamaz (M1)
+        if (!target.isActive()) throw new BadRequestException("Bu çalışan artık aktif değil");
+        return target;
     }
 
     /** Listeleme filtresi: STAFF her zaman kendisi; OWNER için null = tüm berberler. */
