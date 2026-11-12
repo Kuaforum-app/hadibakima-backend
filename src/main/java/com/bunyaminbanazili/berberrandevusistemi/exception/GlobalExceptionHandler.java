@@ -79,8 +79,27 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler({HttpMessageNotReadableException.class, MethodArgumentTypeMismatchException.class,
             MissingServletRequestParameterException.class})
-    public ResponseEntity<ApiErrorResponse> unreadable(Exception ex) {
-        return build(HttpStatus.BAD_REQUEST, "İstek biçimi hatalı");
+    public ResponseEntity<ApiErrorResponse> unreadable(Exception ex, jakarta.servlet.http.HttpServletRequest req) {
+        // Hangi alanın okunamadığı hem loga hem yanıta yazılır (yalnız alan adı; değer/kişisel veri yazılmaz)
+        String field = unreadableField(ex);
+        log.warn("Okunamayan istek {} {}: {} ({})", req.getMethod(), req.getRequestURI(),
+                field == null ? "-" : field, ex.getClass().getSimpleName());
+        return build(HttpStatus.BAD_REQUEST, field == null ? "İstek biçimi hatalı" : "İstek biçimi hatalı: " + field);
+    }
+
+    private static String unreadableField(Exception ex) {
+        if (ex instanceof MethodArgumentTypeMismatchException m) return m.getName();
+        if (ex instanceof MissingServletRequestParameterException m) return m.getParameterName() + " (eksik)";
+        Throwable c = ex.getCause();
+        if (c instanceof com.fasterxml.jackson.databind.JsonMappingException j && !j.getPath().isEmpty()) {
+            StringBuilder sb = new StringBuilder();
+            for (var ref : j.getPath()) {
+                if (ref.getFieldName() != null) sb.append(sb.length() == 0 ? "" : ".").append(ref.getFieldName());
+                else if (ref.getIndex() >= 0) sb.append('[').append(ref.getIndex()).append(']');
+            }
+            return sb.length() == 0 ? null : sb.toString();
+        }
+        return null;
     }
 
     @ExceptionHandler(MaxUploadSizeExceededException.class)

@@ -1,0 +1,36 @@
+{
+  "id": "G-059",
+  "model": "nemotron",
+  "durum": "onaylandi",
+  "deneme": 1,
+  "baslik": "Marka adi: HadiBakima -> HadiBakıma (gorunen metinler) + anonim e-posta alani",
+  "aciklama": "AMAC: Marka adi kesinlesti: kullaniciya GORUNEN yazim `HadiBakıma` (Turkce noktasiz ı), teknik yazim `hadibakima`. Onceki duzenleme gorunen metinlere yanlislikla noktali i ile `HadiBakima` yazmis. Yalniz asagidaki degisiklikler:\n\n1) account/AccountCodeService.java: uc yerde `HadiBakima` -> `HadiBakıma` (e-posta altligi, dogrulama konusu, sifre sifirlama konusu). Baska satira dokunma.\n\n2) controller/SharePreviewController.java: `HadiBakima` gecen her yer -> `HadiBakıma` (404 sayfasi basligi, aciklamasi, og:site_name). Baska satira dokunma.\n\n3) service/AccountDeletionService.java: anonim e-posta alani `@berberim.invalid` -> `@hadibakima.invalid`. Yalniz bu metin.\n\n4) src/main/resources/application.properties: `app.mail.sender-name=HadiBakima` -> `app.mail.sender-name=HadiBak\\u0131ma` (DIKKAT: Spring .properties dosyasini ISO-8859-1 okur; ı harfini dogrudan yazma, \\u0131 kacisi kullan). Ayrica yorumdaki `örn. BERBERIM` -> `örn. HADIBAKIMA`. Dosyanin geri kalani AYNEN kalsin (Turkce karakterli yorumlar dahil, bayt bayt).\n\n5) src/test/resources/application.properties: `app.mail.sender-name=HadiBakima` -> `app.mail.sender-name=HadiBak\\u0131ma`. Baska satira dokunma.",
+  "baglam": [
+    "backend:src/main/java/com/bunyaminbanazili/berberrandevusistemi/account/AccountCodeService.java",
+    "backend:src/main/java/com/bunyaminbanazili/berberrandevusistemi/controller/SharePreviewController.java",
+    "backend:src/main/java/com/bunyaminbanazili/berberrandevusistemi/service/AccountDeletionService.java",
+    "backend:src/main/resources/application.properties",
+    "backend:src/test/resources/application.properties"
+  ],
+  "cikti": [
+    "backend:src/main/java/com/bunyaminbanazili/berberrandevusistemi/account/AccountCodeService.java",
+    "backend:src/main/java/com/bunyaminbanazili/berberrandevusistemi/controller/SharePreviewController.java",
+    "backend:src/main/java/com/bunyaminbanazili/berberrandevusistemi/service/AccountDeletionService.java",
+    "backend:src/main/resources/application.properties",
+    "backend:src/test/resources/application.properties"
+  ],
+  "kurallar": [
+    "Yalniz aciklamadaki metin degisiklikleri; kod davranisi, girinti, import ve diger satirlar AYNEN kalir.",
+    "DOKUNMA: Java paket adi (com.bunyaminbanazili.berberrandevusistemi), veritabani adlari (berberim, berberim_dev), CodeHasher ve InviteCodeCipher icindeki `berberim/...` onekleri (degisirse kayitli kodlar ve davet kodlari cozulemez), Flyway dosyalari.",
+    "API alan adlari degismez.",
+    "Yeni bagimlilik yok. Java 17. Text block kullanma.",
+    "Plan/aciklama yazma; bes dosyanin TAM halini ver, '... ayni kalacak' gibi kisaltma yapma."
+  ],
+  "kabul": [
+    "Derleniyor, mvnw test yesil",
+    "Gorunen metinlerde `HadiBakima` (noktali i) kalmadi; `HadiBakıma` var",
+    "properties dosyalarinda ı harfi \\u0131 olarak yazili",
+    "CodeHasher/InviteCodeCipher onekleri ve DB adlari degismedi"
+  ],
+  "son_sonuc": "sonuclar/G-059/deneme-1"
+}

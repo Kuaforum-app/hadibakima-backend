@@ -24,7 +24,7 @@ import java.util.HexFormat;
 @Component
 public class CodeHasher {
 
-    private static final String PREFIX = "berberim/code-hmac/v1|";
+    private static final String PREFIX = "hadibakima/code-hmac/v1|";
 
     private final SecretKeySpec key;
 

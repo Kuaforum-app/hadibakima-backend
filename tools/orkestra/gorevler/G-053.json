@@ -1,0 +1,36 @@
+{
+  "id": "G-053",
+  "model": "ds-flash",
+  "durum": "onaylandi",
+  "deneme": 1,
+  "baslik": "Mobil T5: gun kutusunda 'Dolu / Kapali / Mesai bitti'",
+  "aciklama": "Sunucu artik her gune bir `reason` donuyor: null (musait), \"FULL\" (dolu), \"CLOSED\" (kapali gun ya da izin), \"ENDED\" (bugunun mesaisi bitti), \"UNAVAILABLE\" (randevuya kapali). Elle randevu ekranindaki gun seridinde bunu yaz.\n\n1) models/types.ts: `DayAvailability` arayuzune `reason?: 'FULL' | 'CLOSED' | 'ENDED' | 'UNAVAILABLE' | null;` ekle. Baska alana dokunma.\n\n2) useManualAppointment.ts: `isDayAvailable` zaten var; yaninda `dayReason(iso: string)` ekle ve donen nesneye koy. Gun listesindeki kaydin `reason` alanini dondursun, kayit yoksa `undefined`.\n\n3) ManualAppointmentScreen.tsx: gun kutusunun icinde, sayinin ALTINA kucuk bir etiket koy. Metin: FULL -> \"Dolu\", CLOSED -> \"Kapali\", ENDED -> \"Bitti\", UNAVAILABLE -> \"Kapali\"; reason yoksa etiket hic cizilmesin (yerine `<View style={{ height: 12 }} />` koy ki kutular ayni boyda kalsin). Etiket stili: fontSize 10, fontWeight '700', renk `colors.muted`, secili gunde `colors.onBrand`. `accessibilityLabel` zaten var, sonuna bu metni ekle.",
+  "baglam": [
+    "app:src/models/types.ts",
+    "app:src/viewmodels/useManualAppointment.ts",
+    "app:src/views/manual/ManualAppointmentScreen.tsx"
+  ],
+  "cikti": [
+    "app:src/models/types.ts",
+    "app:src/viewmodels/useManualAppointment.ts",
+    "app:src/views/manual/ManualAppointmentScreen.tsx"
+  ],
+  "kurallar": [
+    "Yalniz cikti listesindeki dosyalari degistir; her dosyayi TAM ver, kisaltma ve '...' yok.",
+    "Istenmeyen degisiklik yapma: metin, duzen ve mantik sadece gorevde yazani degistirsin.",
+    "Yeni renk sabiti (#hex) yazma; mobilde useTheme/makeStyles, webde index.css degiskenleri kullanilir.",
+    "Yeni bagimlilik ekleme. TypeScript derlemesi temiz kalmali.",
+    "Uzun aciklama yazma, yalniz dosyalar ve kisa NOTLAR."
+  ],
+  "kabul": [
+    "DayAvailability.reason eklendi, istege bagli alan",
+    "Gun kutusunda uygun durumda Dolu/Kapali/Bitti yaziyor, musait gunde bos yer ayni yukseklikte",
+    "Secili gunde etiket okunur renkte",
+    "Uc dosya tam ve tsc temiz"
+  ],
+  "once": [
+    "G-052"
+  ],
+  "son_sonuc": "sonuclar/G-053/deneme-1",
+  "kabul_notu": "Sef inceledi ve uyguladi. Iki duzeltme: (1) model gorev metnindeki ASCII yazimi kopyalamis, kullaniciya gorunen 'Kapali' -> 'Kapalı'; (2) accessibilityLabel 'kapalı ya da dolu, Dolu' diye tekrar ediyordu, sebep varsa yalniz sebep okunuyor. Kutu yuksekligi sabit kalsin diye musait gunde 12px bosluk birakilmis, dogru. tsc --noEmit temiz; emulatorde denenmedi."
+}

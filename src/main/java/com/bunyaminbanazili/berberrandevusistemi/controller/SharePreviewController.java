@@ -39,7 +39,7 @@ public class SharePreviewController {
         Optional<Business> found = businesses.findBySlug(slug).filter(b -> b.isActive() && b.isPublished());
         if (found.isEmpty()) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND).contentType(MediaType.TEXT_HTML)
-                    .body(page("Berberim · Online randevu", "Berberinin sayfasını aç, hesap açmadan randevu iste.",
+                    .body(page("HadiBakıma · Online randevu", "HadiBakıma — Berber & Salon için online randevu sistemi. Müşterin QR okur, sen onaylarsın.",
                             base + "/icons/icon-512.png", base, false));
         }
         Business b = found.get();
@@ -88,7 +88,7 @@ public class SharePreviewController {
                 <meta name="description" content="%s">
                 <link rel="canonical" href="%s">
                 <meta property="og:type" content="website">
-                <meta property="og:site_name" content="Berberim">
+                <meta property="og:site_name" content="HadiBakıma">
                 <meta property="og:locale" content="tr_TR">
                 <meta property="og:title" content="%s">
                 <meta property="og:description" content="%s">

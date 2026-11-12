@@ -101,7 +101,8 @@ class ConcurrentBookingTest {
         serviceId = svc.get("id").asLong();
 
         // Test tarihi: yarın (mesai 09:00-19:00, kapalı gün yok)
-        testDate = LocalDate.now().plusDays(1);
+        // Yeni işletme pazar kapalı: hedef gün pazara denk gelirse pazartesiye kaydır (test haftanın gününe bağlı kalmasın)
+        testDate = (LocalDate.now().plusDays(1).getDayOfWeek() == java.time.DayOfWeek.SUNDAY ? LocalDate.now().plusDays(2) : LocalDate.now().plusDays(1));
     }
 
     // =====================================================================

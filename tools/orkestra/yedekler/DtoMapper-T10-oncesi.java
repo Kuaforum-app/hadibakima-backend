@@ -1,0 +1,124 @@
+package com.bunyaminbanazili.berberrandevusistemi.mapper;
+
+import com.bunyaminbanazili.berberrandevusistemi.config.AppProperties;
+import com.bunyaminbanazili.berberrandevusistemi.entity.*;
+import com.bunyaminbanazili.berberrandevusistemi.response.*;
+import org.springframework.stereotype.Component;
+
+import java.time.Clock;
+import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashSet;
+import java.util.List;
+
+/** Entity -> cevap nesnesi dönüşümleri. Lazy alanlara eriştiği için transaction içinde çağrılmalı. */
+@Component
+public class DtoMapper {
+
+    private final AppProperties props;
+    private final Clock clock;
+
+    public DtoMapper(AppProperties props, Clock clock) {
+        this.props = props;
+        this.clock = clock;
+    }
+
+    public String publicUrl(String slug) {
+        String base = props.publicBaseUrl();
+        if (base.endsWith("/")) base = base.substring(0, base.length() - 1);
+        return base + "/b/" + slug;
+    }
+
+    public ServiceResponse toService(SaloonService s) {
+        return new ServiceResponse(s.getId(), s.getName(), s.getDescription(), s.getPrice(),
+                s.getDurationMinutes(), s.isActive(), s.getSortOrder());
+    }
+
+    private List<Long> activeServiceIds(Staff staff) {
+        return staff.getServices().stream()
+                .filter(SaloonService::isActive)
+                .map(SaloonService::getId)
+                .sorted()
+                .toList();
+    }
+
+    public StaffPublicResponse toStaffPublic(Staff s) {
+        return new StaffPublicResponse(s.getId(), s.getFullName(), s.getTitle(), s.getBio(), s.getAvatarUrl(),
+                s.getExperienceYears(), new ArrayList<>(s.getCertificates()), new ArrayList<>(s.getPortfolioImages()),
+                activeServiceIds(s));
+    }
+
+    public PublicBusinessResponse toPublicBusiness(Business b, List<SaloonService> services, List<Staff> staff) {
+        LocalDate today = LocalDate.now(clock);
+        return new PublicBusinessResponse(b.getName(), b.getSlug(), b.getPhoneNumber(), b.getAddress(), b.getBio(),
+                b.getAvatarUrl(), b.getCoverImageUrl(), b.getCoverColor(), b.getInstagramUrl(),
+                b.getLatitude(), b.getLongitude(),
+                new ArrayList<>(b.getGalleryImages()), new ArrayList<>(b.getVideos()),
+                b.getWorkStartTime(), b.getWorkEndTime(), new HashSet<>(b.getClosedDays()),
+                b.isOpenForBooking(today),
+                services.stream().map(this::toService).toList(),
+                staff.stream().map(this::toStaffPublic).toList());
+    }
+
+    public BusinessResponse toBusiness(Business b) {
+        LocalDate today = LocalDate.now(clock);
+        Long days = b.getSubscriptionEndsAt() == null ? null : ChronoUnit.DAYS.between(today, b.getSubscriptionEndsAt());
+        return new BusinessResponse(b.getId(), b.getName(), b.getSlug(), publicUrl(b.getSlug()),
+                b.getPhoneNumber(), b.getAddress(), b.getBio(), b.getAvatarUrl(), b.getCoverImageUrl(),
+                b.getCoverColor(), b.getInstagramUrl(), b.getLatitude(), b.getLongitude(),
+                new ArrayList<>(b.getGalleryImages()), new ArrayList<>(b.getVideos()),
+                b.getWorkStartTime(), b.getWorkEndTime(), new HashSet<>(b.getClosedDays()),
+                b.isActive(), b.getSubscriptionEndsAt(), b.isOpenForBooking(today), b.isTrial(), days, b.isPublished());
+    }
+
+    public StaffProfileResponse toStaffProfile(Staff s) {
+        Business b = s.getBusiness();
+        var summary = new StaffProfileResponse.BusinessSummary(b.getId(), b.getName(), b.getSlug(),
+                publicUrl(b.getSlug()), b.getSubscriptionEndsAt(), b.isOpenForBooking(LocalDate.now(clock)),
+                b.getWorkStartTime(), b.getWorkEndTime());
+        return new StaffProfileResponse(s.getId(), s.getFullName(), s.getEmail(), s.getPhoneNumber(),
+                s.getRole().name(), s.getTitle(), s.getBio(), s.getAvatarUrl(), s.getExperienceYears(),
+                new ArrayList<>(s.getCertificates()), new ArrayList<>(s.getPortfolioImages()),
+                s.getWorkStartTime(), s.getWorkEndTime(), new HashSet<>(s.getOffDays()),
+                activeServiceIds(s), s.isActive(), s.getSortOrder(), summary);
+    }
+
+    public AppointmentResponse toAppointment(Appointment a) {
+        List<AppointmentResponse.ServiceBrief> services = a.getServices().stream()
+                .sorted(Comparator.comparing(SaloonService::getSortOrder).thenComparing(SaloonService::getId))
+                .map(s -> new AppointmentResponse.ServiceBrief(s.getId(), s.getName(), s.getPrice(), s.getDurationMinutes()))
+                .toList();
+        return new AppointmentResponse(a.getId(), a.getStaff().getId(), a.getStaff().getFullName(),
+                a.getCustomerName(), a.getCustomerPhone(), services, a.getStartTime(), a.getEndTime(),
+                a.getDurationMinutes(), suggestedDuration(a.getServices()), a.getTotalPrice(), a.getStatus(),
+                a.getSource(), a.getNote(), a.getRejectReason(), a.getCreatedAt(), a.isStaffAssigned());
+    }
+
+    /** Hizmetlerin tahmini süreleri toplamı, 30'un katına yukarı yuvarlanır (en az 30). */
+    public static int suggestedDuration(List<SaloonService> services) {
+        int sum = services.stream().mapToInt(s -> s.getDurationMinutes() == null ? 0 : s.getDurationMinutes()).sum();
+        int rounded = (int) Math.ceil(sum / 30.0) * 30;
+        return Math.max(30, rounded);
+    }
+
+    public PublicAppointmentResponse toPublicAppointment(Appointment a, boolean cancellable) {
+        Business b = a.getBusiness();
+        return new PublicAppointmentResponse(a.getManageToken(), b.getName(), b.getSlug(), b.getAddress(),
+                b.getPhoneNumber(), a.isStaffAssigned() ? a.getStaff().getFullName() : null,
+                a.getServices().stream().map(SaloonService::getName).toList(),
+                a.getStartTime(), a.getEndTime(), a.getTotalPrice(), a.getStatus(), a.getRejectReason(), cancellable,
+                a.isStaffAssigned());
+    }
+
+    public TimeBlockResponse toTimeBlock(TimeBlock t) {
+        return toTimeBlock(t, 0);
+    }
+
+    /** @param affectedAppointments force ile kapatıldıysa aralıkta kalan randevu sayısı */
+    public TimeBlockResponse toTimeBlock(TimeBlock t, int affectedAppointments) {
+        return new TimeBlockResponse(t.getId(), t.getStaff().getId(), t.getStaff().getFullName(),
+                t.getStartTime(), t.getEndTime(), t.getReason(), affectedAppointments);
+    }
+}

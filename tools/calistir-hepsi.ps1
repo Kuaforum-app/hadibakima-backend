@@ -64,10 +64,10 @@ Say "Bu makinenin LAN adresi: $ip" 'Cyan'
 Say ''
 
 # 1) PostgreSQL
-$svc = Get-Service -Name 'postgresql-berberim' -ErrorAction SilentlyContinue
+$svc = Get-Service -Name 'postgresql-hadibakima' -ErrorAction SilentlyContinue
 if ($svc) {
-    if ($svc.Status -ne 'Running') { Start-Service postgresql-berberim; Start-Sleep -Seconds 3 }
-    Say "[1/4] PostgreSQL servisi: $((Get-Service postgresql-berberim).Status)" 'Green'
+    if ($svc.Status -ne 'Running') { Start-Service postgresql-hadibakima; Start-Sleep -Seconds 3 }
+    Say "[1/4] PostgreSQL servisi: $((Get-Service postgresql-hadibakima).Status)" 'Green'
 } elseif (PortAcik 5432) {
     Say '[1/4] PostgreSQL acik (servis degil - tools\veritabani-servis-kur.bat onerilir)' 'Yellow'
 } else {
@@ -187,7 +187,7 @@ $yonetici = ([Security.Principal.WindowsPrincipal] [Security.Principal.WindowsId
 Say ''
 if ($yonetici) {
     foreach ($p in 8080, 8081, 5173) {
-        $ad = "Berberim gelistirme $p"
+        $ad = "HadiBakima gelistirme $p"
         if (-not (Get-NetFirewallRule -DisplayName $ad -ErrorAction SilentlyContinue)) {
             New-NetFirewallRule -DisplayName $ad -Direction Inbound -Action Allow `
                 -Protocol TCP -LocalPort $p -Profile Private | Out-Null

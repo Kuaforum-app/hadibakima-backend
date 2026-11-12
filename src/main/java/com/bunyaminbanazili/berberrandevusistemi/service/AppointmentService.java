@@ -116,8 +116,9 @@ public class AppointmentService {
         List<DayAvailabilityResponse> result = new ArrayList<>();
         for (int i = 0; i < count; i++) {
             LocalDate d = start.plusDays(i);
-            int free = open && withinBookingWindow(d) ? counts.getOrDefault(d, 0) : 0;
-            result.add(new DayAvailabilityResponse(d, free > 0, free));
+            boolean bookable = open && withinBookingWindow(d);
+            int free = bookable ? counts.getOrDefault(d, 0) : 0;
+            result.add(new DayAvailabilityResponse(d, free > 0, free, dayReason(staff, d, free, bookable, REQUEST_MINUTES)));
         }
         return result;
     }
@@ -373,7 +374,7 @@ public class AppointmentService {
         for (int i = 0; i < count; i++) {
             LocalDate d = start.plusDays(i);
             int free = availability.freeSlots(staff, d, minutes, null).size();
-            result.add(new DayAvailabilityResponse(d, free > 0, free));
+            result.add(new DayAvailabilityResponse(d, free > 0, free, dayReason(List.of(staff), d, free, true, minutes)));
         }
         return result;
     }
@@ -495,6 +496,25 @@ public class AppointmentService {
         LocalDateTime now = LocalDateTime.now(clock);
         if (a.getStatus() == AppointmentStatus.PENDING) return a.getStartTime().isAfter(now);
         return a.getStartTime().isAfter(now.plusHours(props.cancelMinHours()));
+    }
+
+    /**
+     * Gün neden seçilemiyor (T5): müşteri mesai bitince "dolu" yerine "mesai bitti" görsün.
+     * Ek sorgu yapmaz; çalışma penceresi bellekte hesaplanır.
+     */
+    private String dayReason(List<Staff> staff, LocalDate date, int free, boolean bookable, int minutes) {
+        if (free > 0) return null;
+        if (!bookable) return DayAvailabilityResponse.UNAVAILABLE;
+        List<AvailabilityService.Window> windows = staff.stream()
+                .map(s -> availability.workingWindow(s, date))
+                .flatMap(Optional::stream)
+                .toList();
+        if (windows.isEmpty()) return DayAvailabilityResponse.CLOSED;
+        LocalDateTime latestStart = LocalDateTime.now(clock).plusMinutes(minutes);
+        if (date.equals(today()) && windows.stream().allMatch(w -> w.close().isBefore(latestStart))) {
+            return DayAvailabilityResponse.ENDED;
+        }
+        return DayAvailabilityResponse.FULL;
     }
 
     private boolean withinBookingWindow(LocalDate date) {

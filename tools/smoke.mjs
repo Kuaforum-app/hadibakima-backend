@@ -120,6 +120,22 @@ await step('Kısa ad (slug) değiştirilemez: basılı QR bozulmasın', async ()
   expectStatus(await call('GET', `/api/public/businesses/${SLUG}`), 200, 'eski adres');
 });
 
+await step('Web ana sayfası işletme listesi; gün durumu sebebi', async () => {
+  const list = await call('GET', '/api/public/businesses');
+  expectStatus(list, 200, 'işletme listesi');
+  const me = list.data.find((x) => x.slug === need(SLUG, 'test işletmesi'));
+  expect(me && me.name, 'test işletmesi listede yok');
+  expect(!('phoneNumber' in me) && !('email' in me), 'listede kişisel veri olmamalı');
+  const svc = await call('GET', `/api/public/businesses/${SLUG}`);
+  const days = await call('GET', `/api/public/businesses/${SLUG}/availability/days?serviceIds=${svc.data.services[0].id}&days=14`);
+  expectStatus(days, 200, 'gün listesi');
+  const sunday = days.data.find((d) => new Date(d.date + 'T00:00:00').getDay() === 0);
+  expect(sunday && sunday.available === false && sunday.reason === 'CLOSED', `Pazar CLOSED bekleniyordu: ${JSON.stringify(sunday)}`);
+  const bad = days.data.find((d) => d.available ? d.reason !== null : !['FULL', 'CLOSED', 'ENDED', 'UNAVAILABLE'].includes(d.reason));
+  expect(!bad, `tutarsız gün: ${JSON.stringify(bad)}`);
+  return `${list.data.length} işletme`;
+});
+
 await step('İşletme vitrini (herkese açık)', async () => {
   const r = await call('GET', `/api/public/businesses/${need(SLUG, 'test işletmesi')}`);
   expectStatus(r, 200, 'vitrin');

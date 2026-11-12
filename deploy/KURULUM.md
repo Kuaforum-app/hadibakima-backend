@@ -1,4 +1,4 @@
-# Berberim — canlıya alma rehberi
+# HadiBakıma — canlıya alma rehberi
 
 Tek sunucu, tek alan adı. Sunucuda üç parça çalışır (Docker Compose):
 
@@ -37,14 +37,14 @@ Mobil uygulama da aynı adrese (`https://ALANADI`) bağlanır.
 ```bash
 ssh root@SUNUCU_IP
 apt update && apt -y upgrade
-adduser berberim && usermod -aG sudo berberim
+adduser hadibakima && usermod -aG sudo hadibakima
 # Güvenlik duvarı: sadece SSH ve web
 ufw allow OpenSSH && ufw allow 80 && ufw allow 443 && ufw --force enable
 # Docker
 curl -fsSL https://get.docker.com | sh
-usermod -aG docker berberim
+usermod -aG docker hadibakima
 exit
-ssh berberim@SUNUCU_IP
+ssh hadibakima@SUNUCU_IP
 ```
 
 ## 4. Kodu getir
@@ -67,7 +67,7 @@ Doğrulama ve şifre sıfırlama kodları için bir SMTP sağlayıcısı gerekir
 
 ## 5b. SMS (müşteriye onay, ret ve hatırlatma)
 
-1. Netgsm'de hesap aç, bir **gönderici adı (SMS başlığı)** başvurusu yap (örn. `BERBERIM`); onaylanması birkaç gün sürebilir.
+1. Netgsm'de hesap aç, bir **gönderici adı (SMS başlığı)** başvurusu yap (örn. `HADIBAKIMA`); onaylanması birkaç gün sürebilir.
 2. Netgsm panelinde bir **API kullanıcısı** oluştur, gerekiyorsa sunucunun IP adresini API erişimine ekle.
 3. `.env`: `SMS_PROVIDER=netgsm`, `SMS_USERNAME`, `SMS_PASSWORD`, `SMS_HEADER`.
 
@@ -129,7 +129,7 @@ HTTPS sertifikası ilk istekte otomatik alınır. Alınamıyorsa: DNS kaydı do�
 chmod +x yedekle.sh guncelle.sh
 ./yedekle.sh                 # deploy/yedekler altına db-*.sql.gz ve uploads-*.tgz
 crontab -e                   # her gece 04:15:
-# 15 4 * * * /home/berberim/berber-randevu-sistemi-BACKEND/deploy/yedekle.sh >> /home/berberim/yedek.log 2>&1
+# 15 4 * * * /home/hadibakima/berber-randevu-sistemi-BACKEND/deploy/yedekle.sh >> /home/hadibakima/yedek.log 2>&1
 ```
 
 **Yedeğin bir kopyası sunucu dışında olmalı** (sunucu bozulursa yedek de gider). `yedekle.sh` bunu `rclone` ile kendisi yapar:
@@ -137,7 +137,7 @@ crontab -e                   # her gece 04:15:
 ```bash
 sudo apt install rclone
 rclone config            # bir bulut depolama tanımla (ör. adı "yedek"); Backblaze B2, Google Drive, S3 uyumlu…
-nano .env                # RCLONE_REMOTE=yedek:berberim   satırını ekle
+nano .env                # RCLONE_REMOTE=yedek:hadibakima   satırını ekle
 ./yedekle.sh             # sonda "dışarı kopya tamam" yazmalı
 ```
 

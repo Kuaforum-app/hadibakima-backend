@@ -1,4 +1,4 @@
-# Berber Randevu Sistemi — Backend API
+# HadiBakıma — Backend API
 
 Tek backend, çok işletme (multi-tenant SaaS). İşletmeler mobil uygulamayı indirip **kendileri kaydolur** (14 gün deneme), profillerini, fotoğraf ve videolarını yükler; ödeme gelince yönetici aboneliği 1 yıl uzatır. Müşteriler QR kod / link ile işletmenin profilini görür, beğenirse **hesap açmadan randevu isteği** gönderir; **berber süreyi belirleyip onaylar**.
 
@@ -83,8 +83,17 @@ QR kod şu adresi açar: `{PUBLIC_BASE_URL}/b/{slug}` → PWA bu slug ile aşağ
 ### `GET /api/public/businesses/{slug}/availability/days?serviceIds=1,2&staffId=3&days=14`
 Takvimde günleri aktif/gri göstermek için. `staffId` yoksa "fark etmez". `from` (isteğe bağlı) başlangıç günü.
 ```json
-[{ "date": "2026-11-05", "available": true, "freeSlotCount": 23 }, { "date": "2026-11-08", "available": false, "freeSlotCount": 0 }]
+[{ "date": "2026-11-05", "available": true, "freeSlotCount": 23, "reason": null },
+ { "date": "2026-11-08", "available": false, "freeSlotCount": 0, "reason": "CLOSED" }]
 ```
+`reason` (11 Kasım): gün neden seçilemiyor, müsaitse `null`. `FULL` dolu · `CLOSED` kapalı gün / personel izinli · `ENDED` bugünün mesaisi bitti · `UNAVAILABLE` randevuya kapalı (abonelik bitmiş ya da rezervasyon aralığı dışı). Panelin `GET /api/panel/availability/days` ucu da aynı alanı döner.
+
+### `GET /api/public/businesses` (11 Kasım)
+Web ana sayfasındaki işletme listesi: yayında, aktif ve aboneliği/denemesi süren işletmeler, Türkçe alfabe sırasıyla.
+```json
+[{ "name": "Usta Berber", "slug": "usta-berber", "avatarUrl": "/uploads/1/a.jpg", "coverImageUrl": null, "address": "…" }]
+```
+Sunucu ayarı `DIRECTORY_PAID_ONLY=true` yapılınca deneme sürümündekiler listeden çıkar (yalnız ödeme yapanlar).
 
 ### `GET /api/public/businesses/{slug}/availability?serviceIds=1,2&date=2026-11-05&staffId=3`
 O günün istek gönderilebilecek saatleri (30 dk aralıkla). Onaylı randevular ve kapatılan saatler düşülür; bekleyen istekler düşülmez.
@@ -112,6 +121,8 @@ Hatalar: `409` saat doldu (listeyi yenileyin) / aynı numarayla 3 aktif istek-ra
 
 ### `GET /api/public/appointments/{token}`
 Randevu özeti (yukarıdaki biçim). Müşteri bu sayfayı açıp durumu takip eder: `PENDING` → bekliyor, `CONFIRMED` → kesin saat, `REJECTED` → uygun değil + `rejectReason`.
+
+**"Başka saat seç" (11 Kasım, T10):** yanıtta `serviceIds` (isteğin hizmetleri), `staffId` (müşteri personel seçtiyse; "fark etmez"de `null`) ve `rebookPath` var. `rebookPath` biçimi `/b/{slug}?s=1,2&p=3`: `s` hizmet kimlikleri (virgülle), `p` personel. `REJECTED` ya da `CANCELED` durumunda "Başka saat seç" düğmesi bu yola gitmeli; PWA `/b/{slug}` sayfasında `s`/`p` varsa hizmetleri ve personeli seçip **doğrudan gün/saat adımını** açmalı. Reddetme, zaman aşımı ve işletme iptali SMS'lerindeki link de aynı yoldur (parametreleri okumayan eski PWA'da yalnız işletme sayfası açılır).
 
 ### `POST /api/public/appointments/{token}/cancel`
 Randevuya 2 saatten fazla varsa iptal eder (`cancellable` alanı bunu söyler). Az kaldıysa `400` + "lütfen işletmeyi arayın".
@@ -345,7 +356,7 @@ Abonelik/deneme bitince: vitrin açık kalır ama `bookingOpen=false`, online ve
 
 **Geliştirme:** `tools\dogrula.bat` (dev profiliyle açar). Elle açmak için `SPRING_PROFILES_ACTIVE=dev` verin, örn. PowerShell'de:
 `$env:SPRING_PROFILES_ACTIVE='dev'; .\mvnw.cmd spring-boot:run`
-1. PostgreSQL 17 çalışıyor olsun. Dev profili `berberim_dev` veritabanını kullanır. Yerelde `toolseritabani-baslat.bat` ile açılır (Docker gerekmez); Docker tercih edilirse `docker compose -f docker-compose.dev.yml up -d db`.
+1. PostgreSQL 17 çalışıyor olsun. Dev profili `hadibakima_dev` veritabanını kullanır. Yerelde `toolseritabani-baslat.bat` ile açılır (Docker gerekmez); Docker tercih edilirse `docker compose -f docker-compose.dev.yml up -d db`.
 2. **Şemayı Flyway kurar** (`src/main/resources/db/migration/V1__baslangic_semasi.sql`). Hibernate artık tablo değiştirmez. Yeni alan/tablo gerekince `V2__aciklama.sql` gibi yeni dosya eklenir; çalışmış dosyalar asla değiştirilmez.
    Eski `db_randevu_v3` (Hibernate'in kurduğu) artık kullanılmaz, silinebilir.
 3. Dev profilinde örnek işletme oluşur: `usta-berber` · sahip `owner@demo.com` / `123456` · berber `mehmet@demo.com` / `123456` · yönetici `admin@randevu.app` / `admin12345`.
@@ -359,7 +370,7 @@ Uygulama açılırken `StartupSafetyCheck` denetler: geliştirme JWT anahtarı, 
 
 | Değişken | Açıklama |
 |---|---|
-| `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` | PostgreSQL bağlantısı (zorunlu), örn. `jdbc:postgresql://localhost:5432/berberim` |
+| `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` | PostgreSQL bağlantısı (zorunlu), örn. `jdbc:postgresql://localhost:5432/hadibakima` |
 | `JWT_SECRET` | base64, en az 32 byte, **gizli** (zorunlu). Üret: `openssl rand -base64 48` |
 | `PUBLIC_BASE_URL` | PWA adresi, QR bunu gösterir (örn. `https://randevu.app`) |
 | `CORS_ORIGINS` | PWA adres(ler)i, virgülle |

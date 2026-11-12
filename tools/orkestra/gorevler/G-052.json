@@ -1,0 +1,35 @@
+{
+  "id": "G-052",
+  "model": "ds-flash",
+  "durum": "onaylandi",
+  "deneme": 1,
+  "baslik": "Mobil T1+T4+T10: menuden QR, gecmis gun, 'Baska saat iste'",
+  "aciklama": "Uc kucuk is, hepsi metin/akis. Uzun dusunme, dosyalari yaz.\n\n1) MenuScreen.tsx: `items` dizisinden \"QR kod ve link\" satirini SIL (alt menude ortada zaten QR dugmesi var). Baska satira dokunma.\n\n2) useCalendar.ts: gun seridi dunden basliyor. `const start = addDays(todayIso(), -1);` -> `const start = todayIso();` yap. Uzunluk (15) ayni kalsin.\n\n3) \"Reddet\" artik \"Baska saat iste\" olacak. Davranis AYNI (ayni fonksiyonlar cagrilir), yalniz metinler degisir:\n   - AppointmentCard.tsx: `label=\"Reddet\"` -> `label=\"Baska saat iste\"`; onay adimindaki `label=\"Evet, reddet\"` -> `label=\"Evet, gonder\"`; uyari metni \"Bu istek reddedilsin mi? Musteriye haber verilir.\" -> \"Musteriye 'baska bir saat sec' mesaji gonderilsin mi?\"\n   - ApprovalSheets.tsx: Sheet `title=\"Istegi reddet\"` -> `title=\"Baska saat iste\"`; footer `label=\"Reddet\"` -> `label=\"Gonder\"`; aciklama \"Musteri randevu sayfasinda nedenini gorur. Istersen bos birakabilirsin.\" -> \"Musteriye baska bir saat secmesi icin link gonderilir. Neden yazarsan musteri de gorur, istersen bos birak.\"; REASONS dizisi -> ['Bu saat dolu', 'O gun kapaliyiz', 'Bu hizmeti vermiyoruz', 'Baska saat daha uygun']\n   Turkce karakterleri dosyada dogru yaz (bu gorev metni ASCII, kod oyle olmayacak).",
+  "baglam": [
+    "app:src/views/menu/MenuScreen.tsx",
+    "app:src/viewmodels/useCalendar.ts",
+    "app:src/components/AppointmentCard.tsx",
+    "app:src/components/ApprovalSheets.tsx"
+  ],
+  "cikti": [
+    "app:src/views/menu/MenuScreen.tsx",
+    "app:src/viewmodels/useCalendar.ts",
+    "app:src/components/AppointmentCard.tsx",
+    "app:src/components/ApprovalSheets.tsx"
+  ],
+  "kurallar": [
+    "Yalniz cikti listesindeki dosyalari degistir; her dosyayi TAM ver, kisaltma ve '...' yok.",
+    "Istenmeyen degisiklik yapma: metin, duzen ve mantik sadece gorevde yazani degistirsin.",
+    "Yeni renk sabiti (#hex) yazma; mobilde useTheme/makeStyles, webde index.css degiskenleri kullanilir.",
+    "Yeni bagimlilik ekleme. TypeScript derlemesi temiz kalmali.",
+    "Uzun aciklama yazma, yalniz dosyalar ve kisa NOTLAR."
+  ],
+  "kabul": [
+    "Menude QR satiri yok, diger satirlar duruyor",
+    "Takvim seridi bugunden basliyor, 15 gun",
+    "Reddet metinleri 'Baska saat iste' akisina cevrildi, cagrilan fonksiyonlar ayni",
+    "Dort dosya tam ve tsc temiz"
+  ],
+  "son_sonuc": "sonuclar/G-052/deneme-1",
+  "kabul_notu": "Sef inceledi ve uyguladi; dort dosya da istendigi gibi gelmisti. Sefin ekledikleri: (1) 'Baska saat iste' akisi artik kirmizi degil (onay yazisi colors.ink, 'Evet, gonder' ve 'Gonder' dugmeleri birincil) - metin reddetme demiyorken kirmizi gorunum celisiyordu; (2) kullanici istegiyle menu sirasi degisti: Profilim, Isletme profili, Hizmetler, Calisanlar; 'Saat blokla' menuden kaldirildi (takvim ekranindaki dugmeden gidiliyor). tsc --noEmit temiz; emulatorde kullanici bakti."
+}

@@ -1,0 +1,42 @@
+{
+  "id": "G-056",
+  "model": "nemotron",
+  "durum": "sorunlu",
+  "deneme": 2,
+  "baslik": "Web T11: 'Baska saat sec' linki dogrudan gun-saat adimini acsin",
+  "aciklama": "Musteriye giden SMS artik `/b/{slug}?s=1,2&p=3` adresini veriyor: `s` secili hizmet kimlikleri (virgulle), `p` personel kimligi (istege bagli). Ayrica randevu yaniti `rebookPath` doneuyor.\n\n1) BusinessPage.tsx: `useSearchParams` ile `s` ve `p` oku. `s` varsa ve en az bir gecerli hizmet kimligi iceriyorsa, sayfa acilirken BookingSheet'i kendiliginden ac: `setSheet({ staffId: p varsa Number(p) : null, serviceIds: [...] })`. Adres cubugunu temizlemek icin parametreleri `navigate(pathname, { replace: true })` ile kaldir (ayni sayfada kalir).\n\n2) BookingSheet.tsx: yeni istege bagli prop `initialServiceIds?: number[]`. Verilirse `serviceIds` onunla baslar ve ilk adim `services` yerine `'time'` olur (STEPS icindeki ad neyse o). Verilmezse davranis bugunku gibi kalir. Gecersiz kimlikleri (isletmenin hizmet listesinde olmayan) yok say; hepsi gecersizse normal akis.\n\n3) core/types.ts: `PublicAppointment` arayuzune `serviceIds?: number[]; staffId?: number | null; rebookPath?: string | null;` ekle.\n\n4) AppointmentPage.tsx: durum `REJECTED` ya da `CANCELED` iken, `appt.rebookPath` doluysa birincil bir dugme goster: \"Baska saat sec\" -> `<Link to={appt.rebookPath} className=\"btn btn-primary btn-block\">`. rebookPath yoksa dugme yok.",
+  "baglam": [
+    "web:src/core/types.ts",
+    "web:src/pages/BusinessPage.tsx",
+    "web:src/components/BookingSheet.tsx",
+    "web:src/pages/AppointmentPage.tsx"
+  ],
+  "cikti": [
+    "web:src/core/types.ts",
+    "web:src/pages/BusinessPage.tsx",
+    "web:src/components/BookingSheet.tsx",
+    "web:src/pages/AppointmentPage.tsx"
+  ],
+  "kurallar": [
+    "Yalniz cikti listesindeki dosyalari degistir; her dosyayi TAM ver, kisaltma ve '...' yok.",
+    "Istenmeyen degisiklik yapma: metin, duzen ve mantik sadece gorevde yazani degistirsin.",
+    "Yeni renk sabiti (#hex) yazma; mobilde useTheme/makeStyles, webde index.css degiskenleri kullanilir.",
+    "Yeni bagimlilik ekleme. TypeScript derlemesi temiz kalmali.",
+    "Uzun aciklama yazma, yalniz dosyalar ve kisa NOTLAR."
+  ],
+  "kabul": [
+    "s/p parametreleriyle gelince sayfa gun-saat adiminda aciliyor, hizmetler secili",
+    "Parametresiz giriste davranis degismemis",
+    "REJECTED/CANCELED durumunda rebookPath varsa 'Baska saat sec' dugmesi var",
+    "Adres cubugundaki parametreler temizleniyor",
+    "Dort dosya tam ve derleme temiz"
+  ],
+  "once": [
+    "G-055"
+  ],
+  "son_sonuc": "sonuclar/G-056/deneme-2",
+  "geri_bildirim": [
+    "Ilk denemeden sonra dosyalar degisti (marka adi). Guncel dosyalari esas al, onlardaki metinleri geri alma.",
+    "Bu dosyalarda `HadiBakima` (noktali i) gecerse `HadiBakıma` (noktasiz ı) yap; kucuk harfli `hadibakima` degismez."
+  ]
+}

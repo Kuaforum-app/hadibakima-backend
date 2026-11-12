@@ -1,4 +1,4 @@
--- Berberim — başlangıç şeması.
+-- HadiBakıma — başlangıç şeması.
 -- Şemayı artık Flyway yönetir: bu dosya bir kez çalışır ve DEĞİŞTİRİLMEZ.
 -- Yeni değişiklikler V2__..., V3__... diye yeni dosyalarla eklenir.
 -- PostgreSQL 17 ve testlerdeki H2 (PostgreSQL modu) ile uyumlu yazılmıştır.

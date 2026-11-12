@@ -1,0 +1,40 @@
+{
+  "id": "G-056",
+  "model": "nemotron",
+  "durum": "onaylandi",
+  "deneme": 4,
+  "baslik": "Web T11 (1/2): randevu sayfasinda 'Başka saat seç' dugmesi",
+  "aciklama": "Randevu yaniti artik `serviceIds`, `staffId` ve `rebookPath` alanlarini donuyor.\n\n1) core/types.ts: `PublicAppointment` arayuzune `serviceIds?: number[]; staffId?: number | null; rebookPath?: string | null;` ekle. Baska hicbir tipe dokunma.\n\n2) AppointmentPage.tsx: durum `REJECTED` ya da `CANCELED` iken, `appt.rebookPath` doluysa birincil bir dugme goster. Dugme yazisi tam olarak su olacak (Turkce karakterlerle): Başka saat seç\nKod: `<Link to={appt.rebookPath} className=\"btn btn-primary btn-block\">Başka saat seç</Link>`. `Link` zaten import edilmemisse `react-router-dom`'dan ekle. rebookPath yoksa dugme yok.\n\nBu dosyalarda `HadiBakima` (noktali i) gecerse `HadiBakıma` (noktasiz ı) yap; kucuk harfli `hadibakima` degismez.",
+  "baglam": [
+    "web:src/core/types.ts",
+    "web:src/pages/AppointmentPage.tsx"
+  ],
+  "cikti": [
+    "web:src/core/types.ts",
+    "web:src/pages/AppointmentPage.tsx"
+  ],
+  "kurallar": [
+    "Yalniz cikti listesindeki dosyalari degistir; her dosyayi TAM ver, kisaltma ve '...' yok.",
+    "Istenmeyen degisiklik yapma: metin, duzen ve mantik sadece gorevde yazani degistirsin.",
+    "Yeni renk sabiti (#hex) yazma; mobilde useTheme/makeStyles, webde index.css degiskenleri kullanilir.",
+    "Yeni bagimlilik ekleme. TypeScript derlemesi temiz kalmali.",
+    "Uzun aciklama yazma, yalniz dosyalar ve kisa NOTLAR."
+  ],
+  "kabul": [
+    "REJECTED/CANCELED durumunda rebookPath varsa 'Başka saat seç' dugmesi var",
+    "rebookPath yoksa dugme yok",
+    "Iki dosya tam, baska satir degismedi, derleme temiz"
+  ],
+  "once": [
+    "G-055"
+  ],
+  "son_sonuc": "sonuclar/G-056/deneme-4",
+  "geri_bildirim": [
+    "types.ts degisikligi dogru, aynen koru.",
+    "AppointmentPage.tsx: dugme ONCEDEN VARDI ve REJECTED/CANCELED iken HER ZAMAN gorunuyordu; senin surumunde rebookPath bos gelince dugme kayboluyor. Bu yanlis.",
+    "Kosulu eski haline dondur: `appt.status === 'REJECTED' || appt.status === 'CANCELED'` (rebookPath kosula girmeyecek).",
+    "Hedef: `to={appt.rebookPath ?? `/b/${appt.businessSlug}`}` yani rebookPath varsa o, yoksa eskisi gibi isletme sayfasi.",
+    "Dugme yazisi tam olarak: Başka saat seç",
+    "Baska hicbir satira dokunma. Marka duzeltmesi (HadiBakıma) kalsin."
+  ]
+}

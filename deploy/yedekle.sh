@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Veritabanı ve yüklenen dosyaların yedeği. Her gece çalışması için (crontab -e):
-#   15 4 * * * /home/KULLANICI/berber-randevu-sistemi-BACKEND/deploy/yedekle.sh >> /var/log/berberim-yedek.log 2>&1
+#   15 4 * * * /home/KULLANICI/berber-randevu-sistemi-BACKEND/deploy/yedekle.sh >> /var/log/hadibakima-yedek.log 2>&1
 # Yedekler deploy/yedekler klasöründe tutulur, 14 günden eskiler silinir.
 # ÖNEMLİ: Yedeklerin bir kopyasını sunucu DIŞINA da alın (örn. rclone ile bulut depolama), sunucu çökerse işe yarasın.
 set -euo pipefail
@@ -13,12 +13,12 @@ mkdir -p yedekler
 docker compose exec -T db sh -c 'exec pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" --no-owner --no-privileges' \
   | gzip > "yedekler/db-$STAMP.sql.gz"
 
-docker run --rm -v berberim_uploads:/u:ro -v "$PWD/yedekler:/b" alpine \
+docker run --rm -v hadibakima_uploads:/u:ro -v "$PWD/yedekler:/b" alpine \
   tar czf "/b/uploads-$STAMP.tgz" -C /u .
 
 find yedekler -type f -mtime +14 -delete
 
-# Sunucu dışına kopya: .env içinde RCLONE_REMOTE verildiyse (ör. "yedek:berberim") rclone ile gönderilir.
+# Sunucu dışına kopya: .env içinde RCLONE_REMOTE verildiyse (ör. "yedek:hadibakima") rclone ile gönderilir.
 # Kurulum: sudo apt install rclone && rclone config  (KURULUM.md > 9. Yedek)
 if [ -n "${RCLONE_REMOTE:-}" ]; then
   if command -v rclone >/dev/null 2>&1; then

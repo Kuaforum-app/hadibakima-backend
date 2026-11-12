@@ -98,7 +98,7 @@ function Stop-Tree([int]$procId) {
 function Start-Backend {
     $log = Join-Path $Tools 'backend-log.txt'
     if (Test-Path $log) { Remove-Item $log -Force -ErrorAction SilentlyContinue }
-    # Gelistirme profili: ornek veri, bilinen sifreler, Docker'daki yerel PostgreSQL (berberim_dev). Canlida KULLANILMAZ.
+    # Gelistirme profili: ornek veri, bilinen sifreler, Docker'daki yerel PostgreSQL (hadibakima_dev). Canlida KULLANILMAZ.
     $p = Start-Process -FilePath 'cmd.exe' -ArgumentList @('/c', "set SPRING_PROFILES_ACTIVE=dev&& mvnw.cmd spring-boot:run > `"$log`" 2>&1") -WorkingDirectory $Root -WindowStyle Hidden -PassThru
     $ok = $false
     for ($i = 0; $i -lt 90; $i++) {
@@ -253,7 +253,7 @@ try {
     }
 
     # ------------------------------------------------------------ [3] duman testi
-    Head '[3/5] Duman testi: 31 adim, gercek PostgreSQL uzerinde'
+    Head '[3/5] Duman testi: 32 adim, gercek PostgreSQL uzerinde'
     if (-not $backendOk) {
         Say 'Backend acik olmadigi icin atlandi.' 'Yellow'
         $Summary['3 Duman testi'] = 'ATLANDI'
@@ -362,16 +362,13 @@ try {
     if ($backendOk -and $webOk) {
         Start-Process "$Web/"
         Write-Host ''
-        Write-Host 'Tarayicida PWA acildi. Bir randevu istegi gonderin, sonra BASKA bir pencerede:' -ForegroundColor White
-        Write-Host '    cd D:\berber-randevu-sistemi-BACKEND' -ForegroundColor Gray
-        Write-Host '    node tools\panel.mjs liste' -ForegroundColor Gray
-        Write-Host '    node tools\panel.mjs onayla <id> 60' -ForegroundColor Gray
+        Write-Host 'Tarayicida PWA acildi. Bir randevu istegi gonderin, isletme uygulamasindan onaylayin.' -ForegroundColor White
         Write-Host 'Durum sayfasi en gec 30 saniyede "Randevun onaylandi" olur.' -ForegroundColor White
         if ($lanUrl) {
             Write-Host ''
             Write-Host 'Telefondan denemek icin (ayni Wi-Fi):' -ForegroundColor White
             Write-Host "    $lanUrl" -ForegroundColor Yellow
-            Write-Host 'Acilmazsa Windows Guvenlik Duvari engelliyordur: tools\telefon-izni.bat dosyasina cift tiklayin.' -ForegroundColor Gray
+            Write-Host 'Acilmazsa Windows Guvenlik Duvari engelliyordur: tools\calistir-hepsi.bat dosyasini bir kez Yonetici olarak calistirin.' -ForegroundColor Gray
         }
     }
     Write-Host ''

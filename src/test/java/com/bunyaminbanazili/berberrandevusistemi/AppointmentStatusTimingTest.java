@@ -86,7 +86,8 @@ class AppointmentStatusTimingTest {
         serviceId = svc.get("id").asLong();
 
         // 3) Gelecek tarih ve saat (mesai 09:00-19:00 içinde)
-        futureDate = LocalDate.now().plusDays(2);
+        // Yeni işletme pazar kapalı: hedef gün pazara denk gelirse pazartesiye kaydır (test haftanın gününe bağlı kalmasın)
+        futureDate = (LocalDate.now().plusDays(2).getDayOfWeek() == java.time.DayOfWeek.SUNDAY ? LocalDate.now().plusDays(3) : LocalDate.now().plusDays(2));
         slot10_00 = futureDate.atTime(10, 0);
     }
 

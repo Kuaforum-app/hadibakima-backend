@@ -55,17 +55,17 @@ public class CustomerSmsService {
     public void rejected(Appointment a, String reason) {
         String why = reason == null || reason.isBlank() ? "" : " Not: " + shorten(reason, 60) + ".";
         send(a, "REJECTED", a.getBusiness().getName() + ": " + when(a.getStartTime())
-                + " için randevu isteğin uygun değil." + why + " Başka saat: " + businessLink(a));
+                + " için randevu isteğin uygun değil." + why + " Başka saat seç: " + rebookLink(a));
     }
 
     public void expired(Appointment a) {
         send(a, "EXPIRED", a.getBusiness().getName() + ": " + when(a.getStartTime())
-                + " için isteğine zamanında yanıt verilemedi. Başka saat: " + businessLink(a));
+                + " için isteğine zamanında yanıt verilemedi. Başka saat seç: " + rebookLink(a));
     }
 
     public void canceledByBusiness(Appointment a) {
         send(a, "CANCELED", a.getBusiness().getName() + ": " + when(a.getStartTime())
-                + " randevun iptal edildi. Yeni randevu: " + businessLink(a));
+                + " randevun iptal edildi. Yeni saat seç: " + rebookLink(a));
     }
 
     public void rescheduled(Appointment a) {
@@ -122,8 +122,9 @@ public class CustomerSmsService {
         return base() + "/r/" + a.getManageToken();
     }
 
-    private String businessLink(Appointment a) {
-        return base() + "/b/" + a.getBusiness().getSlug();
+    /** İşletme ana sayfası değil, aynı hizmetlerle saat seçimi (T10). */
+    private String rebookLink(Appointment a) {
+        return base() + com.bunyaminbanazili.berberrandevusistemi.util.RebookLink.path(a);
     }
 
     private String base() {

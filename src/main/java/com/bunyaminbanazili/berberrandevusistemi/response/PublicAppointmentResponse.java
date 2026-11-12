@@ -27,6 +27,11 @@ public record PublicAppointmentResponse(
         String rejectReason,
         boolean cancellable,
         /** false: müşteri "fark etmez" dedi, berberi işletme seçecek (staffName boş). */
-        boolean staffAssigned
+        boolean staffAssigned,
+        /** "Başka saat seç" için: isteğin hizmetleri ve (seçildiyse) personeli (T10). */
+        List<Long> serviceIds,
+        Long staffId,
+        /** Aynı hizmetlerle saat seçimine dönen göreli yol: {@code /b/{slug}?s=1,2&p=3} (T10). */
+        String rebookPath
 ) {
 }

@@ -1,6 +1,6 @@
 # Canlı kurulum: PostgreSQL + backend + Caddy (HTTPS ve PWA).
 # Kullanım (deploy klasöründe): cp .env.example .env  ->  .env'i doldur  ->  docker compose up -d --build
-name: berberim
+name: hadibakima
 
 # Kayıt (log) dosyaları sınırsız büyüyüp diski doldurmasın: servis başına en fazla 5 × 10 MB
 x-logging: &logging
@@ -15,7 +15,7 @@ services:
     restart: unless-stopped
     logging: *logging
     environment:
-      POSTGRES_DB: ${DB_NAME:-berberim}
+      POSTGRES_DB: ${DB_NAME:-hadibakima}
       POSTGRES_USER: ${DB_USERNAME}
       POSTGRES_PASSWORD: ${DB_PASSWORD}
       TZ: Europe/Istanbul
@@ -38,7 +38,7 @@ services:
         condition: service_healthy
     env_file: .env
     environment:
-      DB_URL: jdbc:postgresql://db:5432/${DB_NAME:-berberim}
+      DB_URL: jdbc:postgresql://db:5432/${DB_NAME:-hadibakima}
       PUBLIC_BASE_URL: https://${DOMAIN}
       CORS_ORIGINS: https://${DOMAIN}
       UPLOAD_DIR: /app/uploads

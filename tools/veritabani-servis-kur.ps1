@@ -8,12 +8,12 @@
 # YONETICI OLARAK CALISTIRILMALI: tools\veritabani-servis-kur.bat sag tik ->
 # "Yonetici olarak calistir".
 param(
-    [string]$ServisAdi = 'postgresql-berberim',
+    [string]$ServisAdi = 'postgresql-hadibakima',
     [switch]$Kaldir
 )
 
 $PgBin  = 'D:\pgsql17\bin'
-$PgData = 'D:\pgdata-berberim'
+$PgData = 'D:\pgdata-hadibakima'
 $LogDir = 'D:\pgsql17\log'
 
 function Say($m, $c = 'Gray') { Write-Host $m -ForegroundColor $c }

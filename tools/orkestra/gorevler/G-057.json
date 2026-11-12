@@ -1,0 +1,41 @@
+{
+  "id": "G-057",
+  "model": "nemotron",
+  "durum": "incelemede",
+  "deneme": 1,
+  "baslik": "T6: gecmis randevu istatistikleri (StatsService + StatsResponse + test)",
+  "aciklama": "AMAC: Isletme uygulamasinda 'Istatistikler' ekrani icin tek uc. Sen yalniz servis, yanit kaydi ve testi yaz; controller'a baglamayi sef yapacak.\n\n1) YENI `response/StatsResponse.java` (record, ic ice record'larla):\npublic record StatsResponse(LocalDate from, LocalDate to, long completedCount, long noShowCount, long canceledCount, BigDecimal revenue, int noShowRatePercent, List<MonthStat> months, List<StaffStat> staff, List<ServiceStat> topServices) {\n  public record MonthStat(String month, long completedCount, long noShowCount, BigDecimal revenue) {}\n  public record StaffStat(Long staffId, String fullName, long completedCount, long noShowCount, BigDecimal revenue) {}\n  public record ServiceStat(String name, long count) {}\n}\n\n2) YENI `service/StatsService.java` (@Service). Constructor: AppointmentRepository, PanelAccess, Clock.\nTek public metot: `@Transactional(readOnly = true) public StatsResponse stats(CustomUserDetails user, Long staffId, LocalDate from, LocalDate to)`.\nKURALLAR:\n- today = LocalDate.now(clock). to null ise today; to gelecekteyse today'e cek (istatistik yalniz gecmis ve bugun). from null ise to'nun 5 ay oncesinin ayinin 1'i (yani son 6 takvim ayi). from > to ise BadRequestException. from ile to arasi 366 gunden fazlaysa BadRequestException.\n- Yetki: `Long filter = access.listFilterStaffId(user, staffId);` (calisan yalniz kendini gorur, sahip icin null = herkes; baska calisan isteyen calisan icin bu metot zaten ForbiddenException atar).\n- Veri: `appointmentRepository.findForPanel(user.getBusinessId(), filter, from.atStartOfDay(), to.plusDays(1).atStartOfDay())` (TEK sorgu; staff ve services join fetch ile gelir). Baska sorgu YAPMA, her seyi bellekte hesapla.\n- completedCount: COMPLETED sayisi. noShowCount: NO_SHOW sayisi. canceledCount: CANCELED sayisi. revenue: COMPLETED olanlarin totalPrice toplami (totalPrice null ise 0 say).\n- noShowRatePercent: noShow * 100 / (completed + noShow), en yakin tam sayiya yuvarla; payda 0 ise 0.\n- months: from'un ayindan to'nun ayina kadar HER ay icin bir satir (randevusu olmayan ay da 0'larla gelir), eskiden yeniye. month bicimi \"2026-11\" (YearMonth.toString()). Randevunun ayi startTime'a gore.\n- staff: yalniz user.isOwner() ise dolu, degilse bos liste. COMPLETED ya da NO_SHOW randevusu olan her calisan icin bir satir; revenue'ya gore buyukten kucuge, esitse fullName'e gore. (a.getStaff().getId(), a.getStaff().getFullName())\n- topServices: COMPLETED randevulardaki hizmet adlarinin sayimi (bir randevuda 2 hizmet varsa ikisi de 1 sayilir), count'a gore buyukten kucuge, esitse ada gore; en fazla 10 satir.\n- PENDING, CONFIRMED ve REJECTED hicbir sayima girmez.\n\n3) YENI TEST `service/StatsServiceTest.java` (Spring context YOK, Mockito; tarz icin DashboardServiceTest'e bak: Clock.fixed ya da mock, new + setter ile nesne kurma). PanelAccess'i mock'la: listFilterStaffId sahip icin null, calisan icin kendi id'sini donsun. En az 8 test:\n- toplamlar (completed/noShow/canceled/revenue) dogru; PENDING, CONFIRMED, REJECTED sayilmiyor\n- noShowRatePercent: 3 tamamlandi + 1 gelmedi -> 25; hic randevu yok -> 0\n- months: 3 aylik aralikta ortadaki bos ay 0'larla geliyor, sira eskiden yeniye\n- staff: sahip icin revenue'ya gore sirali; calisan icin bos liste\n- topServices: iki hizmetli randevu ikisini de sayiyor, siralama dogru, en fazla 10\n- to gelecekteyse today'e cekiliyor (findForPanel'e giden bitis today+1 gun baslangici; ArgumentCaptor ya da eq ile dogrula)\n- from > to -> BadRequestException; 366 gunden uzun aralik -> BadRequestException\n- from null iken varsayilan from = (to'nun ayi - 5 ay) ayinin 1'i",
+  "baglam": [
+    "backend:src/main/java/com/bunyaminbanazili/berberrandevusistemi/repository/AppointmentRepository.java",
+    "backend:src/main/java/com/bunyaminbanazili/berberrandevusistemi/service/PanelAccess.java",
+    "backend:src/main/java/com/bunyaminbanazili/berberrandevusistemi/entity/Appointment.java",
+    "backend:src/main/java/com/bunyaminbanazili/berberrandevusistemi/entity/Staff.java",
+    "backend:src/main/java/com/bunyaminbanazili/berberrandevusistemi/entity/SaloonService.java",
+    "backend:src/main/java/com/bunyaminbanazili/berberrandevusistemi/entity/Business.java",
+    "backend:src/main/java/com/bunyaminbanazili/berberrandevusistemi/enums/AppointmentStatus.java",
+    "backend:src/main/java/com/bunyaminbanazili/berberrandevusistemi/security/CustomUserDetails.java",
+    "backend:src/main/java/com/bunyaminbanazili/berberrandevusistemi/exception/BadRequestException.java",
+    "backend:src/main/java/com/bunyaminbanazili/berberrandevusistemi/service/DashboardService.java",
+    "backend:src/test/java/com/bunyaminbanazili/berberrandevusistemi/service/DashboardServiceTest.java"
+  ],
+  "cikti": [
+    "backend:src/main/java/com/bunyaminbanazili/berberrandevusistemi/response/StatsResponse.java",
+    "backend:src/main/java/com/bunyaminbanazili/berberrandevusistemi/service/StatsService.java",
+    "backend:src/test/java/com/bunyaminbanazili/berberrandevusistemi/service/StatsServiceTest.java"
+  ],
+  "kurallar": [
+    "Yalniz cikti listesindeki UC dosya; baska dosyaya DOKUNMA (controller'i sef baglayacak).",
+    "Repository'ye yeni metot ekleme; mevcut findForPanel yeterli.",
+    "Yeni bagimlilik ve Flyway gocu yok. Java 17.",
+    "Java text block kullanma. Var olmayan alan/metot/yapici UYDURMA: yalniz baglamdaki dosyalarda gordugun adlari kullan (ornegin Appointment'ta setCreatedAt YOK).",
+    "Testlerde hata mesajinin tam metnine baglanma; istisna turunu dogrula.",
+    "Musteri adi/telefonu gibi kisisel veri yanita girmez.",
+    "Plan/aciklama yazma; uc dosyanin TAM halini ver."
+  ],
+  "kabul": [
+    "Derleniyor, mvnw test yesil",
+    "Tek sorgu (findForPanel bir kez)",
+    "Calisan yalniz kendi rakamlarini goruyor, staff listesi bos"
+  ],
+  "son_sonuc": "sonuclar/G-057/deneme-1"
+}

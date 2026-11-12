@@ -69,7 +69,7 @@ public class AccountDeletionService {
         Long id = s.getId();
 
         s.setFullName("Eski çalışan");
-        s.setEmail("silindi-" + id + "-" + UUID.randomUUID().toString().substring(0, 8) + "@berberim.invalid");
+        s.setEmail("silindi-" + id + "-" + UUID.randomUUID().toString().substring(0, 8) + "@hadibakima.invalid");
         s.setPassword(passwordEncoder.encode(UUID.randomUUID().toString()));
         s.setPhoneNumber(null);
         s.setTitle(null);

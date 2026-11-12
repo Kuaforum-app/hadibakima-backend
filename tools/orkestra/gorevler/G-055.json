@@ -1,0 +1,36 @@
+{
+  "id": "G-055",
+  "model": "ds-flash",
+  "durum": "onaylandi",
+  "deneme": 1,
+  "baslik": "Web T8: ana sayfada 'Anlasmali isletmeler' listesi",
+  "aciklama": "Musteri PWA ana sayfasina (HomePage) yayindaki isletmelerin listesi eklenecek.\n\n1) services/publicService.ts: `export function getBusinesses(): Promise<BusinessBrief[]>` -> `GET /api/public/businesses`.\n\n2) core/types.ts: `export interface BusinessBrief { name: string; slug: string; avatarUrl: string | null; coverImageUrl: string | null; address: string | null; }`\n\n3) HomePage.tsx: SSS bolumunun USTUNE \"Anlasmali isletmeler\" bolumu. useEffect ile listeyi cek; hata olursa ya da liste bossa bolumu HIC cizme (sessizce gizle, hata mesaji gosterme). Her isletme `<Link to={`/b/${slug}`}>` ile acilan bir kart: varsa `mediaUrl(avatarUrl)` ile 44px yuvarlak resim (yoksa adin bas harfi), yaninda kalin ad, altinda `address` (varsa, `className=\"small muted\"`). Kart icin mevcut `card` ve `row` siniflarini kullan, yeni CSS YAZMA. Bolume `data-reveal` ekle (sayfadaki hareket sistemi onu kullanir).",
+  "baglam": [
+    "web:src/core/types.ts",
+    "web:src/services/publicService.ts",
+    "web:src/pages/HomePage.tsx"
+  ],
+  "cikti": [
+    "web:src/core/types.ts",
+    "web:src/services/publicService.ts",
+    "web:src/pages/HomePage.tsx"
+  ],
+  "kurallar": [
+    "Yalniz cikti listesindeki dosyalari degistir; her dosyayi TAM ver, kisaltma ve '...' yok.",
+    "Istenmeyen degisiklik yapma: metin, duzen ve mantik sadece gorevde yazani degistirsin.",
+    "Yeni renk sabiti (#hex) yazma; mobilde useTheme/makeStyles, webde index.css degiskenleri kullanilir.",
+    "Yeni bagimlilik ekleme. TypeScript derlemesi temiz kalmali.",
+    "Uzun aciklama yazma, yalniz dosyalar ve kisa NOTLAR."
+  ],
+  "kabul": [
+    "GET /api/public/businesses cagriliyor, tip tanimli",
+    "Liste bos ya da hata ise bolum hic cizilmiyor, hata mesaji yok",
+    "Her kart /b/{slug} adresine gidiyor",
+    "Yeni CSS yok, uc dosya tam"
+  ],
+  "once": [
+    "G-054"
+  ],
+  "son_sonuc": "sonuclar/G-055/deneme-1",
+  "kabul_notu": "Denetci (Sonnet alt ajani) inceledi ve uyguladi, duzeltme gerekmedi: yalniz ekleme var, Turkce yazim dogru, bos liste/hata durumunda bolum cizilmiyor, kartlar /b/{slug}'a gidiyor, yeni CSS yok. Sef ozet farki gozden gecirdi. Ileride cila: avatar yoksa bas harf dairesi satir ici stil yerine mevcut .avatar sinifini kullanabilir. Web derlemesi bu oturumda calistirilamiyor; kaydet-gonder.bat'in derleme kapisi dogrulayacak."
+}

@@ -1,4 +1,4 @@
-﻿# GELISTIRME: veritabanini (berberim_dev) sifirlar. Sadece isletme sahibi Ahmet (owner@demo.com)
+﻿# GELISTIRME: veritabanini (hadibakima_dev) sifirlar. Sadece isletme sahibi Ahmet (owner@demo.com)
 # ve "Usta Berber" isletmesi kalir; isletme profili, hizmetler, calisanlar, randevular, davetler silinir.
 # Sonra backend (PostgreSQL ile) ve PWA acilir; uygulamayi sifirdan sahip gozuyle deneyebilirsiniz.
 #
@@ -38,7 +38,7 @@ function Stop-Port([int]$port) {
 }
 
 Write-Host ''
-Write-Host 'VERITABANI SIFIRLAMA (berberim_dev)' -ForegroundColor Yellow
+Write-Host 'VERITABANI SIFIRLAMA (hadibakima_dev)' -ForegroundColor Yellow
 Write-Host "Kalacak: $Owner ve isletmesi (ad, link, abonelik, giris sifresi)." -ForegroundColor Yellow
 Write-Host 'Silinecek: diger isletmeler, calisanlar, hizmetler, randevular, davetler, fotograf listeleri, isletme bilgileri.' -ForegroundColor Yellow
 $ans = Read-Host 'Devam edilsin mi? (E/H)'

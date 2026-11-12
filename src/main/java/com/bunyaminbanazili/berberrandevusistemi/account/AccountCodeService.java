@@ -90,12 +90,12 @@ public class AccountCodeService {
 
     private static MailMessage message(Staff staff, CodePurpose purpose, String code) {
         String hello = "Merhaba " + staff.getFullName() + ",\n\n";
-        String footer = "\n\nBu isteği siz yapmadıysanız bu e-postayı yok sayabilirsiniz.\n\nBerberim";
+        String footer = "\n\nBu isteği siz yapmadıysanız bu e-postayı yok sayabilirsiniz.\n\nHadiBakıma";
         return switch (purpose) {
-            case EMAIL_VERIFY -> new MailMessage(staff.getEmail(), "Berberim doğrulama kodunuz: " + code,
+            case EMAIL_VERIFY -> new MailMessage(staff.getEmail(), "HadiBakıma doğrulama kodunuz: " + code,
                     hello + "E-posta adresinizi doğrulamak için uygulamaya şu kodu girin:\n\n    " + code
                             + "\n\nKod 24 saat geçerlidir. Doğrulamadan sonra işletme sayfanız müşterilere açılır." + footer);
-            case PASSWORD_RESET -> new MailMessage(staff.getEmail(), "Berberim şifre sıfırlama kodunuz: " + code,
+            case PASSWORD_RESET -> new MailMessage(staff.getEmail(), "HadiBakıma şifre sıfırlama kodunuz: " + code,
                     hello + "Şifrenizi sıfırlamak için uygulamaya şu kodu girin:\n\n    " + code
                             + "\n\nKod 15 dakika geçerlidir. Şifre değişince diğer cihazlardaki oturumlar kapanır." + footer);
         };

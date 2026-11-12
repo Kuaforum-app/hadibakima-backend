@@ -26,7 +26,7 @@ import java.util.Base64;
 @Component
 public class InviteCodeCipher {
 
-    private static final String ENC_PREFIX = "berberim/invite-enc/v1|";
+    private static final String ENC_PREFIX = "hadibakima/invite-enc/v1|";
     private static final int IV_BYTES = 12;
     private static final int TAG_BITS = 128;
 

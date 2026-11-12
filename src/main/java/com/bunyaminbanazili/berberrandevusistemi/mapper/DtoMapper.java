@@ -109,7 +109,10 @@ public class DtoMapper {
                 b.getPhoneNumber(), a.isStaffAssigned() ? a.getStaff().getFullName() : null,
                 a.getServices().stream().map(SaloonService::getName).toList(),
                 a.getStartTime(), a.getEndTime(), a.getTotalPrice(), a.getStatus(), a.getRejectReason(), cancellable,
-                a.isStaffAssigned());
+                a.isStaffAssigned(),
+                a.getServices().stream().map(SaloonService::getId).toList(),
+                a.isStaffAssigned() ? a.getStaff().getId() : null,
+                com.bunyaminbanazili.berberrandevusistemi.util.RebookLink.path(a));
     }
 
     public TimeBlockResponse toTimeBlock(TimeBlock t) {

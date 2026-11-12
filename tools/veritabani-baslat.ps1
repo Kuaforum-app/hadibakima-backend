@@ -1,12 +1,12 @@
 ﻿# PostgreSQL'i (yerel gelistirme) arka planda baslatir. Docker GEREKMEZ.
-# Bu makinede PostgreSQL 17 "zip" kurulumu: D:\pgsql17 (program), D:\pgdata-berberim (veri).
+# Bu makinede PostgreSQL 17 "zip" kurulumu: D:\pgsql17 (program), D:\pgdata-hadibakima (veri).
 # Kullanim: tools\veritabani-baslat.bat   (ya da: powershell -ExecutionPolicy Bypass -File tools\veritabani-baslat.ps1)
 param(
     [switch]$Durdur
 )
 
 $PgBin = 'D:\pgsql17\bin'
-$PgData = 'D:\pgdata-berberim'
+$PgData = 'D:\pgdata-hadibakima'
 $Log = Join-Path $PgData 'server.log'
 
 # ONEMLI: Makinenin PATH'inde baska bir (bozuk/yarim) PostgreSQL kurulumu varsa

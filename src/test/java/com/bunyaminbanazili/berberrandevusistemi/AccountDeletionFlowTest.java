@@ -394,7 +394,8 @@ class AccountDeletionFlowTest {
         String staffToken = login(staffEmail);
 
         // Gelecek randevu oluştur (müşteri linki test edilecek)
-        LocalDateTime future = LocalDate.now().plusDays(3).atTime(11, 0);
+        // Yeni işletme pazar kapalı: hedef gün pazara denk gelirse pazartesiye kaydır (test haftanın gününe bağlı kalmasın)
+        LocalDateTime future = (LocalDate.now().plusDays(3).getDayOfWeek() == java.time.DayOfWeek.SUNDAY ? LocalDate.now().plusDays(4) : LocalDate.now().plusDays(3)).atTime(11, 0);
         String bookingBody = "{\"staffId\":" + staffId + ",\"serviceIds\":[" + serviceId + "],\"startTime\":\""
                 + future + "\",\"customerName\":\"Müşteri Z\",\"customerPhone\":\"05327778899\",\"note\":null}";
         JsonNode booking = json.readTree(mvc.perform(post("/api/public/businesses/" + businessSlugF + "/appointments")

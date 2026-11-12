@@ -24,7 +24,7 @@ $satirlar += 'yerel pgsql17: ' + $(if (Test-Path $pgctl) { 'var' } else { 'YOK' 
 $satirlar += ''
 $satirlar += 'postgresql teshisi:'
 $psql = 'D:\pgsql17\bin\psql.exe'
-$PgData = 'D:\pgdata-berberim'
+$PgData = 'D:\pgdata-hadibakima'
 if (Test-Path $psql) {
     $env:PGCONNECT_TIMEOUT = '5'
     $cikti = & $psql -h 127.0.0.1 -p 5432 -U postgres -d postgres -tAc 'select 1' 2>&1
@@ -33,9 +33,9 @@ if (Test-Path $psql) {
 } else {
     $satirlar += '  psql.exe bulunamadi'
 }
-$svc = Get-Service -Name 'postgresql-berberim' -ErrorAction SilentlyContinue
+$svc = Get-Service -Name 'postgresql-hadibakima' -ErrorAction SilentlyContinue
 if ($svc) {
-    $satirlar += ('  servis: postgresql-berberim {0} (baslangic: {1}) -- pencereden bagimsiz' -f $svc.Status, $svc.StartType)
+    $satirlar += ('  servis: postgresql-hadibakima {0} (baslangic: {1}) -- pencereden bagimsiz' -f $svc.Status, $svc.StartType)
 } else {
     $satirlar += '  servis: KAYITLI DEGIL -- sunucu bir konsola bagli, Ctrl+C onu oldurur'
 }
