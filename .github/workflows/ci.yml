@@ -1,0 +1,54 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+      - run: chmod +x mvnw
+      - run: ./mvnw -B test
+
+  # Testler H2 uzerinde calisir; bu is Flyway goclerinin gercek PostgreSQL 17'de de calistigini dogrular.
+  postgres-migrations:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: ci
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Flyway migrate
+        run: >
+          docker run --rm --network host
+          -v "$PWD/src/main/resources/db/migration:/flyway/sql:ro"
+          flyway/flyway:11
+          -url=jdbc:postgresql://localhost:5432/ci -user=ci -password=ci
+          -locations=filesystem:/flyway/sql migrate
+      - name: Flyway validate
+        run: >
+          docker run --rm --network host
+          -v "$PWD/src/main/resources/db/migration:/flyway/sql:ro"
+          flyway/flyway:11
+          -url=jdbc:postgresql://localhost:5432/ci -user=ci -password=ci
+          -locations=filesystem:/flyway/sql validate
