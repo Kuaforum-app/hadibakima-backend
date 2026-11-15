@@ -65,14 +65,6 @@ Doğrulama ve şifre sıfırlama kodları için bir SMTP sağlayıcısı gerekir
 1. Sağlayıcıda hesap aç, **alan adını doğrula**. Sağlayıcının verdiği **SPF, DKIM** (ve önerilen **DMARC**) kayıtlarını DNS'e ekle. Bunlar olmadan e-postalar istenmeyen kutusuna düşer.
 2. SMTP sunucusu, port (genelde 587), kullanıcı adı ve şifreyi `.env`'e yaz. `MAIL_FROM` alan adından bir adres olsun (örn. `bildirim@ALANADI`).
 
-## 5b. SMS (müşteriye onay, ret ve hatırlatma)
-
-1. Netgsm'de hesap aç, bir **gönderici adı (SMS başlığı)** başvurusu yap (örn. `HADIBAKIMA`); onaylanması birkaç gün sürebilir.
-2. Netgsm panelinde bir **API kullanıcısı** oluştur, gerekiyorsa sunucunun IP adresini API erişimine ekle.
-3. `.env`: `SMS_PROVIDER=netgsm`, `SMS_USERNAME`, `SMS_PASSWORD`, `SMS_HEADER`.
-
-Mesajlar bilgilendirme amaçlıdır (randevu onayı, ret, iptal, saat değişikliği, 3 saat önce hatırlatma); kampanya/reklam eklenmez, bu yüzden İYS izni gerekmez. Sadece online istek gönderen müşterilere gider (elle eklenen randevulara gitmez). Her işletmenin SMS'i yönetici panelinden ayrı ayrı açılıp kapatılabilir. SMS ücretli olduğu için Netgsm bakiyesini takip et.
-
 ## 6. Ayarlar (`.env`)
 
 ```bash
@@ -118,7 +110,6 @@ HTTPS sertifikası ilk istekte otomatik alınır. Alınamıyorsa: DNS kaydı do�
 - [ ] Telefondan randevu isteği gönderildi, uygulamada göründü, onaylandı.
 - [ ] Linki WhatsApp'ta kendine gönder: işletme adı ve fotoğrafıyla önizleme çıkmalı. (Facebook'un "Sharing Debugger" aracıyla da denenebilir.)
 - [ ] Yönetici paneli `https://ALANADI/yonetim` açılıyor (`ADMIN_EMAIL` / `ADMIN_PASSWORD`).
-- [ ] Bir isteği onaylayınca müşterinin telefonuna SMS geldi (SMS ayarlandıysa).
 - [ ] Yedek alındı ve geri yüklemesi denendi (aşağıda).
 - [ ] `https://ALANADI/api/public/health` → `{"status":"UP"}`. Bu adresi ücretsiz bir izleme servisine (UptimeRobot, Better Stack) 5 dakikada bir kontrol edecek şekilde ekle; site ya da veritabanı çökerse e-posta/SMS gelir.
 - [ ] `https://ALANADI/robots.txt` ve `https://ALANADI/sitemap.xml` açılıyor; Google Search Console'a site eklenip sitemap gönderildi.

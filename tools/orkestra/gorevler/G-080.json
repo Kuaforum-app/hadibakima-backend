@@ -1,0 +1,45 @@
+{
+    "id":  "G-080",
+    "model":  "nemotron",
+    "durum":  "iptal",
+    "deneme":  1,
+    "baslik":  "Backend: isletme silinince ileri tarihli randevular iptal + musteriye SMS",
+    "aciklama":  "AMAC: Sahip hesabini (isletmeyi) silince ileri tarihli bekleyen/onayli randevularin musterilerine haber gitsin. Su an AccountDeletionService.deleteBusiness randevulari sessizce siliyor. Kullanici karari: otomatik iptal + SMS, sonra isletme silinir.\n\n1) `repository/AppointmentRepository.java`: YENI metot ekle (digerlerine dokunma):\n   @Query(\"select a from Appointment a where a.business.id = :businessId and a.startTime \u003e :now and a.status in :statuses\")\n   List\u003cAppointment\u003e findUpcomingByBusiness(@Param(\"businessId\") Long businessId, @Param(\"now\") LocalDateTime now, @Param(\"statuses\") Collection\u003cAppointmentStatus\u003e statuses);\n\n2) `sms/CustomerSmsService.java`: YENI public metot `businessClosed(Appointment a)`; mevcut private send(...) yolunu kullanir, kind = \"BUSINESS_CLOSED\". Metin: a.getBusiness().getName() + \": \" + when(a.getStartTime()) + \" randevun iptal edildi. Isletme hesabini kapatti.\" (Turkce karakterlerle: \"randevun iptal edildi. İşletme hesabını kapattı.\"). Metinde LINK OLMAYACAK (isletme silinecegi icin link 404 verir). Diger metotlara dokunma.\n\n3) `service/AccountDeletionService.java`:\n   - Constructor\u0027a AppointmentRepository, CustomerSmsService ve java.time.Clock ekle (mevcut parametreler kalir).\n   - deleteBusiness(Business b) metodunun EN BASINDA, silme sorgularindan once: `appointmentRepository.findUpcomingByBusiness(b.getId(), LocalDateTime.now(clock), EnumSet.of(AppointmentStatus.PENDING, AppointmentStatus.CONFIRMED))` ile listeyi al, her biri icin `sms.businessClosed(a)` cagir. Sonra mevcut silme akisi aynen devam eder. log.info satirina iptal edilen randevu sayisini ekle.\n   - SMS olayi @TransactionalEventListener ile commit sonrasi gonderiliyor; bu yuzden silme geri alinirsa SMS gitmez. Ek bir sey yapma.\n   - Sinif javadoc\u0027undaki isletme sahibi maddesine \u0027ileri tarihli bekleyen/onayli randevularin musterilerine iptal SMS\u0027i gider\u0027 cumlesini ekle.\n\n4) YENI `src/test/.../service/AccountDeletionBusinessCloseTest.java` (Spring context YOK, Mockito + Clock.fixed): PanelAccess, PasswordEncoder, JdbcTemplate, FileStorageService, StaffDepartureService, AppointmentRepository, CustomerSmsService mock. Sahip Staff (isOwner true) ve Business kur. Testler: (a) dogru sifreyle silmede findUpcomingByBusiness\u0027a giden now degeri clock\u0027tan gelir ve statuses tam olarak {PENDING, CONFIRMED}; donen 2 randevunun her biri icin sms.businessClosed cagrilir; (b) yanlis sifrede BadRequestException ve sms hic cagrilmaz, jdbc.update hic cagrilmaz; (c) ileri randevu yoksa sms cagrilmaz ama silme (jdbc.update) yapilir.\n\n5) YENI `src/test/.../sms/CustomerSmsBusinessClosedTest.java`: kurulumu CustomerSmsServiceTest\u0027ten aynen ogren. Testler: ONLINE + Turk numarali randevuda businessClosed bir SmsMessage yayinlar, kind \"BUSINESS_CLOSED\", metin isletme adini icerir ve \"http\" ICERMEZ; isletmenin SMS\u0027i kapaliysa yayinlanmaz.",
+    "baglam":  [
+                   "backend:src/main/java/com/bunyaminbanazili/berberrandevusistemi/service/AccountDeletionService.java",
+                   "backend:src/main/java/com/bunyaminbanazili/berberrandevusistemi/sms/CustomerSmsService.java",
+                   "backend:src/main/java/com/bunyaminbanazili/berberrandevusistemi/sms/SmsMessage.java",
+                   "backend:src/main/java/com/bunyaminbanazili/berberrandevusistemi/repository/AppointmentRepository.java",
+                   "backend:src/main/java/com/bunyaminbanazili/berberrandevusistemi/entity/Appointment.java",
+                   "backend:src/main/java/com/bunyaminbanazili/berberrandevusistemi/entity/Business.java",
+                   "backend:src/main/java/com/bunyaminbanazili/berberrandevusistemi/entity/Staff.java",
+                   "backend:src/main/java/com/bunyaminbanazili/berberrandevusistemi/enums/AppointmentStatus.java",
+                   "backend:src/main/java/com/bunyaminbanazili/berberrandevusistemi/service/PanelAccess.java",
+                   "backend:src/main/java/com/bunyaminbanazili/berberrandevusistemi/security/CustomUserDetails.java",
+                   "backend:src/test/java/com/bunyaminbanazili/berberrandevusistemi/sms/CustomerSmsServiceTest.java"
+               ],
+    "cikti":  [
+                  "backend:src/main/java/com/bunyaminbanazili/berberrandevusistemi/repository/AppointmentRepository.java",
+                  "backend:src/main/java/com/bunyaminbanazili/berberrandevusistemi/sms/CustomerSmsService.java",
+                  "backend:src/main/java/com/bunyaminbanazili/berberrandevusistemi/service/AccountDeletionService.java",
+                  "backend:src/test/java/com/bunyaminbanazili/berberrandevusistemi/service/AccountDeletionBusinessCloseTest.java",
+                  "backend:src/test/java/com/bunyaminbanazili/berberrandevusistemi/sms/CustomerSmsBusinessClosedTest.java"
+              ],
+    "kurallar":  [
+                     "Yalniz cikti listesindeki bes dosya. Degistirdigin uc dosyada istenmeyen satira DOKUNMA: mevcut metotlar, importlar, yorumlar, girinti ve satir sonlari aynen kalir.",
+                     "Yeni bagimlilik ve Flyway gocu yok. Java 17. Java text block kullanma.",
+                     "Var olmayan alan/metot/yapici UYDURMA: yalniz baglamdaki dosyalarda gordugun adlari kullan.",
+                     "Testlerde hata mesajinin tam metnine baglanma; istisna turunu dogrula.",
+                     "Plan/aciklama yazma; bes dosyanin TAM halini ver."
+                 ],
+    "kabul":  [
+                  "Derleniyor, mvnw test yesil",
+                  "Isletme silinince ileri tarihli PENDING/CONFIRMED randevularin her birine linksiz BUSINESS_CLOSED SMS\u0027i gider",
+                  "Yanlis sifrede hicbir sey silinmez ve SMS gitmez"
+              ],
+    "geri_bildirim":  [
+
+                      ],
+    "son_sonuc":  "sonuclar/G-080/deneme-1",
+    "sef_notu":  "Sef: 15 Kasim aksami kullanici SMS i tamamen kaldirdi; bu gorevin degisiklikleri G-091 ile geri alindi."
+}

@@ -29,7 +29,6 @@ class StartupSafetyCheckTest {
         when(props.seedDemo()).thenReturn(false);
         when(props.adminEnabled()).thenReturn(false);
         when(props.publicBaseUrl()).thenReturn(VALID_BASE_URL);
-        when(props.smsEnabled()).thenReturn(false);
     }
 
     private void prodProfil() {
@@ -207,66 +206,6 @@ class StartupSafetyCheckTest {
     void devProfilindePublicBaseUrlHttpsDegilseAcilistaIstisnaFirlatmaz() {
         devProfil();
         when(props.publicBaseUrl()).thenReturn("http://example.com");
-        StartupSafetyCheck check = create(VALID_JWT_SECRET, VALID_MAIL_HOST);
-        assertThatCode(check::check).doesNotThrowAnyException();
-    }
-
-    // ---- SMS ----
-
-    @Test
-    void prodProfilindeSmsAcikVeSaglayiciNetgsmDegilseAcilistaIstisnaFirlatir() {
-        prodProfil();
-        when(props.smsEnabled()).thenReturn(true);
-        AppProperties.Sms sms = mock(AppProperties.Sms.class);
-        when(sms.provider()).thenReturn("log");
-        when(props.sms()).thenReturn(sms);
-        StartupSafetyCheck check = create(VALID_JWT_SECRET, VALID_MAIL_HOST);
-        assertThatThrownBy(check::check).isInstanceOf(IllegalStateException.class);
-    }
-
-    @Test
-    void prodProfilindeSmsAcikNetgsmVeEksikAyarlarlaAcilistaIstisnaFirlatir() {
-        prodProfil();
-        when(props.smsEnabled()).thenReturn(true);
-        AppProperties.Sms sms = mock(AppProperties.Sms.class);
-        when(sms.provider()).thenReturn("netgsm");
-        when(sms.username()).thenReturn("");
-        when(sms.password()).thenReturn("");
-        when(sms.header()).thenReturn("");
-        when(props.sms()).thenReturn(sms);
-        StartupSafetyCheck check = create(VALID_JWT_SECRET, VALID_MAIL_HOST);
-        assertThatThrownBy(check::check).isInstanceOf(IllegalStateException.class);
-    }
-
-    @Test
-    void prodProfilindeSmsAcikNetgsmVeTamAyarlarlaAcilistaIstisnaFirlatmaz() {
-        prodProfil();
-        when(props.smsEnabled()).thenReturn(true);
-        AppProperties.Sms sms = mock(AppProperties.Sms.class);
-        when(sms.provider()).thenReturn("netgsm");
-        when(sms.username()).thenReturn("kullanici");
-        when(sms.password()).thenReturn("parola");
-        when(sms.header()).thenReturn("BASLIK");
-        when(props.sms()).thenReturn(sms);
-        StartupSafetyCheck check = create(VALID_JWT_SECRET, VALID_MAIL_HOST);
-        assertThatCode(check::check).doesNotThrowAnyException();
-    }
-
-    @Test
-    void prodProfilindeSmsKapaliykenAcilistaIstisnaFirlatmaz() {
-        prodProfil();
-        when(props.smsEnabled()).thenReturn(false);
-        StartupSafetyCheck check = create(VALID_JWT_SECRET, VALID_MAIL_HOST);
-        assertThatCode(check::check).doesNotThrowAnyException();
-    }
-
-    @Test
-    void devProfilindeSmsAcikVeSaglayiciNetgsmDegilseAcilistaIstisnaFirlatmaz() {
-        devProfil();
-        when(props.smsEnabled()).thenReturn(true);
-        AppProperties.Sms sms = mock(AppProperties.Sms.class);
-        when(sms.provider()).thenReturn("log");
-        when(props.sms()).thenReturn(sms);
         StartupSafetyCheck check = create(VALID_JWT_SECRET, VALID_MAIL_HOST);
         assertThatCode(check::check).doesNotThrowAnyException();
     }

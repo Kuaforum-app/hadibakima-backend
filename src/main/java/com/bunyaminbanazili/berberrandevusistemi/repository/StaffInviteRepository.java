@@ -1,7 +1,9 @@
 package com.bunyaminbanazili.berberrandevusistemi.repository;
 
 import com.bunyaminbanazili.berberrandevusistemi.entity.StaffInvite;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -12,6 +14,10 @@ import java.util.Optional;
 public interface StaffInviteRepository extends JpaRepository<StaffInvite, Long> {
 
     Optional<StaffInvite> findByCodeHash(String codeHash);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select i from StaffInvite i where i.codeHash = :codeHash")
+    Optional<StaffInvite> findByCodeHashForUpdate(@Param("codeHash") String codeHash);
 
     boolean existsByCodeHash(String codeHash);
 

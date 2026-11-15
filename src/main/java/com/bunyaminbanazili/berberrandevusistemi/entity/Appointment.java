@@ -88,9 +88,6 @@ public class Appointment {
     @Column(nullable = false)
     private boolean staffAssigned = true;
 
-    /** Müşteriye randevu hatırlatma SMS'inin gönderildiği an (bir kez). */
-    private LocalDateTime customerReminderSentAt;
-
     /** Bekleyen istek için berbere "hâlâ yanıt bekliyor" hatırlatması gönderildiği an (bir kez gönderilir). */
     private LocalDateTime reminderSentAt;
 
@@ -130,8 +127,6 @@ public class Appointment {
     public String getRejectReason() { return rejectReason; }
     public void setRejectReason(String rejectReason) { this.rejectReason = rejectReason; }
     public LocalDateTime getCreatedAt() { return createdAt; }
-    public LocalDateTime getCustomerReminderSentAt() { return customerReminderSentAt; }
-    public void setCustomerReminderSentAt(LocalDateTime customerReminderSentAt) { this.customerReminderSentAt = customerReminderSentAt; }
     public boolean isStaffAssigned() { return staffAssigned; }
     public void setStaffAssigned(boolean staffAssigned) { this.staffAssigned = staffAssigned; }
     public LocalDateTime getReminderSentAt() { return reminderSentAt; }

@@ -35,11 +35,6 @@ public final class PhoneUtil {
         return normalize(raw);
     }
 
-    /** Türkiye numarası mı (SMS sağlayıcısı sadece yurt içine gönderir). */
-    public static boolean isTurkish(String normalized) {
-        return normalized != null && !normalized.startsWith("+");
-    }
-
     private static String turkish(String digits) {
         String d = digits;
         if (d.length() == 11 && d.startsWith("0")) d = d.substring(1);

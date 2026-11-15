@@ -116,7 +116,7 @@ public class InviteService {
 
     @Transactional(readOnly = true)
     public InvitePreviewResponse preview(String rawCode) {
-        StaffInvite i = usable(rawCode);
+        StaffInvite i = usable(rawCode, false);
         Business b = i.getBusiness();
         return new InvitePreviewResponse(codeOf(i), b.getName(), b.getAvatarUrl(), i.getFullName());
     }
@@ -124,7 +124,7 @@ public class InviteService {
     /** Hesabı açar, işletmeye bağlar, daveti kapatır ve giriş yapılmış oturum döner. */
     @Transactional
     public AuthResponse join(JoinWithInviteRequest r) {
-        StaffInvite i = usable(r.code());
+        StaffInvite i = usable(r.code(), true);
         Business b = i.getBusiness();
         Staff s = staffService.newStaff(b, r.fullName(), r.email(), r.password(), r.phoneNumber(), StaffRole.STAFF);
         s.setTitle("Berber");
@@ -149,9 +149,11 @@ public class InviteService {
 
     // ------------------------------------------------------------------ yardımcılar
 
-    private StaffInvite usable(String rawCode) {
+    private StaffInvite usable(String rawCode, boolean forUpdate) {
         String code = normalize(rawCode);
-        StaffInvite i = code.length() == CODE_LENGTH ? invites.findByCodeHash(cipher.hash(code)).orElse(null) : null;
+        StaffInvite i = code.length() == CODE_LENGTH
+                ? (forUpdate ? invites.findByCodeHashForUpdate(cipher.hash(code)) : invites.findByCodeHash(cipher.hash(code))).orElse(null)
+                : null;
         if (i == null || !i.isUsable(LocalDateTime.now(clock)) || !i.getBusiness().isActive()) {
             throw new ResourceNotFoundException(INVALID);
         }

@@ -1,0 +1,35 @@
+{
+    "id":  "G-091",
+    "model":  "nemotron",
+    "durum":  "onaylandi",
+    "deneme":  1,
+    "baslik":  "Backend: SMS kaldirma — RequestJobs, AppointmentRepository, Appointment, AccountDeletionService",
+    "aciklama":  "KULLANICI KARARI: musteriye SMS tamamen kaldiriliyor (sms paketi silinecek). customer_reminder_sent_at sutunu sef tarafindan Flyway V6 ile dusurulecek.\n\n1) `notification/RequestJobs.java`: CustomerSmsService importu/alani/constructor parametresi/atamasi KALDIR; expireOverdue icindeki `sms.expired(a);` KALDIR; `remindCustomers` metodunu ve tick() icindeki `tx.executeWithoutResult(s -\u003e remindCustomers(now));` satirini KALDIR. Diger her sey aynen kalir (berbere hatirlatma remindPending kalir).\n\n2) `repository/AppointmentRepository.java`: `findConfirmedNeedingCustomerReminder` metodunu, ustundeki javadoc ve @Query ile birlikte KALDIR. 15 Kasim\u0027da eklenen `findUpcomingByBusiness` metodunu da KALDIR (artik kullanilmiyor). Baska metoda dokunma; kullanilmayan import kalirsa kaldir.\n\n3) `entity/Appointment.java`: `customerReminderSentAt` alanini (ustundeki yorum ve @Column dahil), getter ve setter\u0027ini KALDIR. `reminderSentAt` (berbere hatirlatma) KALIR.\n\n4) `service/AccountDeletionService.java`: 15 Kasim\u0027da eklenenleri geri al: AppointmentRepository, CustomerSmsService, Clock alanlari/constructor parametreleri/atamalari; Appointment, AppointmentStatus, AppointmentRepository, CustomerSmsService, Clock, LocalDateTime, EnumSet importlari (baska yerde kullanilmiyorsa); deleteBusiness basindaki `upcoming` listesi ve SMS dongusu. log satiri `log.info(\"İşletme hesabı silindi (id={})\", id);` olsun. Sinif javadoc\u0027undaki \u0027İleri tarihli bekleyen/onaylı randevuların müşterilerine iptal SMS\u0027i gider.\u0027 cumlesini kaldir; onceki satir \u0027bilgileri, davetler, fotoğraf ve videolar. Geri alınamaz.\u003c/li\u003e\u0027 olarak biter.",
+    "baglam":  [
+                   "backend:src/main/java/com/bunyaminbanazili/berberrandevusistemi/notification/RequestJobs.java",
+                   "backend:src/main/java/com/bunyaminbanazili/berberrandevusistemi/repository/AppointmentRepository.java",
+                   "backend:src/main/java/com/bunyaminbanazili/berberrandevusistemi/entity/Appointment.java",
+                   "backend:src/main/java/com/bunyaminbanazili/berberrandevusistemi/service/AccountDeletionService.java"
+               ],
+    "cikti":  [
+                  "backend:src/main/java/com/bunyaminbanazili/berberrandevusistemi/notification/RequestJobs.java",
+                  "backend:src/main/java/com/bunyaminbanazili/berberrandevusistemi/repository/AppointmentRepository.java",
+                  "backend:src/main/java/com/bunyaminbanazili/berberrandevusistemi/entity/Appointment.java",
+                  "backend:src/main/java/com/bunyaminbanazili/berberrandevusistemi/service/AccountDeletionService.java"
+              ],
+    "kurallar":  [
+                     "Yalniz cikti listesindeki dort dosya. Istenmeyen satira DOKUNMA: yorumlar, girinti ve satir sonlari aynen kalir; yalniz kullanilmayan importlari kaldir.",
+                     "Yeni bagimlilik ve Flyway gocu yok. Java 17. Java text block kullanma (mevcut @Query text block\u0027larini oldugu gibi koru).",
+                     "Var olmayan alan/metot UYDURMA.",
+                     "Plan/aciklama yazma; dort dosyanin TAM halini ver."
+                 ],
+    "kabul":  [
+                  "Derleniyor",
+                  "Dort dosyada sms, CustomerSmsService, customerReminderSentAt, findUpcomingByBusiness gecmiyor"
+              ],
+    "geri_bildirim":  [
+
+                      ],
+    "son_sonuc":  "sonuclar/G-091/deneme-1",
+    "sef_notu":  "Sef: AccountDeletionService icinde birakilan kullanilmayan AppointmentRepository alani/parametresi/importu ve bos satir kaldirildi (dosya HEAD ile ayni). 214 test yesil."
+}

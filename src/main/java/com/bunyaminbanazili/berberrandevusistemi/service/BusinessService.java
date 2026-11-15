@@ -53,7 +53,7 @@ public class BusinessService {
     public BusinessResponse update(CustomUserDetails user, UpdateBusinessRequest r) {
         Business b = find(user);
         if (r.name() != null) b.setName(r.name().trim());
-        // Kısa ad kalıcıdır: basılı QR kodlar ve gönderilmiş SMS linkleri bu adrese gider (11 Kasım kararı).
+        // Kısa ad kalıcıdır: basılı QR kodlar ve paylaşılan linkler bu adrese gider (11 Kasım kararı).
         // Aynı değer gönderilirse sorun yok; farklıysa reddedilir.
         if (r.slug() != null && !r.slug().equals(b.getSlug())) {
             throw new BadRequestException("İşletme kısa adı değiştirilemez: basılı QR kodlarınız ve müşterilere giden linkler çalışmaz olur");

@@ -30,8 +30,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
                 "app.email-verification-required=false",
                 "app.max-active-bookings-per-phone=3",
                 "app.booking-window-days=60",
-                "app.cancel-min-hours=2",
-                "app.sms.reminder-hours-before=3"
+                "app.cancel-min-hours=2"
         })
 class AppointmentStatusTimingTest {
 

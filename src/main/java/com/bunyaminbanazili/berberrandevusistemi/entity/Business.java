@@ -77,10 +77,6 @@ public class Business {
     @Column(nullable = false)
     private boolean published = false;
 
-    /** Müşterilere SMS (onay, ret, hatırlatma) gönderilsin mi. Yönetici açıp kapatır (SMS ücretli olduğu için). */
-    @Column(nullable = false)
-    private boolean smsEnabled = true;
-
     /** Yıllık abonelik bitiş günü (bu gün dahil geçerli). */
     private LocalDate subscriptionEndsAt;
 
@@ -146,6 +142,4 @@ public class Business {
 
     public boolean isPublished() { return published; }
     public void setPublished(boolean published) { this.published = published; }
-    public boolean isSmsEnabled() { return smsEnabled; }
-    public void setSmsEnabled(boolean smsEnabled) { this.smsEnabled = smsEnabled; }
 }

@@ -31,8 +31,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
                 "app.email-verification-required=false",
                 "app.max-active-bookings-per-phone=3",
                 "app.booking-window-days=60",
-                "app.cancel-min-hours=2",
-                "app.sms.reminder-hours-before=3"
+                "app.cancel-min-hours=2"
         })
 class AppointmentFlowRulesTest {
 
@@ -570,6 +569,30 @@ class AppointmentFlowRulesTest {
         JsonNode approved = approveAppointment(pendingId, 30, null, ownerStaffId);
         assertThat(approved.get("status").asText()).isEqualTo("CONFIRMED");
         assertThat(approved.get("staffAssigned").asBoolean()).isTrue();
+    }
+
+    @Test
+    void fark_etmez_istegi_tasirken_staffId_zorunlu() throws Exception {
+        // staffId=null (fark etmez) ile müşteri isteği
+        JsonNode pub = createPublicAppointment(slot10_00, null, "Müşteri T", nextPhone());
+        String token = pub.get("manageToken").asText();
+        Long pendingId = findAppointmentIdByCustomerName("Müşteri T");
+
+        // staffAssigned false olmalı
+        JsonNode detail = getPublicAppointment(token);
+        assertThat(detail.get("staffAssigned").asBoolean()).isFalse();
+
+        // Taşırken staffId vermeden dene -> 400
+        mvc.perform(patch("/api/panel/appointments/" + pendingId + "/reschedule")
+                        .header("Authorization", authHeader())
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"startTime\": \"" + slot10_30 + "\" }"))
+                .andExpect(status().isBadRequest());
+
+        // staffId vererek taşı -> 200
+        JsonNode moved = rescheduleAppointment(pendingId, slot10_30, ownerStaffId);
+        assertThat(moved.get("status").asText()).isEqualTo("PENDING");
+        assertThat(moved.get("staffAssigned").asBoolean()).isTrue();
+        assertThat(moved.get("startTime").asText()).contains("10:30:00");
     }
 
     @Test

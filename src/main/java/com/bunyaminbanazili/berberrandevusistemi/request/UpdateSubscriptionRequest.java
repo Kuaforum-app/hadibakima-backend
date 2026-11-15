@@ -15,8 +15,6 @@ public record UpdateSubscriptionRequest(
         LocalDate endsAt,
         Boolean active,
         Boolean trial,
-        Boolean published,
-        /** Müşterilere SMS gönderimini aç/kapat */
-        Boolean smsEnabled
+        Boolean published
 ) {
 }

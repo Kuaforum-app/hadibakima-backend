@@ -20,8 +20,6 @@ import com.bunyaminbanazili.berberrandevusistemi.notification.PushGateway;
 import com.bunyaminbanazili.berberrandevusistemi.notification.PushMessage;
 import com.bunyaminbanazili.berberrandevusistemi.notification.RequestJobs;
 import com.bunyaminbanazili.berberrandevusistemi.privacy.DataRetentionJob;
-import com.bunyaminbanazili.berberrandevusistemi.sms.SmsGateway;
-import com.bunyaminbanazili.berberrandevusistemi.sms.SmsMessage;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
@@ -129,29 +127,6 @@ class PlatformFlowTest {
 
     @Autowired
     RecordingMailer mails;
-
-    /** SMS göndermek yerine biriktirir. */
-    static class RecordingSms implements SmsGateway {
-        final List<SmsMessage> sent = new CopyOnWriteArrayList<>();
-
-        @Override
-        public boolean send(SmsMessage message) {
-            sent.add(message);
-            return true;
-        }
-    }
-
-    @TestConfiguration
-    static class TestSms {
-        @Bean
-        @Primary
-        RecordingSms recordingSms() {
-            return new RecordingSms();
-        }
-    }
-
-    @Autowired
-    RecordingSms smsBox;
 
     @Autowired
     RecordingPushGateway pushes;
@@ -596,7 +571,7 @@ class PlatformFlowTest {
         JsonNode reg = read(mvc.perform(post("/api/auth/register-business").contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isCreated()));
 
-        // Yabancı numaralı müşteri de istek gönderebilir (ülke koduyla saklanır, SMS gitmez)
+        // Yabancı numaralı müşteri de istek gönderebilir (ülke koduyla saklanır)
         JsonNode foreign = read(book(ahmetId, "2026-11-27T10:00:00", "Saç Kesimi", "+49 151 2345 6789").andExpect(status().isCreated()));
         assertThat(foreign.get("manageToken").asText()).isNotBlank();
         JsonNode friday = read(mvc.perform(auth(get("/api/panel/appointments").param("from", "2026-11-27"), login("owner@demo.com")))
@@ -904,74 +879,6 @@ class PlatformFlowTest {
     private JsonNode dayList(String token) throws Exception {
         return read(mvc.perform(auth(get("/api/panel/appointments").param("from", "2026-11-20")
                 .param("staffId", ahmetId.toString()), token)).andExpect(status().isOk()));
-    }
-
-    // ------------------------------------------------------------------ müşteriye SMS
-
-    @Test
-    @DirtiesContext(methodMode = DirtiesContext.MethodMode.AFTER_METHOD)
-    void customerGetsSmsOnApprovalRejectionAndReminder() throws Exception {
-        String owner = login("owner@demo.com");
-        // Onay: müşteriye saat ve yönetim linki gider
-        JsonNode r = read(book(ahmetId, "2026-11-24T10:00:00", "Saç Kesimi", "05327770030").andExpect(status().isCreated()));
-        Long id = pendingId(owner, "2026-11-24", "5327770030");
-        approve(owner, id, 60).andExpect(status().isOk());
-        SmsMessage ok = awaitSms("5327770030", "APPROVED");
-        assertThat(ok.text()).contains("Usta Berber: randevun onaylandı").contains("24 Kasım Salı 10:00")
-                .contains("https://randevu.test/r/" + r.get("manageToken").asText());
-
-        // Hatırlatma: 3 saat kala bir kez
-        assertThat(requestJobs.remindCustomers(LocalDateTime.of(2026, 11, 24, 6, 0))).isZero();
-        assertThat(requestJobs.remindCustomers(LocalDateTime.of(2026, 11, 24, 7, 30))).isEqualTo(1);
-        assertThat(awaitSms("5327770030", "REMINDER").text()).startsWith("Hatırlatma: Usta Berber");
-        assertThat(requestJobs.remindCustomers(LocalDateTime.of(2026, 11, 24, 8, 0))).isZero();
-
-        // Ret: gerekçe ve işletme linki
-        book(ahmetId, "2026-11-24T15:00:00", "Saç Kesimi", "05327770031").andExpect(status().isCreated());
-        Long id2 = pendingId(owner, "2026-11-24", "5327770031");
-        mvc.perform(auth(patch("/api/panel/appointments/" + id2 + "/reject"), owner)
-                .contentType(MediaType.APPLICATION_JSON).content("{\"reason\":\"O gün izinliyim\"}")).andExpect(status().isOk());
-        assertThat(awaitSms("5327770031", "REJECTED").text()).contains("uygun değil").contains("O gün izinliyim")
-                .contains("https://randevu.test/b/usta-berber");
-
-        // Elle eklenen randevuda SMS yok (müşteri numarasını berbere verdi, sisteme değil)
-        mvc.perform(auth(post("/api/panel/appointments"), owner).contentType(MediaType.APPLICATION_JSON)
-                .content("{\"serviceIds\":[" + service.get("Saç Kesimi") + "],\"startTime\":\"2026-11-24T17:00:00\","
-                        + "\"customerName\":\"Elle\",\"customerPhone\":\"05327770032\",\"durationMinutes\":30}"))
-                .andExpect(status().isCreated());
-
-        // Yönetici işletmenin SMS'ini kapatınca gitmez
-        String admin = login("admin@test.com", "admin12345");
-        JsonNode all = read(mvc.perform(auth(get("/api/admin/businesses"), admin)).andExpect(status().isOk()));
-        Long bizId = null;
-        for (JsonNode b : all) if (b.get("slug").asText().equals("usta-berber")) bizId = b.get("id").asLong();
-        mvc.perform(auth(patch("/api/admin/businesses/" + bizId), admin).contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"smsEnabled\":false}"))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.smsEnabled").value(false))
-                .andExpect(jsonPath("$.appointmentsLast30Days").isNumber());
-        book(ahmetId, "2026-11-25T10:00:00", "Saç Kesimi", "05327770033").andExpect(status().isCreated());
-        approve(owner, pendingId(owner, "2026-11-25", "5327770033"), 30).andExpect(status().isOk());
-        Thread.sleep(500);
-        assertThat(smsBox.sent.stream().noneMatch(m -> m.phone().equals("5327770033") || m.phone().equals("5327770032"))).isTrue();
-    }
-
-    private Long pendingId(String token, String date, String phone) throws Exception {
-        JsonNode list = read(mvc.perform(auth(get("/api/panel/appointments").param("from", date), token)).andExpect(status().isOk()));
-        for (JsonNode a : list) if (phone.equals(a.get("customerPhone").asText())) return a.get("id").asLong();
-        throw new AssertionError("Randevu bulunamadı: " + phone);
-    }
-
-    private SmsMessage awaitSms(String phone, String kind) throws InterruptedException {
-        for (int i = 0; i < 50; i++) {
-            for (SmsMessage m : smsBox.sent) {
-                if (m.phone().equals(phone) && m.kind().equals(kind)) {
-                    smsBox.sent.remove(m);
-                    return m;
-                }
-            }
-            Thread.sleep(100);
-        }
-        throw new AssertionError("SMS gelmedi: " + phone + " / " + kind);
     }
 
     private org.springframework.test.web.servlet.ResultActions registerDevice(String token, String device) throws Exception {

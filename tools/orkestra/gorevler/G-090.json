@@ -1,0 +1,34 @@
+{
+    "id":  "G-090",
+    "model":  "nemotron",
+    "durum":  "onaylandi",
+    "deneme":  1,
+    "baslik":  "Backend: AppointmentService\u0027ten SMS\u0027i kaldir + berber secilmemis istegi tasirken berber zorunlu",
+    "aciklama":  "KULLANICI KARARI: musteriye SMS tamamen kaldiriliyor (sms paketi silinecek: CustomerSmsService, SmsDispatcher, SmsGateway, ConfiguredSmsGateway, SmsMessage). Ayrica \u0027fark etmez\u0027 (berber secilmemis) istek taşınirken berber secimi zorunlu.\n\n1) `service/AppointmentService.java`:\n   - `com.bunyaminbanazili.berberrandevusistemi.sms.CustomerSmsService` importunu, `sms` alanini, constructor parametresini ve atamasini KALDIR.\n   - Tum `sms.xxx(...)` cagrilarini KALDIR (canceledByBusiness, approved, rejected, rescheduled).\n   - approve icindeki \u0027Randevu yakinsa onay SMS\u0027i hatirlatma yerine gecer\u0027 yorumunu ve `if (!start.isAfter(now.plusHours(props.smsReminderHoursBefore()))) a.setCustomerReminderSentAt(now);` satirini KALDIR. Bu satir icin tanimlanan `now` degiskeni baska yerde kullanilmiyorsa onu da kaldir.\n   - reschedule icinde `if (moved \u0026\u0026 a.getStatus() == AppointmentStatus.CONFIRMED) { a.setCustomerReminderSentAt(null); sms.rescheduled(a); }` blogunu tamamen KALDIR. `moved` degiskeni baska yerde kullanilmiyorsa onu da kaldir.\n   - \u0027Pencere kontrolu yalniz musteriye SMS giden yollarda (approve/reschedule) uygulanir.\u0027 yorumunu \u0027Pencere kontrolu yalniz onay ve tasima yollarinda (approve/reschedule) uygulanir.\u0027 yap.\n   - reschedule\u0027a YENI kural: `access.requireActiveSubscription(...)` satirindan hemen sonra, approve\u0027daki kalibin aynisi:\n     if (!a.isStaffAssigned() \u0026\u0026 req.staffId() == null) { throw new BadRequestException(\"Müşteri berber seçmedi; taşırken randevuyu hangi berberin alacağını seçin\"); }\n   - Baska hicbir satira dokunma.\n\n2) `src/test/.../AppointmentFlowRulesTest.java`:\n   - @TestPropertySource icindeki \"app.sms.reminder-hours-before=3\" satirini kaldir (onceki satirin sonundaki virgulu de duzelt).\n   - YENI test: `fark_etmez_istegi_tasirken_staffId_zorunlu`. Mevcut `fark_etmez_istegi_sahip_onaylarken_staffId_zorunlu` testindeki berbersiz istek olusturma yolunu aynen kullan; istegi `rescheduleAppointment` yardimcisiyla staffId=null ile tasimaya calis -\u003e 400; ayni istegi ownerStaffId ile tasi -\u003e 200. Yardimci metot 200 bekliyorsa 400 icin dogrudan mvc.perform(patch(...)) kullan (dosyadaki reschedule_dolu_saate_409 testindeki kalip gibi).\n   - Baska teste dokunma.",
+    "baglam":  [
+                   "backend:src/main/java/com/bunyaminbanazili/berberrandevusistemi/service/AppointmentService.java",
+                   "backend:src/main/java/com/bunyaminbanazili/berberrandevusistemi/entity/Appointment.java",
+                   "backend:src/main/java/com/bunyaminbanazili/berberrandevusistemi/request/RescheduleRequest.java",
+                   "backend:src/test/java/com/bunyaminbanazili/berberrandevusistemi/AppointmentFlowRulesTest.java"
+               ],
+    "cikti":  [
+                  "backend:src/main/java/com/bunyaminbanazili/berberrandevusistemi/service/AppointmentService.java",
+                  "backend:src/test/java/com/bunyaminbanazili/berberrandevusistemi/AppointmentFlowRulesTest.java"
+              ],
+    "kurallar":  [
+                     "Yalniz cikti listesindeki iki dosya. Istenmeyen satira DOKUNMA: importlar (yalniz gereksiz kalanlari kaldir), yorumlar, girinti ve satir sonlari aynen kalir.",
+                     "Yeni bagimlilik ve Flyway gocu yok. Java 17. Testte mevcut text block kaliplarini koru, yeni text block YAZMA.",
+                     "Var olmayan alan/metot/yapici UYDURMA: yalniz baglamdaki dosyalarda gordugun adlari kullan.",
+                     "Plan/aciklama yazma; iki dosyanin TAM halini ver."
+                 ],
+    "kabul":  [
+                  "Derleniyor, mvnw test yesil",
+                  "AppointmentService\u0027te sms ve customerReminderSentAt gecmiyor",
+                  "Berber secilmemis istek staffId\u0027siz tasinamiyor (400), staffId ile tasiniyor"
+              ],
+    "geri_bildirim":  [
+
+                      ],
+    "son_sonuc":  "sonuclar/G-090/deneme-1",
+    "sef_notu":  "Sef: 3 adet \"// SMS removed\" yer tutucusu ve bos if blogu silindi; izinsiz degistirilen taahhut yorumu geri alindi; bozulan Turkce yorum duzeltildi; testte tasima sonrasi durum CONFIRMED degil PENDING olmali (tasima durumu degistirmez). 214 test yesil."
+}

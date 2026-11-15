@@ -44,7 +44,7 @@ Uygulama ve PWA aynı kuralları yazarken gösterir (güç göstergesi).
 ### Telefon numaraları
 Uygulama ve PWA numarayı ülke koduyla gönderir: `"+90 553 180 41 87"`. Müşteri telefonunu sunucu tek biçime çevirir:
 Türkiye cep → `5531804187` (eski `0553…`, `553…`, `+90…` hepsi kabul), diğer ülkeler → `+4915123456789` (8-15 hane).
-SMS sadece Türkiye numaralarına gider; yabancı numaralı müşteri durumu randevu linkinden takip eder.
+Müşteriye SMS gönderilmez; müşteri randevusunun durumunu yönetim linkinden (`/r/{token}`) takip eder.
 
 ### Hız sınırı (`429`)
 IP başına: giriş 5 dakikada 10, kayıt saatte 5, şifre sıfırlama 15 dakikada 5, doğrulama kodu 15 dakikada 10, randevu isteği saatte 10, iptal saatte 20, müşteri sayfası okuma dakikada 300. Aşılırsa `429` + `Retry-After` (saniye) başlığı ve standart hata gövdesi: `{ "code": 429, "message": "Çok fazla deneme yaptınız…" }`. Değerler `app.rate-limit.*` ayarlarındadır.
@@ -122,7 +122,7 @@ Hatalar: `409` saat doldu (listeyi yenileyin) / aynı numarayla 3 aktif istek-ra
 ### `GET /api/public/appointments/{token}`
 Randevu özeti (yukarıdaki biçim). Müşteri bu sayfayı açıp durumu takip eder: `PENDING` → bekliyor, `CONFIRMED` → kesin saat, `REJECTED` → uygun değil + `rejectReason`.
 
-**"Başka saat seç" (11 Kasım, T10):** yanıtta `serviceIds` (isteğin hizmetleri), `staffId` (müşteri personel seçtiyse; "fark etmez"de `null`) ve `rebookPath` var. `rebookPath` biçimi `/b/{slug}?s=1,2&p=3`: `s` hizmet kimlikleri (virgülle), `p` personel. `REJECTED` ya da `CANCELED` durumunda "Başka saat seç" düğmesi bu yola gitmeli; PWA `/b/{slug}` sayfasında `s`/`p` varsa hizmetleri ve personeli seçip **doğrudan gün/saat adımını** açmalı. Reddetme, zaman aşımı ve işletme iptali SMS'lerindeki link de aynı yoldur (parametreleri okumayan eski PWA'da yalnız işletme sayfası açılır).
+**"Başka saat seç" (11 Kasım, T10):** yanıtta `serviceIds` (isteğin hizmetleri), `staffId` (müşteri personel seçtiyse; "fark etmez"de `null`) ve `rebookPath` var. `rebookPath` biçimi `/b/{slug}?s=1,2&p=3`: `s` hizmet kimlikleri (virgülle), `p` personel. `REJECTED` ya da `CANCELED` durumunda "Başka saat seç" düğmesi bu yola gitmeli; PWA `/b/{slug}` sayfasında `s`/`p` varsa hizmetleri ve personeli seçip **doğrudan gün/saat adımını** açmalı. Parametreleri okumayan eski PWA'da yalnız işletme sayfası açılır.
 
 ### `POST /api/public/appointments/{token}/cancel`
 Randevuya 2 saatten fazla varsa iptal eder (`cancellable` alanı bunu söyler). Az kaldıysa `400` + "lütfen işletmeyi arayın".
@@ -132,9 +132,8 @@ Randevuya 2 saatten fazla varsa iptal eder (`cancellable` alanı bunu söyler). 
 ### `GET /paylas/b/{slug}` (link önizlemesi)
 WhatsApp, Instagram, Facebook, X, Telegram botları JavaScript çalıştırmaz. Canlıda Caddy bu botların `/b/{slug}` isteğini buraya yönlendirir; işletme adı, açıklaması ve fotoğrafıyla Open Graph etiketli küçük bir HTML döner. Yayında olmayan/olmayan işletme `404`.
 
-### Müşteriye SMS
-Sadece **online** istekler (müşteri numarasını kendisi verdi) ve SMS'i açık işletmeler için, işlem kaydedildikten sonra arka planda gönderilir:
-onay (saat, berber, yönetim linki `/r/{token}`), ret (gerekçe + işletme linki), süre aşımıyla düşme, işletmenin iptali, saat değişikliği ve onaylı randevudan **3 saat önce** bir kez hatırlatma (`app.sms.reminder-hours-before`; onay zaten bu süre içinde geldiyse ayrıca hatırlatılmaz). Bilgilendirme amaçlıdır, reklam içermez. Sağlayıcı: Netgsm REST v2 (`SMS_PROVIDER=netgsm`); ayarlı değilse mesaj sunucu günlüğüne `[SMS KAPALI …]` diye yazılır.
+### Müşteriye bildirim
+Müşteriye SMS **gönderilmez**: 15 Kasım 2026'da tamamen kaldırıldı (kullanıcı kararı; `businesses.sms_enabled` ve `appointments.customer_reminder_sent_at` sütunları V6 ile düştü). Müşteri onay, ret, iptal ve saat değişikliğini yönetim linkinden (`/r/{token}`) görür. WhatsApp bildirimi ileride ayrı olarak eklenecek.
 
 ### KVKK saklama süresi
 Her gece 03:30'da, randevu tarihinden `app.retention.customer-data-months` (varsayılan 24) ay geçmiş kayıtlarda müşteri adı "Silinmiş müşteri" olur; telefon, not ve ret açıklaması silinir. Tutar, tarih ve hizmet kalır (ciro raporları bozulmaz).
@@ -291,6 +290,7 @@ Saati henüz gelmemiş randevular ile `PENDING`/`CONFIRMED` durumları istatisti
   ```
 - `PUT /api/panel/me/services` — `{ "serviceIds": [1, 2, 3] }` (yaptığı hizmetler)
 - `POST /api/panel/me/portfolio` (multipart, alan adı `files`, birden fazla) — yaptığı işlerin fotoğraflarını yükleyip portfolyoya ekler, güncel profili döner. `DELETE /api/panel/me/portfolio?url=/uploads/…` çıkarır.
+- `POST /api/panel/me/delete-account` → `204` — `{ "password": "..." }` (yanlış şifre `400`). Çalışan: hesabı kapanır, kişisel bilgileri silinir; onaylı ileri randevusu varsa `409`. Sahip: işletme randevularıyla birlikte bütünüyle silinir (müşteriye bildirim gitmez). Yönetici hesabı silinemez (`400`).
 - `POST /api/panel/uploads` (multipart, alan adı `file`) → `{ "url": "/uploads/1/uuid.jpg", "type": "IMAGE" }`. Dönen `url`'yi profil/galeri listesine ekleyip `PUT` ile kaydedin. İzinli: jpg, jpeg, png, webp, heic (≤10 MB), mp4, mov, webm (≤100 MB).
 
 ### Bildirim cihazı (push)
@@ -335,12 +335,12 @@ Ortak alanlar: `appointmentId`, `date` (`2026-11-05`). Uygulama kapalıyken bu b
 ## 4. İşletme sahibi — `/api/owner` (sadece OWNER)
 
 - `GET /api/owner/business` — işletme detayı + `publicUrl`, `subscriptionEndsAt`, `daysUntilExpiry` (≤30 ise yenileme uyarısı gösterin)
-- `PUT /api/owner/business` — profil, saatler, kapalı günler, galeri sırası, `slug` **değiştirilemez**: mevcut değerden farklı gönderilirse `400` (basılı QR kodlar ve SMS linkleri bozulmasın; alan gönderilmeyebilir). Cevapta `trial` ve `daysUntilExpiry` var: denemedeyken "Deneme sürenizin bitmesine X gün kaldı" gösterin.
+- `PUT /api/owner/business` — profil, saatler, kapalı günler, galeri sırası, `slug` **değiştirilemez**: mevcut değerden farklı gönderilirse `400` (basılı QR kodlar ve paylaşılan linkler bozulmasın; alan gönderilmeyebilir). Cevapta `trial` ve `daysUntilExpiry` var: denemedeyken "Deneme sürenizin bitmesine X gün kaldı" gösterin.
 - `POST /api/owner/business/media` (multipart, alan adı `files`, birden fazla) — fotoğraflar galeriye, videolar videolara eklenir; güncel işletmeyi döner. İzinli: jpg, png, webp, heic (≤10 MB), mp4, mov, webm (≤100 MB). En fazla 60 fotoğraf, 20 video.
 - `DELETE /api/owner/business/media?url=/uploads/…` — galeriden/videolardan çıkarır.
 - `GET /api/owner/qr?size=1024` — QR kod PNG (dükkana asılır, Instagram'a konur)
 - `GET /api/owner/dashboard?date=` — işletme geneli tablo; `staffSummaries` berber bazında: `{ staffId, fullName, avatarUrl, todayCount, completedToday, todayRevenue, occupancyPercent }`
-- Hizmetler: `GET /api/owner/services` (pasifler dahil) · `POST` → `201` `{ "name": "Saç Kesimi", "description": null, "price": 300, "durationMinutes": 30, "sortOrder": 0 }` (`durationMinutes` isteğe bağlı tahmin) · `PUT /{id}` · `DELETE /{id}` (pasife alır, geçmiş randevular bozulmaz). Yeni hizmet tüm aktif berberlere otomatik atanır.
+- Hizmetler: `GET /api/owner/services` (pasifler dahil) · `POST` → `201` `{ "name": "Saç Kesimi", "description": null, "price": 300, "durationMinutes": 30, "sortOrder": 0 }` (`durationMinutes` isteğe bağlı tahmin) · `PUT /{id}` · `DELETE /{id}` (pasife alır, geçmiş randevular bozulmaz). Yeni hizmet tüm aktif berberlere otomatik atanır. Aynı adlı pasif (silinmiş) hizmet varsa yeni kayıt açılmaz, o hizmet yeni bilgilerle geri açılır (yanıttaki `id` eski hizmetin `id`si; geçmiş randevular aynı hizmete bağlı kalır). Aynı adlı aktif hizmet `409`.
 - Berberler: `GET /api/owner/staff` · `POST` → `201` `{ "fullName": "…", "email": "…", "password": "…", "phoneNumber": "…", "title": "…", "serviceIds": [] }` (boş = tüm hizmetler) · `PUT /{id}` `{ "active": false }`, saatler, izin günleri, hizmetler, `newPassword` ile şifre sıfırlama.
 - **Çalışan daveti** (önerilen yol: berber şifresini kendisi belirler):
   - `POST /api/owner/invites` `{ "fullName": "Can Demir" }` (isim isteğe bağlı) → `201` `{ "id", "code": "K7M42P", "displayCode": "K7M-42P", "fullName", "link": "https://alanadi/davet/K7M-42P", "createdAt", "expiresAt" }`. Kod tek kullanımlık, 7 gün geçerli; en fazla 20 bekleyen davet.
@@ -362,9 +362,9 @@ Giriş: `ADMIN_EMAIL` / `ADMIN_PASSWORD` ortam değişkenleri (dev profilinde `a
     "ownerEmail": "ayse@klas.com", "ownerPassword": "geciciSifre", "ownerPhone": "0532…", "subscriptionYears": 1 }
   ```
   `slug` boşsa addan üretilir (`klas-kuafor`). Sahip bu bilgilerle mobil uygulamaya girip profilini doldurur.
-- **Arayüz:** PWA'da `/yonetim` (bağlantı verilmez, arama motorlarına kapalı). Liste, arama, filtreler (denemede, 14 günde bitiyor, süresi doldu, durdurulmuş, yayında değil), +1 yıl, tarih, durdur/aç, yayına al, SMS aç/kapa, yeni işletme.
-- Listede ayrıca `smsEnabled`, `ownerPhone`, `appointmentsLast30Days` (son 30 günde gelen istek + elle eklenen randevu; işletme sistemi kullanıyor mu) döner.
-- `PATCH /api/admin/businesses/{id}` — `{ "extendYears": 1 }` ödeme geldi, 1 yıl uzat (deneme biter, `trial=false`) · `{ "endsAt": "2027-12-31" }` tarih ayarla · `{ "trial": false }` · `{ "active": false }` durdur (girişler ve vitrin kapanır) · `{ "smsEnabled": true|false }` müşterilere SMS'i aç/kapat · `{ "published": true|false }` müşteri sayfasını elle yayına al / kaldır (e-postasını doğrulayamayan işletme ya da sahte kayıt için)
+- **Arayüz:** PWA'da `/yonetim` (bağlantı verilmez, arama motorlarına kapalı). Liste, arama, filtreler (denemede, 14 günde bitiyor, süresi doldu, durdurulmuş, yayında değil), +1 yıl, tarih, durdur/aç, yayına al, yeni işletme.
+- Listede ayrıca `ownerPhone`, `appointmentsLast30Days` (son 30 günde gelen istek + elle eklenen randevu; işletme sistemi kullanıyor mu) döner.
+- `PATCH /api/admin/businesses/{id}` — `{ "extendYears": 1 }` ödeme geldi, 1 yıl uzat (deneme biter, `trial=false`) · `{ "endsAt": "2027-12-31" }` tarih ayarla · `{ "trial": false }` · `{ "active": false }` durdur (girişler ve vitrin kapanır) · `{ "published": true|false }` müşteri sayfasını elle yayına al / kaldır (e-postasını doğrulayamayan işletme ya da sahte kayıt için)
 
 Liste `trial` alanını içerir: deneme süresi biten işletmeleri arayıp satış yapabilirsin.
 
@@ -396,7 +396,6 @@ Uygulama açılırken `StartupSafetyCheck` denetler: geliştirme JWT anahtarı, 
 | `CORS_ORIGINS` | PWA adres(ler)i, virgülle |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Platform yöneticisi girişi (şifre en az 12 karakter). Boşsa yönetici girişi kapalı |
 | `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM` | SMTP (Brevo, Mailgun, Amazon SES…). Doğrulama ve şifre sıfırlama kodları için |
-| `SMS_PROVIDER`, `SMS_USERNAME`, `SMS_PASSWORD`, `SMS_HEADER` | Müşteriye SMS (Netgsm). Boşsa SMS gönderilmez |
 | `UPLOAD_DIR` | Yüklenen dosyaların klasörü, varsayılan `uploads` |
 | `TRIAL_DAYS` | Deneme süresi (gün), varsayılan 14 |
 | `SEED_DEMO` | Sadece dev profilinde etkili; canlıda açıksa uygulama açılmaz |
@@ -404,6 +403,6 @@ Uygulama açılırken `StartupSafetyCheck` denetler: geliştirme JWT anahtarı, 
 | `EXPO_ACCESS_TOKEN` | İsteğe bağlı; Expo hesabında push güvenliği açıksa |
 
 ### Sonraki adımlar (henüz yok)
-- Müşteriye SMS/WhatsApp onayı (berbere push bildirimi var)
+- Müşteriye WhatsApp bildirimi (SMS 15 Kasım'da kaldırıldı; berbere push bildirimi var)
 - Birden fazla sunucuya çıkılırsa hız sınırı sayaçlarının Redis'e taşınması (`RateLimiter`)
 - Dosyaların S3 / Cloudinary'e taşınması (sadece `FileStorageService` değişir)

@@ -13,7 +13,6 @@ import com.bunyaminbanazili.berberrandevusistemi.exception.ForbiddenException;
 import com.bunyaminbanazili.berberrandevusistemi.exception.ResourceNotFoundException;
 import com.bunyaminbanazili.berberrandevusistemi.mapper.DtoMapper;
 import com.bunyaminbanazili.berberrandevusistemi.notification.NotificationService;
-import com.bunyaminbanazili.berberrandevusistemi.sms.CustomerSmsService;
 import com.bunyaminbanazili.berberrandevusistemi.repository.AppointmentRepository;
 import com.bunyaminbanazili.berberrandevusistemi.repository.BusinessRepository;
 import com.bunyaminbanazili.berberrandevusistemi.repository.SaloonServiceRepository;
@@ -59,7 +58,6 @@ public class AppointmentService {
     private final AppProperties props;
     private final Clock clock;
     private final NotificationService notifications;
-    private final CustomerSmsService sms;
 
     public AppointmentService(AppointmentRepository appointmentRepository,
                               BusinessRepository businessRepository,
@@ -70,9 +68,7 @@ public class AppointmentService {
                               DtoMapper mapper,
                               AppProperties props,
                               Clock clock,
-                              NotificationService notifications,
-                              CustomerSmsService sms) {
-        this.sms = sms;
+                              NotificationService notifications) {
         this.appointmentRepository = appointmentRepository;
         this.businessRepository = businessRepository;
         this.staffRepository = staffRepository;
@@ -228,7 +224,7 @@ public class AppointmentService {
 
         Staff staff = staffRepository.findByIdForUpdate(target.getId()).orElseThrow();
         // Elle kayıt mesai dışında da yapılabilir (dükkâna gelmiş müşterinin deftere işlenmesi).
-        // Pencere kontrolü yalnız müşteriye SMS giden yollarda (approve/reschedule) uygulanır.
+        // Pencere kontrolü yalnız onay ve taşıma yollarında (approve/reschedule) uygulanır.
         if (!availability.isFreeIgnoringWorkingWindow(staff, start, end, null)) {
             throw ConflictException.slotTaken("Bu saatte başka bir randevu veya kapalı saat var");
         }
@@ -274,9 +270,6 @@ public class AppointmentService {
             }
         }
         a.setStatus(status);
-        if (status == AppointmentStatus.CANCELED && a.getStartTime().isAfter(LocalDateTime.now(clock))) {
-            sms.canceledByBusiness(a);
-        }
         notifications.changed(a);
         return mapper.toAppointment(a);
     }
@@ -315,10 +308,6 @@ public class AppointmentService {
         if (req.totalPrice() != null) a.setTotalPrice(req.totalPrice());
         a.setStaffAssigned(true);
         a.setStatus(AppointmentStatus.CONFIRMED);
-        // Randevu yakınsa onay SMS'i hatırlatma yerine geçer (iki mesaj art arda gitmesin)
-        LocalDateTime now = LocalDateTime.now(clock);
-        if (!start.isAfter(now.plusHours(props.smsReminderHoursBefore()))) a.setCustomerReminderSentAt(now);
-        sms.approved(a);
         notifications.changed(a, previousStaffId);
         return mapper.toAppointment(a);
     }
@@ -332,7 +321,6 @@ public class AppointmentService {
         }
         a.setStatus(AppointmentStatus.REJECTED);
         a.setRejectReason(blankToNull(reason));
-        sms.rejected(a, a.getRejectReason());
         notifications.changed(a);
         return mapper.toAppointment(a);
     }
@@ -345,6 +333,9 @@ public class AppointmentService {
         }
         // Taşıma, takvimde yeni bir randevu taahhüdü doğurur: abonelik aktif olmalı.
         access.requireActiveSubscription(a.getStaff().getBusiness());
+        if (!a.isStaffAssigned() && req.staffId() == null) {
+            throw new BadRequestException("Müşteri berber seçmedi; taşırken randevuyu hangi berberin alacağını seçin");
+        }
         Staff target = access.targetStaff(user, req.staffId() != null ? req.staffId() : a.getStaff().getId());
         for (SaloonService s : a.getServices()) {
             if (!target.canPerform(s)) {
@@ -357,16 +348,11 @@ public class AppointmentService {
         if (!availability.isFree(staff, start, end, a.getId())) {
             throw ConflictException.slotTaken("Bu saatte başka bir randevu veya kapalı saat var");
         }
-        boolean moved = !start.equals(a.getStartTime());
         Long previousStaffId = a.getStaff().getId();
         a.setStaff(staff);
         a.setStartTime(start);
         a.setEndTime(end);
         if (req.staffId() != null) a.setStaffAssigned(true);
-        if (moved && a.getStatus() == AppointmentStatus.CONFIRMED) {
-            a.setCustomerReminderSentAt(null);
-            sms.rescheduled(a);
-        }
         notifications.changed(a, previousStaffId);
         return mapper.toAppointment(a);
     }

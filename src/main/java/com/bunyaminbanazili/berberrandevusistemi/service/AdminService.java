@@ -84,7 +84,6 @@ public class AdminService {
         if (r.trial() != null) b.setTrial(r.trial());
         // Yönetici sayfayı elle yayına alabilir / kaldırabilir (örn. sahte kayıt)
         if (r.published() != null) b.setPublished(r.published());
-        if (r.smsEnabled() != null) b.setSmsEnabled(r.smsEnabled());
         return toResponse(b);
     }
 
@@ -98,6 +97,6 @@ public class AdminService {
                 owner != null ? owner.getFullName() : null, owner != null ? owner.getEmail() : null,
                 b.getStaff().size(), b.isActive(), b.getSubscriptionEndsAt(),
                 b.isOpenForBooking(LocalDate.now(clock)), b.isTrial(), b.getCreatedAt(), b.isPublished(),
-                b.isSmsEnabled(), owner != null ? owner.getPhoneNumber() : null, recent);
+                owner != null ? owner.getPhoneNumber() : null, recent);
     }
 }

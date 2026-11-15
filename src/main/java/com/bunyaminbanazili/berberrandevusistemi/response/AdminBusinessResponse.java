@@ -17,8 +17,6 @@ public record AdminBusinessResponse(
         boolean trial,
         LocalDateTime createdAt,
         boolean published,
-        /** Müşterilere SMS gönderimi açık mı */
-        boolean smsEnabled,
         /** Sahibin telefonu (satış/destek için arama) */
         String ownerPhone,
         /** Son 30 günde gelen istek + elle eklenen randevu sayısı (işletme sistemi kullanıyor mu) */

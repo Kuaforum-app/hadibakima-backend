@@ -135,20 +135,6 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
             """)
     int anonymizeBefore(@Param("before") LocalDateTime before, @Param("anonymous") String anonymous);
 
-    /** Müşteri SMS hatırlatması gerekenler: onaylı, online, telefonu olan, henüz hatırlatılmamış, yakında başlayacak. */
-    @Query("""
-            select a from Appointment a
-            join fetch a.staff
-            join fetch a.business
-            where a.status = com.bunyaminbanazili.berberrandevusistemi.enums.AppointmentStatus.CONFIRMED
-              and a.source = com.bunyaminbanazili.berberrandevusistemi.enums.AppointmentSource.ONLINE
-              and a.customerPhone is not null
-              and a.customerReminderSentAt is null
-              and a.startTime > :now and a.startTime <= :until
-            """)
-    List<Appointment> findConfirmedNeedingCustomerReminder(@Param("now") LocalDateTime now,
-                                                           @Param("until") LocalDateTime until);
-
     /** Yönetici paneli: işletme başına belirli tarihten beri gelen istek/randevu sayısı. */
     @Query("select a.business.id, count(a) from Appointment a where a.createdAt >= :since group by a.business.id")
     List<Object[]> countCreatedSinceByBusiness(@Param("since") LocalDateTime since);

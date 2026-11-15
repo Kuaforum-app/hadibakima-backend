@@ -37,8 +37,6 @@ class PolicyTest {
     void foreignNumbersKeepCountryCode() {
         assertThat(PhoneUtil.normalize("+49 151 2345 6789")).isEqualTo("+4915123456789");
         assertThat(PhoneUtil.normalize("0044 7911 123456")).isEqualTo("+447911123456");
-        assertThat(PhoneUtil.isTurkish("+4915123456789")).isFalse();
-        assertThat(PhoneUtil.isTurkish("5531804187")).isTrue();
         assertThatThrownBy(() -> PhoneUtil.normalize("+49 12")).isInstanceOf(BadRequestException.class);
     }
 }

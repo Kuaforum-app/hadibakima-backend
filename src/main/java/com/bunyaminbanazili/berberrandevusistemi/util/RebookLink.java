@@ -10,7 +10,7 @@ import java.util.stream.Collectors;
  * sayfasına değil, aynı hizmetler (ve seçtiyse aynı personel) seçili halde saat seçimine döner.
  *
  * <p>Biçim: {@code /b/{slug}?s=1,2&p=3}. {@code s} hizmet kimlikleri, {@code p} müşterinin seçtiği personel
- * ("fark etmez" dediyse yok). Parametreler kısa: link SMS'e giriyor, her karakter maliyet.
+ * ("fark etmez" dediyse yok). Parametreler kısa tutulur.
  * Web bu parametreleri okumuyorsa yalnız işletme sayfası açılır (geriye uyumlu).</p>
  */
 public final class RebookLink {

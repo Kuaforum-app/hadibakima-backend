@@ -24,7 +24,6 @@ public record AppProperties(
         Mail mail,
         RateLimit rateLimit,
         Retention retention,
-        Sms sms,
         /**
          * true: kayıt / davetle katılmada e-postaya doğrulama kodu gider, doğrulanana kadar işletme sayfası kapalıdır.
          * false (şimdilik varsayılan): hesaplar doğrudan doğrulanmış sayılır, sayfa hemen yayında.
@@ -55,22 +54,6 @@ public record AppProperties(
      */
     public record RateLimit(boolean enabled, String login, String register, String passwordReset,
                             String emailCode, String booking, String cancel, String publicRead) {
-    }
-
-    /**
-     * Müşteriye SMS. provider: "netgsm" ya da "log" (göndermez, sunucu günlüğüne yazar).
-     * header: sağlayıcıda onaylı gönderici adı (SMS başlığı). reminderHoursBefore: hatırlatma kaç saat önce.
-     */
-    public record Sms(boolean enabled, String provider, String username, String password, String header,
-                      int reminderHoursBefore) {
-    }
-
-    public boolean smsEnabled() {
-        return sms != null && sms.enabled();
-    }
-
-    public int smsReminderHoursBefore() {
-        return sms != null && sms.reminderHoursBefore() > 0 ? sms.reminderHoursBefore() : 3;
     }
 
     /** KVKK: müşteri kişisel verisi (ad, telefon, not) randevudan bu kadar ay sonra anonimleştirilir. */

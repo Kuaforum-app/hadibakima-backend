@@ -16,6 +16,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Optional;
 
 /** İşletmenin hizmet listesi (adı, fiyatı, süresi işletmeye özel). */
 @Service
@@ -42,14 +43,24 @@ public class CatalogService {
         return list.stream().map(mapper::toService).toList();
     }
 
-    /** Yeni hizmet tüm aktif berberlere otomatik atanır (berber istemezse kendi listesinden çıkarır). */
+    /** Yeni hizmet tüm aktif berberlere otomatik atanır (berber istemezse kendi listesinden çıkarır). Aynı adlı pasif hizmet varsa yeniden aktif edilir. */
     @Transactional
     public ServiceResponse create(CustomUserDetails user, ServiceRequest r) {
         Business b = businessRepository.findById(user.getBusinessId())
                 .orElseThrow(() -> new ResourceNotFoundException("İşletme bulunamadı"));
         String name = r.name().trim();
-        if (serviceRepository.existsByBusinessIdAndNameIgnoreCase(b.getId(), name)) {
-            throw new ResourceAlreadyExistsException("Bu isimde bir hizmetiniz zaten var");
+        Optional<SaloonService> existing = serviceRepository.findByBusinessIdAndNameIgnoreCase(b.getId(), name);
+        if (existing.isPresent()) {
+            SaloonService s = existing.get();
+            if (s.isActive()) {
+                throw new ResourceAlreadyExistsException("Bu isimde bir hizmetiniz zaten var");
+            }
+            apply(s, r, name);
+            s.setActive(true);
+            for (Staff staff : staffRepository.findByBusinessIdAndActiveTrueOrderBySortOrderAscIdAsc(b.getId())) {
+                staff.getServices().add(s);
+            }
+            return mapper.toService(s);
         }
         SaloonService s = new SaloonService();
         s.setBusiness(b);

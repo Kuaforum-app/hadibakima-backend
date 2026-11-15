@@ -20,4 +20,6 @@ public interface SaloonServiceRepository extends JpaRepository<SaloonService, Lo
     boolean existsByBusinessIdAndNameIgnoreCase(Long businessId, String name);
 
     long countByBusinessIdAndActiveTrue(Long businessId);
+
+    Optional<SaloonService> findByBusinessIdAndNameIgnoreCase(Long businessId, String name);
 }

@@ -16,12 +16,15 @@ public class CustomUserDetailsService implements UserDetailsService {
     private final StaffRepository staffRepository;
     private final AppProperties props;
     private final String adminPasswordHash;
+    private final java.time.Instant adminTokensValidAfter;
 
     public CustomUserDetailsService(StaffRepository staffRepository, AppProperties props, PasswordEncoder encoder) {
         this.staffRepository = staffRepository;
         this.props = props;
         // Yönetici hesabı ortam değişkenleriyle tanımlanır; tanımlı değilse yönetici girişi kapalıdır
         this.adminPasswordHash = props.adminEnabled() ? encoder.encode(props.admin().password()) : null;
+        // Yönetici şifresi ortam değişkeninden gelir; sunucu yeniden başlayınca (şifre değişimi dahil) eski yönetici oturumları düşer
+        this.adminTokensValidAfter = java.time.Instant.now().truncatedTo(java.time.temporal.ChronoUnit.SECONDS);
     }
 
     @Override
@@ -31,7 +34,7 @@ public class CustomUserDetailsService implements UserDetailsService {
 
         if (adminPasswordHash != null && email.equalsIgnoreCase(props.admin().email())) {
             return new CustomUserDetails(null, null, props.admin().email(), adminPasswordHash,
-                    CustomUserDetails.ADMIN, true);
+                    CustomUserDetails.ADMIN, true, adminTokensValidAfter);
         }
 
         Staff staff = staffRepository.findByEmailIgnoreCase(email)

@@ -4,7 +4,6 @@ import com.bunyaminbanazili.berberrandevusistemi.config.AppProperties;
 import com.bunyaminbanazili.berberrandevusistemi.entity.Appointment;
 import com.bunyaminbanazili.berberrandevusistemi.enums.AppointmentStatus;
 import com.bunyaminbanazili.berberrandevusistemi.repository.AppointmentRepository;
-import com.bunyaminbanazili.berberrandevusistemi.sms.CustomerSmsService;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -29,13 +28,11 @@ public class RequestJobs {
     private final NotificationService notifications;
     private final AppProperties props;
     private final Clock clock;
-    private final CustomerSmsService sms;
     private final TransactionTemplate tx;
 
     public RequestJobs(AppointmentRepository appointments, NotificationService notifications,
-                       AppProperties props, Clock clock, CustomerSmsService sms,
+                       AppProperties props, Clock clock,
                        PlatformTransactionManager transactionManager) {
-        this.sms = sms;
         this.tx = new TransactionTemplate(transactionManager);
         this.appointments = appointments;
         this.notifications = notifications;
@@ -51,7 +48,6 @@ public class RequestJobs {
         // her adım kendi işleminde çalışsın ki değişiklikler kaydedilsin ve biri hata verirse diğerleri etkilenmesin.
         tx.executeWithoutResult(s -> remindPending(now));
         tx.executeWithoutResult(s -> expireOverdue(now));
-        tx.executeWithoutResult(s -> remindCustomers(now));
     }
 
     /** Hatırlatma gönderilen istek sayısını döner. */
@@ -72,20 +68,7 @@ public class RequestJobs {
         for (Appointment a : list) {
             a.setStatus(AppointmentStatus.REJECTED);
             a.setRejectReason(EXPIRED_REASON);
-            sms.expired(a);
             notifications.changed(a);
-        }
-        return list.size();
-    }
-
-    /** Onaylı randevusu yaklaşan müşteriye bir kez SMS hatırlatması (varsayılan 3 saat önce). Gönderilen sayıyı döner. */
-    @Transactional
-    public int remindCustomers(LocalDateTime now) {
-        List<Appointment> list = appointments.findConfirmedNeedingCustomerReminder(
-                now, now.plusHours(props.smsReminderHoursBefore()));
-        for (Appointment a : list) {
-            a.setCustomerReminderSentAt(now);
-            sms.reminder(a);
         }
         return list.size();
     }

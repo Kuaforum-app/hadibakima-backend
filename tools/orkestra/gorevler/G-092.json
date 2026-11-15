@@ -1,0 +1,34 @@
+{
+    "id":  "G-092",
+    "model":  "nemotron",
+    "durum":  "onaylandi",
+    "deneme":  1,
+    "baslik":  "Backend: SMS kaldirma — isletme smsEnabled alani ve yonetici ucu",
+    "aciklama":  "KULLANICI KARARI: musteriye SMS tamamen kaldiriliyor. businesses.sms_enabled sutunu sef tarafindan Flyway V6 ile dusurulecek.\n\n1) `entity/Business.java`: `smsEnabled` alanini (ustundeki yorum ve anotasyonlar dahil), `isSmsEnabled` ve `setSmsEnabled` metotlarini KALDIR.\n2) `request/UpdateSubscriptionRequest.java`: `smsEnabled` bilesenini ve ustundeki yorumu KALDIR (onceki bilesenin sonundaki virgulu duzelt).\n3) `response/AdminBusinessResponse.java`: `smsEnabled` bilesenini ve ustundeki yorumu KALDIR.\n4) `service/AdminService.java`: `if (r.smsEnabled() != null) b.setSmsEnabled(r.smsEnabled());` satirini KALDIR; `new AdminBusinessResponse(...)` cagrisindan `b.isSmsEnabled(),` argumanini KALDIR (diger argumanlarin sirasi aynen kalir).\nBaska hicbir satira dokunma.",
+    "baglam":  [
+                   "backend:src/main/java/com/bunyaminbanazili/berberrandevusistemi/entity/Business.java",
+                   "backend:src/main/java/com/bunyaminbanazili/berberrandevusistemi/request/UpdateSubscriptionRequest.java",
+                   "backend:src/main/java/com/bunyaminbanazili/berberrandevusistemi/response/AdminBusinessResponse.java",
+                   "backend:src/main/java/com/bunyaminbanazili/berberrandevusistemi/service/AdminService.java"
+               ],
+    "cikti":  [
+                  "backend:src/main/java/com/bunyaminbanazili/berberrandevusistemi/entity/Business.java",
+                  "backend:src/main/java/com/bunyaminbanazili/berberrandevusistemi/request/UpdateSubscriptionRequest.java",
+                  "backend:src/main/java/com/bunyaminbanazili/berberrandevusistemi/response/AdminBusinessResponse.java",
+                  "backend:src/main/java/com/bunyaminbanazili/berberrandevusistemi/service/AdminService.java"
+              ],
+    "kurallar":  [
+                     "Yalniz cikti listesindeki dort dosya. Istenmeyen satira DOKUNMA: yorumlar, girinti ve satir sonlari aynen kalir.",
+                     "Yeni bagimlilik yok. Java 17. Var olmayan alan/metot UYDURMA.",
+                     "Plan/aciklama yazma; dort dosyanin TAM halini ver."
+                 ],
+    "kabul":  [
+                  "Derleniyor",
+                  "Dort dosyada smsEnabled gecmiyor"
+              ],
+    "geri_bildirim":  [
+
+                      ],
+    "son_sonuc":  "sonuclar/G-092/deneme-1",
+    "sef_notu":  "Sef: oldugu gibi alindi. 214 test yesil."
+}

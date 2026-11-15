@@ -87,8 +87,8 @@ public class AvailabilityService {
      *
      * <p><b>Neden çalışma saati de burada:</b> bu metot üç ayrı yoldan çağrılıyor — manuel ekleme
      * ({@code createManual}), onay ({@code approve}) ve taşıma ({@code reschedule}). Yalnız çakışmaya
-     * bakıldığında berber kapalı güne (ör. Pazar) veya gece 03:00'e randevu onaylayabiliyor, müşteriye
-     * de "onaylandı" SMS'i gidiyordu. {@link #freeSlots} pencereyi zaten kontrol ediyordu; bu metot
+     * bakıldığında berber kapalı güne (ör. Pazar) veya gece 03:00'e randevu onaylayabiliyor, müşteri de
+     * linkinde "onaylandı" görüyordu. {@link #freeSlots} pencereyi zaten kontrol ediyordu; bu metot
      * etmediği için delik açıktı. Pencere kontrolü tek yerde olunca üç yol birden kapanır.
      *
      * @param excludeAppointmentId taşınan randevunun kendisi (yoksa null)
@@ -110,7 +110,7 @@ public class AvailabilityService {
      * gerçek hayatta olur; bunu reddetmek berberin kasasını/defterini tutmasını engeller.
      *
      * <p><b>Nerede KULLANILMAZ:</b> onay ({@code approve}), taşıma ({@code reschedule}), durum geri
-     * alma ({@code updateStatus→CONFIRMED}). O üç yol müşteriye "onaylandı" SMS'i gönderdiği için
+     * alma ({@code updateStatus→CONFIRMED}). O üç yol müşteriye "onaylandı" randevu taahhüdü verdiği için
      * pencere kontrolü orada zorunludur — {@link #isFree} kullanılmalı.
      */
     @Transactional(readOnly = true)
