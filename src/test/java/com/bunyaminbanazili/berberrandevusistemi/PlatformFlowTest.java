@@ -331,7 +331,8 @@ class PlatformFlowTest {
                 .param("date", "2026-11-07")).andExpect(status().isOk()));
         List<String> times = StreamSupport.stream(slots.spliterator(), false).map(x -> x.get("time").asText()).toList();
         assertThat(times.get(0)).startsWith("12:00");
-        assertThat(times.get(times.size() - 1)).startsWith("23:30");
+        // Online istek 1 saat ayırır (M8): gece yarısında biten son 1 saatlik aralık 23:00'te başlar
+        assertThat(times.get(times.size() - 1)).startsWith("23:00");
     }
 
     @Test

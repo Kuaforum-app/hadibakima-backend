@@ -109,7 +109,7 @@ if (PortAcik 8080) {
     $env:PUBLIC_BASE_URL = "http://${ip}:5173"
     $komut = "set SPRING_PROFILES_ACTIVE=dev&& set PUBLIC_BASE_URL=http://${ip}:5173&& " +
              "set CORS_ORIGINS=http://localhost:5173,http://${ip}:5173&& " +
-             "mvnw.cmd spring-boot:run > `"$log`" 2>&1"
+             ".\mvnw.cmd spring-boot:run > `"$log`" 2>&1"
     Start-Process -FilePath 'cmd.exe' -ArgumentList @('/c', $komut) `
         -WorkingDirectory $Root -WindowStyle Hidden | Out-Null
     for ($i = 0; $i -lt 60; $i++) { Start-Sleep -Seconds 2; if (PortAcik 8080) { break } }

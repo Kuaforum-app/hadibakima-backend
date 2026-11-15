@@ -37,8 +37,17 @@ import java.util.*;
 @Service
 public class AppointmentService {
 
-    /** Online istekler 30 dk'lık aralıklarla alınır; randevu süresi en az 30 dk'dır. */
-    public static final int REQUEST_MINUTES = 30;
+    /**
+     * Online istek için saatte ayrılan süre (M8 kararı, 15 Kasım): müşteri saat seçerken o saatin
+     * arkasında en az 1 saat boşluk aranır ve bekleyen istek 1 saatlik tutulur. Gerçek süreyi
+     * berber onaylarken belirler, bu yüzden hizmetin kendi süresine göre hesaplanmıyor.
+     * Saat ızgarasının adımı bu değil, {@code app.slot-minutes} (30 dk): müşteri yine 09:00, 09:30…
+     * görür, yalnız arkasında bir saat boşluk olmayan saatler düşer.
+     */
+    public static final int REQUEST_MINUTES = 60;
+
+    /** Bir randevunun en az süresi. Panelde manuel ekleme ve onaylama bu tabanı kullanır. */
+    public static final int MIN_DURATION_MINUTES = 30;
 
     private final AppointmentRepository appointmentRepository;
     private final BusinessRepository businessRepository;
@@ -143,7 +152,7 @@ public class AppointmentService {
         List<SaloonService> services = resolveServices(b, req.serviceIds());
         LocalDateTime end = start.plusMinutes(REQUEST_MINUTES);
 
-        // Saat, berberin çalışma saatinde ve onaylı bir randevuyla çakışmayan bir 30 dk'lık aralık olmalı.
+        // Saat, berberin çalışma saatinde ve onaylı bir randevuyla çakışmayan bir 1 saatlik aralık olmalı.
         // "Fark etmez" seçildiyse o saatte en az bir uygun berberin boş olması yeterli; berberi sahip atar.
         Staff chosen = eligibleStaff(b, req.staffId(), services).stream()
                 .filter(s -> availability.freeSlots(s, start.toLocalDate(), REQUEST_MINUTES, null).contains(start.toLocalTime()))
@@ -369,7 +378,7 @@ public class AppointmentService {
         Staff staff = access.targetStaff(user, staffId);
         LocalDate start = from != null && from.isAfter(today()) ? from : today();
         int count = Math.min(Math.max(days, 1), 31);
-        int minutes = Math.max(REQUEST_MINUTES, durationMinutes);
+        int minutes = Math.max(MIN_DURATION_MINUTES, durationMinutes);
         List<DayAvailabilityResponse> result = new ArrayList<>();
         for (int i = 0; i < count; i++) {
             LocalDate d = start.plusDays(i);
@@ -383,7 +392,7 @@ public class AppointmentService {
     @Transactional(readOnly = true)
     public List<LocalTime> panelFreeSlots(CustomUserDetails user, Long staffId, LocalDate date, int durationMinutes) {
         Staff staff = access.targetStaff(user, staffId);
-        return availability.freeSlots(staff, date != null ? date : today(), Math.max(REQUEST_MINUTES, durationMinutes), null);
+        return availability.freeSlots(staff, date != null ? date : today(), Math.max(MIN_DURATION_MINUTES, durationMinutes), null);
     }
 
     @Transactional(readOnly = true)

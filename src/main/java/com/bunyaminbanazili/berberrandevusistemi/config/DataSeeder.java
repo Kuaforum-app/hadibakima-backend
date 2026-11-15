@@ -207,7 +207,7 @@ public class DataSeeder implements CommandLineRunner {
             return made;
         }
 
-        /** Bekleyen istek 30 dk'lık sabit aralık; saati kapatmaz (iş kuralı), o yüzden busy'e eklenmez. */
+        /** Bekleyen istek 1 saatlik sabit aralık; saati kapatmaz (iş kuralı), o yüzden busy'e eklenmez. */
         private void pending(LocalDate day, boolean assigned) {
             // "Fark etmez" istekleri de sahibe düşer (AppointmentService.createPublic ile aynı)
             List<LocalTime> free = new ArrayList<>();

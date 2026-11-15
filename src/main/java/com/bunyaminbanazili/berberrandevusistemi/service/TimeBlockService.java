@@ -8,8 +8,10 @@ import com.bunyaminbanazili.berberrandevusistemi.exception.BadRequestException;
 import com.bunyaminbanazili.berberrandevusistemi.exception.ResourceNotFoundException;
 import com.bunyaminbanazili.berberrandevusistemi.mapper.DtoMapper;
 import com.bunyaminbanazili.berberrandevusistemi.repository.AppointmentRepository;
+import com.bunyaminbanazili.berberrandevusistemi.repository.StaffRepository;
 import com.bunyaminbanazili.berberrandevusistemi.repository.TimeBlockRepository;
 import com.bunyaminbanazili.berberrandevusistemi.request.TimeBlockRequest;
+import com.bunyaminbanazili.berberrandevusistemi.request.TimeBlockUpdateRequest;
 import com.bunyaminbanazili.berberrandevusistemi.response.TimeBlockResponse;
 import com.bunyaminbanazili.berberrandevusistemi.security.CustomUserDetails;
 import org.springframework.stereotype.Service;
@@ -31,14 +33,16 @@ public class TimeBlockService {
 
     private final TimeBlockRepository repository;
     private final AppointmentRepository appointments;
+    private final StaffRepository staffRepository;
     private final PanelAccess access;
     private final DtoMapper mapper;
     private final Clock clock;
 
     public TimeBlockService(TimeBlockRepository repository, AppointmentRepository appointments,
-                            PanelAccess access, DtoMapper mapper, Clock clock) {
+                            StaffRepository staffRepository, PanelAccess access, DtoMapper mapper, Clock clock) {
         this.repository = repository;
         this.appointments = appointments;
+        this.staffRepository = staffRepository;
         this.access = access;
         this.mapper = mapper;
         this.clock = clock;
@@ -66,30 +70,14 @@ public class TimeBlockService {
      */
     @Transactional
     public TimeBlockResponse create(CustomUserDetails user, TimeBlockRequest req) {
-        if (!req.endTime().isAfter(req.startTime())) {
-            throw new BadRequestException("Bitiş saati başlangıçtan sonra olmalı");
-        }
-        if (Duration.between(req.startTime(), req.endTime()).toDays() > 60) {
-            throw new BadRequestException("Tek seferde en fazla 60 günlük aralık kapatılabilir");
-        }
-        Staff staff = access.targetStaff(user, req.staffId());
         LocalDateTime start = req.startTime().truncatedTo(ChronoUnit.MINUTES);
         LocalDateTime end = req.endTime().truncatedTo(ChronoUnit.MINUTES);
-
-        // Kesişen, saati gerçekten kullanan randevular (BLOCKING: onaylı/tamamlandı/gelmedi)
-        List<Appointment> clashing = appointments
-                .findOverlapping(staff.getId(), start, end, AppointmentStatus.BLOCKING)
-                .stream()
-                .filter(a -> a.getStartTime().isBefore(end) && a.getEndTime().isAfter(start))
-                .toList();
-
-        if (!clashing.isEmpty() && !req.forceOrFalse()) {
-            Appointment first = clashing.get(0);
-            throw new BadRequestException(
-                    "Bu aralıkta " + clashing.size() + " randevu var (ilk: " + first.getCustomerName() + " "
-                            + first.getStartTime().format(HHMM) + "). Önce onları taşıyın ya da iptal edin; "
-                            + "yine de kapatmak için \"yine de kapat\" seçeneğini kullanın.");
-        }
+        checkRange(start, end);
+        Staff target = access.targetStaff(user, req.staffId());
+        // M10: onay/taşıma yollarıyla aynı sıra: önce çalışan satır kilidi, sonra çakışma kontrolü.
+        // Kilitsiz okumada aynı anda gelen onay, kontrolden sonra bu aralığa randevu koyabiliyordu.
+        Staff staff = staffRepository.findByIdForUpdate(target.getId()).orElseThrow();
+        int clashes = checkClashes(staff, start, end, req.forceOrFalse());
 
         TimeBlock b = new TimeBlock();
         b.setStaff(staff);
@@ -97,15 +85,70 @@ public class TimeBlockService {
         b.setEndTime(end);
         b.setReason(req.reason() == null || req.reason().isBlank() ? null : req.reason().trim());
         TimeBlock saved = repository.save(b);
-        return mapper.toTimeBlock(saved, clashing.size());
+        return mapper.toTimeBlock(saved, clashes);
+    }
+
+    /**
+     * Kapatılmış saati tek adımda günceller (mobil "uzat": eskiden yeni blok açıp eskisini siliyordu,
+     * ikinci adım patlarsa fazladan blok kalıyordu). Kurallar POST ile aynı; bloklar arası çakışmaya
+     * POST'ta da bakılmıyor, burada da bakılmaz (bilinçli: üst üste mola zararsız).
+     */
+    @Transactional
+    public TimeBlockResponse update(CustomUserDetails user, Long id, TimeBlockUpdateRequest req) {
+        TimeBlock b = findOwned(user, id);
+        LocalDateTime start = (req.startTime() != null ? req.startTime() : b.getStartTime()).truncatedTo(ChronoUnit.MINUTES);
+        LocalDateTime end = (req.endTime() != null ? req.endTime() : b.getEndTime()).truncatedTo(ChronoUnit.MINUTES);
+        checkRange(start, end);
+        Staff staff = staffRepository.findByIdForUpdate(b.getStaff().getId()).orElseThrow();
+        int clashes = checkClashes(staff, start, end, req.forceOrFalse());
+
+        b.setStartTime(start);
+        b.setEndTime(end);
+        if (req.reason() != null) {
+            b.setReason(req.reason().isBlank() ? null : req.reason().trim());
+        }
+        return mapper.toTimeBlock(b, clashes);
+    }
+
+    private void checkRange(LocalDateTime start, LocalDateTime end) {
+        if (!end.isAfter(start)) {
+            throw new BadRequestException("Bitiş saati başlangıçtan sonra olmalı");
+        }
+        if (Duration.between(start, end).toDays() > 60) {
+            throw new BadRequestException("Tek seferde en fazla 60 günlük aralık kapatılabilir");
+        }
+        // M10: tamamen geçmişte kalan aralık kapatılamaz (şu an süren mola kapatılabilir)
+        if (!end.isAfter(LocalDateTime.now(clock))) {
+            throw new BadRequestException("Geçmiş bir saat aralığı kapatılamaz");
+        }
+    }
+
+    /** Aralıktaki, saati gerçekten kullanan randevuları sayar (BLOCKING); force yoksa varsa 400. */
+    private int checkClashes(Staff staff, LocalDateTime start, LocalDateTime end, boolean force) {
+        List<Appointment> clashing = appointments
+                .findOverlapping(staff.getId(), start, end, AppointmentStatus.BLOCKING)
+                .stream()
+                .filter(a -> a.getStartTime().isBefore(end) && a.getEndTime().isAfter(start))
+                .toList();
+        if (!clashing.isEmpty() && !force) {
+            Appointment first = clashing.get(0);
+            throw new BadRequestException(
+                    "Bu aralıkta " + clashing.size() + " randevu var (ilk: " + first.getCustomerName() + " "
+                            + first.getStartTime().format(HHMM) + "). Önce onları taşıyın ya da iptal edin; "
+                            + "yine de kapatmak için \"yine de kapat\" seçeneğini kullanın.");
+        }
+        return clashing.size();
+    }
+
+    private TimeBlock findOwned(CustomUserDetails user, Long id) {
+        return repository.findById(id)
+                .filter(x -> x.getStaff().getBusiness().getId().equals(user.getBusinessId()))
+                .filter(x -> user.isOwner() || x.getStaff().getId().equals(user.getStaffId()))
+                .orElseThrow(() -> new ResourceNotFoundException("Kapalı saat bulunamadı"));
     }
 
     @Transactional
     public void delete(CustomUserDetails user, Long id) {
-        TimeBlock b = repository.findById(id)
-                .filter(x -> x.getStaff().getBusiness().getId().equals(user.getBusinessId()))
-                .filter(x -> user.isOwner() || x.getStaff().getId().equals(user.getStaffId()))
-                .orElseThrow(() -> new ResourceNotFoundException("Kapalı saat bulunamadı"));
-        repository.delete(b);
+        repository.delete(findOwned(user, id));
     }
 }

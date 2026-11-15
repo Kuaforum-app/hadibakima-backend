@@ -31,6 +31,7 @@ public class PanelController {
     private final AppointmentService appointmentService;
     private final TimeBlockService timeBlockService;
     private final DashboardService dashboardService;
+    private final StatsService statsService;
     private final CatalogService catalogService;
     private final FileStorageService fileStorageService;
     private final DeviceService deviceService;
@@ -41,13 +42,14 @@ public class PanelController {
                            TimeBlockService timeBlockService, DashboardService dashboardService,
                            CatalogService catalogService, FileStorageService fileStorageService,
                            DeviceService deviceService, BusinessService businessService,
-                           AccountDeletionService accountDeletionService) {
+                           AccountDeletionService accountDeletionService, StatsService statsService) {
         this.businessService = businessService;
         this.accountDeletionService = accountDeletionService;
         this.staffService = staffService;
         this.appointmentService = appointmentService;
         this.timeBlockService = timeBlockService;
         this.dashboardService = dashboardService;
+        this.statsService = statsService;
         this.catalogService = catalogService;
         this.fileStorageService = fileStorageService;
         this.deviceService = deviceService;
@@ -138,6 +140,18 @@ public class PanelController {
         return dashboardService.forStaff(user, date);
     }
 
+    /**
+     * Geçmiş randevu istatistikleri: /stats?from=2026-06-01&to=2026-11-15&staffId=3
+     * Varsayılan aralık son 6 ay. Çalışan yalnız kendi verisini görür.
+     */
+    @GetMapping("/stats")
+    public StatsResponse stats(@AuthenticationPrincipal CustomUserDetails user,
+                               @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+                               @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+                               @RequestParam(required = false) Long staffId) {
+        return statsService.stats(user, from, to, staffId);
+    }
+
     /** Takvim görünümü: /appointments?from=2026-11-03&to=2026-11-09 (gün veya hafta). */
     @GetMapping("/appointments")
     public List<AppointmentResponse> appointments(@AuthenticationPrincipal CustomUserDetails user,
@@ -222,6 +236,13 @@ public class PanelController {
     public TimeBlockResponse createBlock(@AuthenticationPrincipal CustomUserDetails user,
                                          @Valid @RequestBody TimeBlockRequest request) {
         return timeBlockService.create(user, request);
+    }
+
+    /** Kapatılmış saati güncelle (ör. molayı uzat). Boş alanlar değişmez. */
+    @PatchMapping("/blocks/{id}")
+    public TimeBlockResponse updateBlock(@AuthenticationPrincipal CustomUserDetails user, @PathVariable Long id,
+                                         @Valid @RequestBody TimeBlockUpdateRequest request) {
+        return timeBlockService.update(user, id, request);
     }
 
     @DeleteMapping("/blocks/{id}")

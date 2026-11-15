@@ -217,6 +217,86 @@ class AppointmentFlowRulesTest {
         return "0532" + String.format("%07d", ++phoneCounter);
     }
 
+    @Test
+    void timeBlockInThePastIsRejected_butOngoingBlockIsAllowed() throws Exception {
+        // M10: tamamen geçmişte kalan aralık kapatılamaz
+        LocalDateTime pastStart = LocalDateTime.now().minusHours(3).withSecond(0).withNano(0);
+        mvc.perform(post("/api/panel/blocks")
+                        .header("Authorization", authHeader())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"staffId\":null,\"startTime\":\"" + pastStart + "\",\"endTime\":\""
+                                + pastStart.plusHours(1) + "\",\"reason\":\"Gecmis\"}"))
+                .andExpect(status().isBadRequest());
+
+        // Şu an süren mola (başlangıç geçmişte, bitiş gelecekte) kapatılabilir
+        LocalDateTime ongoing = LocalDateTime.now().minusMinutes(5).withSecond(0).withNano(0);
+        mvc.perform(post("/api/panel/blocks")
+                        .header("Authorization", authHeader())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"staffId\":null,\"startTime\":\"" + ongoing + "\",\"endTime\":\""
+                                + ongoing.plusMinutes(30) + "\",\"reason\":\"Mola\",\"force\":true}"))
+                .andExpect(status().isCreated());
+    }
+
+    @Test
+    void timeBlockCanBeExtendedInOneStep() throws Exception {
+        LocalDate day = LocalDate.now().plusDays(3);
+        if (day.getDayOfWeek() == java.time.DayOfWeek.SUNDAY) day = day.plusDays(1); // kapalı gün
+        LocalDateTime start = day.atTime(12, 0);
+
+        // Blok aç: 12:00-12:30
+        String created = mvc.perform(post("/api/panel/blocks")
+                        .header("Authorization", authHeader())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"staffId\":null,\"startTime\":\"" + start + "\",\"endTime\":\""
+                                + start.plusMinutes(30) + "\",\"reason\":\"Mola\"}"))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        long id = json.readTree(created).get("id").asLong();
+
+        // Yalnız bitişi uzat: 12:00-13:00; başlangıç ve açıklama aynı kalır
+        String patched = mvc.perform(patch("/api/panel/blocks/" + id)
+                        .header("Authorization", authHeader())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"endTime\":\"" + start.plusHours(1) + "\"}"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        JsonNode b = json.readTree(patched);
+        assertThat(b.get("id").asLong()).isEqualTo(id);
+        assertThat(b.get("startTime").asText()).startsWith(start.toString());
+        assertThat(b.get("endTime").asText()).startsWith(start.plusHours(1).toString());
+        assertThat(b.get("reason").asText()).isEqualTo("Mola");
+
+        // 13:30'da onaylı randevu var: blok oraya uzatılamaz, "yine de kapat" ile uzatılır
+        createManualAppointment(start.plusMinutes(90), 30, "Musteri Uzat", nextPhone());
+        mvc.perform(patch("/api/panel/blocks/" + id)
+                        .header("Authorization", authHeader())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"endTime\":\"" + start.plusHours(2) + "\"}"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(patch("/api/panel/blocks/" + id)
+                        .header("Authorization", authHeader())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"endTime\":\"" + start.plusHours(2) + "\",\"force\":true}"))
+                .andExpect(status().isOk());
+
+        // Geçmişe çekilemez, bitiş başlangıçtan önce olamaz, olmayan blok 404
+        LocalDateTime past = LocalDateTime.now().minusDays(2).withSecond(0).withNano(0);
+        mvc.perform(patch("/api/panel/blocks/" + id)
+                        .header("Authorization", authHeader())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"startTime\":\"" + past + "\",\"endTime\":\"" + past.plusHours(1) + "\"}"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(patch("/api/panel/blocks/" + id)
+                        .header("Authorization", authHeader())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"endTime\":\"" + start.minusMinutes(30) + "\"}"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(patch("/api/panel/blocks/999999")
+                        .header("Authorization", authHeader())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"endTime\":\"" + start.plusHours(1) + "\"}"))
+                .andExpect(status().isNotFound());
+    }
+
     private void createTimeBlock(LocalDateTime start, LocalDateTime end) throws Exception {
         String body = """
                 {

@@ -12,7 +12,7 @@ import java.util.List;
 /**
  * Randevu. Müşterinin hesabı yoktur; ad soyad + telefon randevunun üzerinde tutulur.
  * Müşteri randevusunu manageToken içeren link ile görüntüler / iptal eder.
- * Online istekte süre geçici olarak 30 dk'dır; berber onaylarken gerçek süreyi belirler.
+ * Online istekte süre geçici olarak 1 saattir; berber onaylarken gerçek süreyi belirler (en az 30 dk).
  */
 @Entity
 @Table(name = "appointments", indexes = {

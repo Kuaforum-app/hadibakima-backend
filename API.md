@@ -49,7 +49,7 @@ SMS sadece Türkiye numaralarına gider; yabancı numaralı müşteri durumu ran
 ### Hız sınırı (`429`)
 IP başına: giriş 5 dakikada 10, kayıt saatte 5, şifre sıfırlama 15 dakikada 5, doğrulama kodu 15 dakikada 10, randevu isteği saatte 10, iptal saatte 20, müşteri sayfası okuma dakikada 300. Aşılırsa `429` + `Retry-After` (saniye) başlığı ve standart hata gövdesi: `{ "code": 429, "message": "Çok fazla deneme yaptınız…" }`. Değerler `app.rate-limit.*` ayarlarındadır.
 
-**Süre kuralları:** online istekler 30 dakikalık aralıklarla alınır (09:00, 09:30, …). Randevu süresi en az 30 dk, en fazla 8 saattir ve **berber belirler** (onaylarken veya manuel eklerken). Hizmetlerdeki `durationMinutes` sadece tahmindir, onay ekranında öneri olarak kullanılır.
+**Süre kuralları:** online istekler 30 dakikalık aralıklarla alınır (09:00, 09:30, …), ama bir saatin listelenmesi için arkasında **en az 1 saat** boşluk olmalı; bekleyen istek 1 saatlik tutulur (15 Kasım, M8). Randevu süresi en az 30 dk, en fazla 8 saattir ve **berber belirler** (onaylarken veya manuel eklerken). Hizmetlerdeki `durationMinutes` sadece tahmindir, onay ekranında öneri olarak kullanılır.
 
 `source`: `ONLINE` (müşteri QR'dan aldı) veya `MANUAL` (berber panelden ekledi).
 
@@ -61,7 +61,7 @@ IP başına: giriş 5 dakikada 10, kayıt saatte 5, şifre sıfırlama 15 dakika
 
 QR kod şu adresi açar: `{PUBLIC_BASE_URL}/b/{slug}` → PWA bu slug ile aşağıdaki uçları çağırır.
 
-**Akış:** işletmenin profilini göster (galeri, videolar, berberler, hizmetler) → "Randevu iste" → hizmet(ler) seç → berber seç veya "Fark etmez" → gün seç → 30 dk'lık boş saatlerden birini seç → ad soyad + telefon → istek gönderilir → berber onaylayınca kesinleşir.
+**Akış:** işletmenin profilini göster (galeri, videolar, berberler, hizmetler) → "Randevu iste" → hizmet(ler) seç → berber seç veya "Fark etmez" → gün seç → boş saatlerden birini seç (arkasında en az 1 saat boşluk olanlar) → ad soyad + telefon → istek gönderilir → berber onaylayınca kesinleşir.
 
 ### `GET /api/public/businesses/{slug}`
 İşletme vitrini: profil, galeri, videolar, çalışma saatleri, hizmetler, berberler.
@@ -96,7 +96,7 @@ Web ana sayfasındaki işletme listesi: yayında, aktif ve aboneliği/denemesi s
 Sunucu ayarı `DIRECTORY_PAID_ONLY=true` yapılınca deneme sürümündekiler listeden çıkar (yalnız ödeme yapanlar).
 
 ### `GET /api/public/businesses/{slug}/availability?serviceIds=1,2&date=2026-11-05&staffId=3`
-O günün istek gönderilebilecek saatleri (30 dk aralıkla). Onaylı randevular ve kapatılan saatler düşülür; bekleyen istekler düşülmez.
+O günün istek gönderilebilecek saatleri (30 dk aralıkla; arkasında en az 1 saat boşluk olanlar). Onaylı randevular ve kapatılan saatler düşülür; bekleyen istekler düşülmez.
 ```json
 [{ "time": "09:00:00", "staffIds": [1, 2] }, { "time": "09:30:00", "staffIds": [2] }]
 ```
@@ -213,6 +213,25 @@ STAFF her zaman sadece **kendi** takvimini görür. OWNER `staffId` vererek baş
 ```
 Kart önerileri: "Bugün 8 randevu · 4 kaldı", "Bugün 1.200 ₺ (hedef 2.650 ₺)", "Bu hafta 6.400 ₺ ▲%12", "Doluluk %64", "Sıradaki: 14:30 Ali Y. – Saç Kesimi", "1 onay bekleyen".
 
+### İstatistik (geçmiş randevular)
+**`GET /api/panel/stats?from=2026-06-01&to=2026-11-15&staffId=3`**
+Üçü de boş bırakılabilir: `to` boşsa bugün (gelecek bir tarih verilirse bugüne çekilir), `from` boşsa `to`nun 5 ay öncesinin ayının 1'i (son 6 ay). `from > to` ya da aralık 366 günden uzunsa `400`. Çalışan yalnız kendi verisini görür; `staffId` yalnız sahibin işine yarar (çalışan başkasını isterse `403`).
+Saati henüz gelmemiş randevular ile `PENDING`/`CONFIRMED` durumları istatistiğe **girmez**. Ciro yalnız `COMPLETED` randevulardan gelir.
+```json
+{
+  "from": "2026-06-01", "to": "2026-11-15",
+  "totals": { "completedCount": 182, "noShowCount": 9, "canceledCount": 14, "rejectedCount": 5,
+              "revenue": 54600.00, "noShowPercent": 5 },
+  "months": [{ "month": "2026-06", "completedCount": 28, "noShowCount": 2, "revenue": 8400.00 }],
+  "staff": [{ "staffId": 3, "fullName": "Mehmet Kaya", "completedCount": 96, "noShowCount": 4, "revenue": 29100.00 }],
+  "topServices": [{ "serviceId": 1, "name": "Saç Kesimi", "count": 120 }]
+}
+```
+- `months`: `from` ayından `to` ayına kadar **her ay** döner; verisi olmayan ay 0 ile gelir, sıra eskiden yeniye.
+- `staff`: yalnız en az bir `COMPLETED` ya da `NO_SHOW`'u olan çalışanlar, ciroya göre azalan.
+- `topServices`: yalnız tamamlanan randevuların hizmetleri, sayıya göre azalan (eşitlikte ada göre), en fazla 10.
+- `noShowPercent`: `noShowCount / (completedCount + noShowCount)`, tam sayıya yuvarlanır; ikisi de 0 ise 0.
+
 ### Randevular
 **`GET /api/panel/appointments?from=2026-11-03&to=2026-11-09&staffId=2`** (gün/hafta görünümü, en fazla 62 gün)
 ```json
@@ -258,6 +277,7 @@ Kart önerileri: "Bugün 8 randevu · 4 kaldı", "Bugün 1.200 ₺ (hedef 2.650 
 ### Saat kapatma (mola, izin, tatil)
 - `GET /api/panel/blocks?from=2026-11-01&to=2026-11-30&staffId=`
 - `POST /api/panel/blocks` → `201` — `{ "staffId": null, "startTime": "2026-11-10T12:00:00", "endTime": "2026-11-10T13:00:00", "reason": "Öğle arası" }`
+- `PATCH /api/panel/blocks/{id}` → `200` + güncel blok — `{ "startTime": null, "endTime": "2026-11-10T14:00:00", "reason": null, "force": false }`. Molayı uzatmak gibi işler için tek adımda güncelleme. Boş (`null`) alan değişmez; `reason: ""` açıklamayı siler. Kurallar `POST` ile aynı: bitiş başlangıçtan sonra, en fazla 60 gün, tamamen geçmişte kalan aralık `400`, yeni aralıkta onaylı randevu varsa `400` (`force: true` ile yine de güncellenir). Çalışan değiştirilemez. Başka işletmenin/çalışanın bloğu `404`.
 - `DELETE /api/panel/blocks/{id}` → `204`
 
 ### Profil ("sanatını konuştursun")
