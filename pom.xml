@@ -28,7 +28,7 @@
 	</scm>
 	<properties>
 		<java.version>17</java.version>
-		<jjwt.version>0.12.6</jjwt.version>
+		<jjwt.version>0.13.0</jjwt.version>
 		<!--
 			Spring Boot 3.5.16'nın yönettiği sürümlerde kalan CVE'ler için nokta sürüm yükseltmeleri.
 			Aynı minor hattında kalındığı için ikili uyumluluk korunur; kaldırılırsa OSV taraması
@@ -132,24 +132,24 @@
 		<dependency>
 			<groupId>com.google.zxing</groupId>
 			<artifactId>core</artifactId>
-			<version>3.5.3</version>
+			<version>3.5.4</version>
 		</dependency>
 		<dependency>
 			<groupId>com.google.zxing</groupId>
 			<artifactId>javase</artifactId>
-			<version>3.5.3</version>
+			<version>3.5.4</version>
 		</dependency>
 
 		<!-- Hata izleme: SENTRY_DSN bossa kapali. log.error satirlari da Sentry'ye gider (sentry-logback) -->
 		<dependency>
 			<groupId>io.sentry</groupId>
 			<artifactId>sentry-spring-boot-starter-jakarta</artifactId>
-			<version>8.62.0</version>
+			<version>8.64.0</version>
 		</dependency>
 		<dependency>
 			<groupId>io.sentry</groupId>
 			<artifactId>sentry-logback</artifactId>
-			<version>8.62.0</version>
+			<version>8.64.0</version>
 		</dependency>
 
 		<!-- Testler için bellek içi veritabanı -->
