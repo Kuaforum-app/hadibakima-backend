@@ -17,7 +17,7 @@ Mobil uygulama da aynı adrese (`https://ALANADI`) bağlanır.
 
 1. `mvnw clean test` → hepsi geçmeli.
 2. `tools\dogrula.bat` → PostgreSQL ile açılıp duman testi geçmeli.
-3. Kod bir git deposundaysa (GitHub/GitLab, **özel/private** depo) sunucuya `git clone` ile çekmek en kolayı. Değilse iki klasörü (backend ve `berberim-web`) WinSCP ile sunucuya kopyalayabilirsin (`target`, `node_modules`, `uploads` klasörlerini kopyalama).
+3. Kod bir git deposundaysa (GitHub/GitLab, **özel/private** depo) sunucuya `git clone` ile çekmek en kolayı. Değilse iki klasörü (backend ve `hadibakima-web`) WinSCP ile sunucuya kopyalayabilirsin (`target`, `node_modules`, `uploads` klasörlerini kopyalama).
 
 ## 1. Alan adı
 
@@ -52,7 +52,7 @@ ssh hadibakima@SUNUCU_IP
 ```bash
 cd ~
 git clone <backend-deposu> berber-randevu-sistemi-BACKEND
-git clone <pwa-deposu> berberim-web
+git clone <pwa-deposu> hadibakima-web
 cd berber-randevu-sistemi-BACKEND/deploy
 ```
 

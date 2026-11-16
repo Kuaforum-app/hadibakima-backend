@@ -5,7 +5,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 ./yedekle.sh
 git -C .. pull --ff-only
-git -C "${WEB_DIR:-../../berberim-web}" pull --ff-only
+git -C "${WEB_DIR:-../../hadibakima-web}" pull --ff-only
 docker compose up -d --build
 docker image prune -f
 docker compose ps

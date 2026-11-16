@@ -8,7 +8,7 @@
 # Kapatmak icin pencerede Enter'a basin.
 
 param(
-    [string]$WebDir = 'D:\berberim-web'
+    [string]$WebDir = 'D:\hadibakima-web'
 )
 
 [Console]::OutputEncoding = [Text.Encoding]::UTF8

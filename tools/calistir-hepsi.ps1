@@ -5,8 +5,8 @@ param([switch]$Durdur)
 
 $Tools = $PSScriptRoot
 $Root  = Split-Path $Tools -Parent
-$WebDir = 'D:\berberim-web'
-$AppDir = 'D:\berberimapp'
+$WebDir = 'D:\hadibakima-web'
+$AppDir = 'D:\hadibakima-app'
 
 function Say($m, $c = 'Gray') { Write-Host $m -ForegroundColor $c }
 function PortAcik($p) {
@@ -134,7 +134,7 @@ if ((Test-Path $paket) -and (-not (Test-Path $kurulu) -or (Get-Item $paket).Last
         Say '      kuruldu' 'Gray'
         if (PortAcik 5173) { PortKapat 5173; Start-Sleep -Seconds 2 }
     } else {
-        Say '      npm install basarisiz; berberim-web klasorunde elle "npm install" calistir' 'Red'
+        Say '      npm install basarisiz; hadibakima-web klasorunde elle "npm install" calistir' 'Red'
     }
 }
 $webIsaret = Join-Path $Tools 'web-adres.txt'

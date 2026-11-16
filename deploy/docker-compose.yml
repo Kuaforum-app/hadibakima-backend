@@ -49,9 +49,9 @@ services:
       - "8080"
 
   web:
-    # PWA klasörü (varsayılan: bu reponun yanında berberim-web)
+    # PWA klasörü (varsayılan: bu reponun yanında hadibakima-web)
     build:
-      context: ${WEB_DIR:-../../berberim-web}
+      context: ${WEB_DIR:-../../hadibakima-web}
       args:
         VITE_LEGAL_COMPANY: ${LEGAL_COMPANY:-}
         VITE_LEGAL_ADDRESS: ${LEGAL_ADDRESS:-}
