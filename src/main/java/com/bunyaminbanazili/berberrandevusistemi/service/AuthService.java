@@ -18,6 +18,13 @@ import com.bunyaminbanazili.berberrandevusistemi.security.CustomUserDetails;
 import com.bunyaminbanazili.berberrandevusistemi.security.CustomUserDetailsService;
 import com.bunyaminbanazili.berberrandevusistemi.security.JwtTokenProvider;
 import com.bunyaminbanazili.berberrandevusistemi.security.LoginAttemptGuard;
+import com.bunyaminbanazili.berberrandevusistemi.exception.ResourceAlreadyExistsException;
+import com.bunyaminbanazili.berberrandevusistemi.request.SocialLoginRequest;
+import com.bunyaminbanazili.berberrandevusistemi.request.SocialRegisterRequest;
+import com.bunyaminbanazili.berberrandevusistemi.response.SocialAuthResponse;
+import com.bunyaminbanazili.berberrandevusistemi.social.SocialIdentity;
+import com.bunyaminbanazili.berberrandevusistemi.social.SocialProvider;
+import com.bunyaminbanazili.berberrandevusistemi.social.SocialTokenVerifier;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -27,10 +34,13 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.util.Base64;
+import java.util.Optional;
 
 @Service
 public class AuthService {
@@ -47,6 +57,8 @@ public class AuthService {
     private final CustomUserDetailsService userDetailsService;
     private final SaloonServiceRepository saloonServiceRepository;
     private final LoginAttemptGuard loginAttemptGuard;
+    private final SocialTokenVerifier socialVerifier;
+    private static final SecureRandom RANDOM = new SecureRandom();
 
     public AuthService(AuthenticationManager authenticationManager, JwtTokenProvider jwtTokenProvider,
                        PanelAccess access, PasswordEncoder passwordEncoder, Clock clock,
@@ -54,7 +66,9 @@ public class AuthService {
                        AccountCodeService codes, StaffRepository staffRepository,
                        CustomUserDetailsService userDetailsService,
                        SaloonServiceRepository saloonServiceRepository,
-                       LoginAttemptGuard loginAttemptGuard) {
+                       LoginAttemptGuard loginAttemptGuard,
+                       SocialTokenVerifier socialVerifier) {
+        this.socialVerifier = socialVerifier;
         this.codes = codes;
         this.staffRepository = staffRepository;
         this.userDetailsService = userDetailsService;
@@ -188,6 +202,91 @@ public class AuthService {
         staff.setPassword(passwordEncoder.encode(r.newPassword()));
         staff.setCredentialsChangedAt(LocalDateTime.now(ZoneId.of(props.timezone())));
 
+        Business b = staff.getBusiness();
+        return new AuthResponse(jwtTokenProvider.generateToken(user), jwtTokenProvider.generateRefreshToken(user), "Bearer",
+                jwtTokenProvider.getExpirationMs(), jwtTokenProvider.getRefreshExpirationMs(), user.getRole(),
+                staff.getId(), b.getId(), staff.getFullName(), b.getName(), b.getSlug(),
+                b.getSubscriptionEndsAt(), b.isOpenForBooking(LocalDate.now(clock)), b.isTrial(),
+                staff.isEmailVerified(), b.isPublished(), computeSetupCompleted(b));
+    }
+
+    // ------------------------------------------------------------------ Google / Apple ile giriş
+
+    /**
+     * Google / Apple kimlik jetonuyla giriş. Hesap önce sağlayıcı kimliğiyle ({@code sub}), yoksa
+     * e-postayla aranır; e-postayla bulunan hesap bu sağlayıcıya bağlanır (sağlayıcı e-postayı doğruladı).
+     * Hesap yoksa kayıt gerektiği bildirilir; hesap AÇILMAZ (işletme adı ve telefon gerekir).
+     */
+    @Transactional
+    public SocialAuthResponse socialLogin(SocialLoginRequest r) {
+        SocialIdentity id = socialVerifier.verify(r.provider(), r.idToken());
+        Staff staff = findBySubject(id).orElse(null);
+        if (staff == null) {
+            staff = staffRepository.findByEmailIgnoreCase(id.email()).orElse(null);
+            if (staff == null) {
+                return new SocialAuthResponse(true, null, id.email(), id.name());
+            }
+            // Bu e-posta aynı sağlayıcının BAŞKA bir hesabına bağlıysa sessizce devralma
+            if (subjectOf(staff, id.provider()) != null) {
+                throw new BadRequestException("Bu e-posta başka bir " + label(id.provider()) + " hesabına bağlı; e-posta ve şifreyle giriş yapın");
+            }
+            setSubject(staff, id);
+        }
+        // Sağlayıcı bu adresi doğruladı: hesap e-postasıyla aynıysa hesap da doğrulanmış sayılır
+        if (staff.getEmail().equalsIgnoreCase(id.email())) markVerified(staff);
+        return new SocialAuthResponse(false, fullSession(staff), null, null);
+    }
+
+    /**
+     * Google / Apple ile "İşletme hesabıyla kaydol": işletme + sahip hesabı açılır. E-posta sağlayıcıdan gelir
+     * ve doğrulanmış sayılır. Şifre rastgeledir, kimseye gösterilmez; istenirse "Şifremi unuttum" ile belirlenir.
+     */
+    @Transactional
+    public AuthResponse socialRegister(SocialRegisterRequest r) {
+        SocialIdentity id = socialVerifier.verify(r.provider(), r.idToken());
+        if (findBySubject(id).isPresent()) {
+            throw new ResourceAlreadyExistsException("Bu " + label(id.provider()) + " hesabıyla zaten kayıtlısınız; giriş yapın");
+        }
+        // E-posta başka hesapta kullanılıyorsa (veya yönetici adresiyse) newStaff reddeder
+        Business b = onboardingService.createBusiness(r.businessName(), null, r.fullName(), id.email(), randomPassword(),
+                r.phoneNumber(), LocalDate.now(clock).plusDays(props.trialDays()), true);
+        Staff owner = b.getStaff().stream().filter(Staff::isOwner).findFirst().orElseThrow();
+        setSubject(owner, id);
+        markVerified(owner);
+        return fullSession(owner);
+    }
+
+    private Optional<Staff> findBySubject(SocialIdentity id) {
+        return id.provider() == SocialProvider.GOOGLE
+                ? staffRepository.findByGoogleSubject(id.subject())
+                : staffRepository.findByAppleSubject(id.subject());
+    }
+
+    private static String subjectOf(Staff s, SocialProvider p) {
+        return p == SocialProvider.GOOGLE ? s.getGoogleSubject() : s.getAppleSubject();
+    }
+
+    private static void setSubject(Staff s, SocialIdentity id) {
+        if (id.provider() == SocialProvider.GOOGLE) s.setGoogleSubject(id.subject());
+        else s.setAppleSubject(id.subject());
+    }
+
+    private static String label(SocialProvider p) {
+        return p == SocialProvider.GOOGLE ? "Google" : "Apple";
+    }
+
+    private static String randomPassword() {
+        byte[] bytes = new byte[32];
+        RANDOM.nextBytes(bytes);
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+    }
+
+    /** Şifresiz giriş sonrası yeni erişim + yenileme jetonu (giriş yanıtıyla aynı biçim). */
+    private AuthResponse fullSession(Staff staff) {
+        CustomUserDetails user = (CustomUserDetails) userDetailsService.loadUserByUsername(staff.getEmail());
+        if (user.isAdmin() || !user.isEnabled()) {
+            throw new BadRequestException("Hesabınız etkin değil; işletme sahibiyle görüşün");
+        }
         Business b = staff.getBusiness();
         return new AuthResponse(jwtTokenProvider.generateToken(user), jwtTokenProvider.generateRefreshToken(user), "Bearer",
                 jwtTokenProvider.getExpirationMs(), jwtTokenProvider.getRefreshExpirationMs(), user.getRole(),

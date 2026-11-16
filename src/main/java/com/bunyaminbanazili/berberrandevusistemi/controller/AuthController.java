@@ -8,6 +8,9 @@ import com.bunyaminbanazili.berberrandevusistemi.request.VerifyEmailRequest;
 import com.bunyaminbanazili.berberrandevusistemi.request.LoginRequest;
 import com.bunyaminbanazili.berberrandevusistemi.request.RefreshRequest;
 import com.bunyaminbanazili.berberrandevusistemi.request.RegisterBusinessRequest;
+import com.bunyaminbanazili.berberrandevusistemi.request.SocialLoginRequest;
+import com.bunyaminbanazili.berberrandevusistemi.request.SocialRegisterRequest;
+import com.bunyaminbanazili.berberrandevusistemi.response.SocialAuthResponse;
 import com.bunyaminbanazili.berberrandevusistemi.response.AuthResponse;
 import com.bunyaminbanazili.berberrandevusistemi.response.InvitePreviewResponse;
 import com.bunyaminbanazili.berberrandevusistemi.security.CustomUserDetails;
@@ -66,6 +69,19 @@ public class AuthController {
     @ResponseStatus(HttpStatus.CREATED)
     public AuthResponse registerBusiness(@Valid @RequestBody RegisterBusinessRequest request) {
         return authService.registerBusiness(request);
+    }
+
+    /** Google / Apple ile giriş. Hesap yoksa {@code registrationRequired=true} döner (hesap açılmaz). */
+    @PostMapping("/social")
+    public SocialAuthResponse social(@Valid @RequestBody SocialLoginRequest request) {
+        return authService.socialLogin(request);
+    }
+
+    /** Google / Apple ile "İşletme hesabıyla kaydol": e-posta sağlayıcıdan gelir, şifre sorulmaz. */
+    @PostMapping("/social/register")
+    @ResponseStatus(HttpStatus.CREATED)
+    public AuthResponse socialRegister(@Valid @RequestBody SocialRegisterRequest request) {
+        return authService.socialRegister(request);
     }
 
     /** Şifremi unuttum: kayıtlıysa e-postaya 6 haneli kod gider. Cevap her zaman 204'tür. */

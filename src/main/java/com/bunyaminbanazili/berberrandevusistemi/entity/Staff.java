@@ -88,6 +88,14 @@ public class Staff {
     /** Şifre sıfırlanınca güncellenir: bu andan önce verilmiş tüm oturumlar (token) geçersiz olur. */
     private LocalDateTime credentialsChangedAt;
 
+    /** Google ile giriş bağlandıysa Google hesabının kalıcı kimliği ({@code sub}). */
+    @Column(unique = true)
+    private String googleSubject;
+
+    /** Apple ile giriş bağlandıysa Apple hesabının kalıcı kimliği ({@code sub}). */
+    @Column(unique = true)
+    private String appleSubject;
+
     public boolean isOwner() {
         return role == StaffRole.OWNER;
     }
@@ -140,4 +148,8 @@ public class Staff {
     public boolean isEmailVerified() { return emailVerifiedAt != null; }
     public LocalDateTime getCredentialsChangedAt() { return credentialsChangedAt; }
     public void setCredentialsChangedAt(LocalDateTime credentialsChangedAt) { this.credentialsChangedAt = credentialsChangedAt; }
+    public String getGoogleSubject() { return googleSubject; }
+    public void setGoogleSubject(String googleSubject) { this.googleSubject = googleSubject; }
+    public String getAppleSubject() { return appleSubject; }
+    public void setAppleSubject(String appleSubject) { this.appleSubject = appleSubject; }
 }

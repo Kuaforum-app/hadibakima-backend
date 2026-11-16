@@ -16,6 +16,10 @@ public interface StaffRepository extends JpaRepository<Staff, Long> {
 
     boolean existsByEmailIgnoreCase(String email);
 
+    Optional<Staff> findByGoogleSubject(String googleSubject);
+
+    Optional<Staff> findByAppleSubject(String appleSubject);
+
     Optional<Staff> findByIdAndBusinessId(Long id, Long businessId);
 
     List<Staff> findByBusinessIdOrderBySortOrderAscIdAsc(Long businessId);

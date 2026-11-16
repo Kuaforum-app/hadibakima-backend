@@ -168,6 +168,28 @@ Cevapta `trial: true`, `subscriptionEndsAt` deneme bitiş günü, `businessSlug`
 Sahibin e-postasına **6 haneli doğrulama kodu** gider (24 saat geçerli). **Doğrulanana kadar işletme sayfası müşterilere kapalıdır** (sahte kayıtlar görünmesin); sahip uygulamaya girip her şeyi hazırlayabilir. Yöneticinin açtığı işletmeler direkt yayındadır.
 Kayıttan sonra önerilen ilk ekranlar: profil (ad, adres, açıklama, kapak), fotoğraf/video yükleme, hizmetler, çalışma saatleri, QR kod.
 
+### Google / Apple ile giriş ve kayıt (16 Kasım)
+Yalnız mobil uygulama (işletme sahibi ve çalışan). Uygulama sağlayıcının kendi giriş ekranından **kimlik jetonu (ID token)** alır ve sunucuya gönderir; sunucu imzayı sağlayıcının açık anahtarıyla, `iss`, `aud` (bizim istemci kimliklerimiz), `exp` ve doğrulanmış e-postayı denetler. Sağlayıcı ayarı boşsa (`GOOGLE_CLIENT_IDS` / `APPLE_AUDIENCES`) o sağlayıcı `400` "… ile giriş şu an kapalı" döner. Hız sınırı: giriş `login`, kayıt `register` kovasıyla.
+
+**`POST /api/auth/social`** → `200`
+```json
+{ "provider": "GOOGLE", "idToken": "eyJ..." }
+```
+`provider`: `GOOGLE` | `APPLE`. Cevap:
+```json
+{ "registrationRequired": false, "session": { /* login cevabıyla aynı */ }, "email": null, "fullName": null }
+```
+- Hesap önce sağlayıcı kimliğiyle (`sub`), yoksa e-postayla bulunur. **Aynı e-postalı şifreli hesap varsa otomatik bağlanır** (sağlayıcı e-postayı doğruladı) ve hesap doğrulanmış sayılır; şifreyle giriş de çalışmaya devam eder.
+- Hesap yoksa `registrationRequired: true`, `session: null`, `email` ve `fullName` (Google adı; Apple ad göndermez) dolu döner — **hesap açılmaz**; uygulama işletme adı + telefon sorup aşağıdaki kaydı çağırır.
+- Bu e-posta aynı sağlayıcının **başka** bir hesabına bağlıysa `400`. Hesap pasif / işletme durdurulmuşsa `400`. Geçersiz / süresi dolmuş / başka uygulamaya verilmiş jeton `400`.
+
+**`POST /api/auth/social/register`** → `201` (login cevabıyla aynı)
+```json
+{ "provider": "APPLE", "idToken": "eyJ...", "businessName": "Fade Studio", "fullName": "Can Demir", "phoneNumber": "0539 111 22 33" }
+```
+E-posta sağlayıcıdan gelir, **doğrulanmış sayılır** (`emailVerified: true`, sayfa yayında). Şifre sorulmaz: hesabın kimseye gösterilmeyen rastgele şifresi olur. Şifre gerektiren işlemler (şifre değiştirme, hesap silme) için önce **"Şifremi unuttum"** ile şifre belirlenir. Bu sağlayıcı hesabıyla zaten kayıt varsa veya e-posta kullanılıyorsa `409`.
+> Apple kuralı: iOS uygulamasında Google ile giriş varsa Apple ile giriş de sunulmalı. Apple adı yalnız ilk girişte ve yalnız uygulamaya verir (jetonda yok) — uygulama `fullName` alanını kendisi doldurur. Davet koduyla katılım (`/api/auth/join`) şimdilik yalnız e-posta + şifre.
+
 ### `POST /api/auth/verify-email` (giriş gerekli)
 `{ "code": "123456" }` → güncel oturum (login cevabıyla aynı, aynı token) — `emailVerified: true`, sahipse `businessPublished: true`. Yanlış/süresi dolmuş kod `400`.
 
@@ -401,6 +423,8 @@ Uygulama açılırken `StartupSafetyCheck` denetler: geliştirme JWT anahtarı, 
 | `SEED_DEMO` | Sadece dev profilinde etkili; canlıda açıksa uygulama açılmaz |
 | `PUSH_ENABLED` | Berbere bildirim gönderimi, varsayılan `true` |
 | `EXPO_ACCESS_TOKEN` | İsteğe bağlı; Expo hesabında push güvenliği açıksa |
+| `GOOGLE_CLIENT_IDS` | Google ile giriş: Google Cloud OAuth istemci kimlikleri (Android, iOS, web; virgülle). Boşsa kapalı |
+| `APPLE_AUDIENCES` | Apple ile giriş: iOS paket kimliği (bundle id), varsa Services ID (virgülle). Boşsa kapalı |
 
 ### Sonraki adımlar (henüz yok)
 - Müşteriye WhatsApp bildirimi (SMS 15 Kasım'da kaldırıldı; berbere push bildirimi var)

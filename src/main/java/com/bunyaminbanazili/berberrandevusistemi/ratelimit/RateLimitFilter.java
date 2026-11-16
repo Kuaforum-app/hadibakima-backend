@@ -42,8 +42,8 @@ public class RateLimitFilter extends OncePerRequestFilter {
         this.enabled = r != null && r.enabled();
         if (r == null) return;
         String wait = "Çok fazla deneme yaptınız. Lütfen biraz sonra tekrar deneyin.";
-        add("login", post("/api/auth/login"), r.login(), wait);
-        add("register", post("/api/auth/register-business").or(post("/api/auth/join")), r.register(), wait);
+        add("login", post("/api/auth/login").or(post("/api/auth/social")), r.login(), wait);
+        add("register", post("/api/auth/register-business").or(post("/api/auth/join")).or(post("/api/auth/social/register")), r.register(), wait);
         // Davet kodu tahminini zorlaştırır (giriş ile aynı sınır)
         add("invite", req -> "GET".equals(req.getMethod()) && req.getRequestURI().startsWith("/api/auth/invites/"), r.login(), wait);
         add("reset", post("/api/auth/forgot-password").or(post("/api/auth/reset-password")), r.passwordReset(), wait);

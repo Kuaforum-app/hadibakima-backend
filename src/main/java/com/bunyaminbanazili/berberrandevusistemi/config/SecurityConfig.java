@@ -59,7 +59,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/paylas/**").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/auth/login", "/api/auth/register-business",
                                 "/api/auth/forgot-password", "/api/auth/reset-password", "/api/auth/join",
-                                "/api/auth/refresh").permitAll()
+                                "/api/auth/refresh", "/api/auth/social", "/api/auth/social/register").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/auth/invites/*").permitAll()
                         .requestMatchers("/api/auth/**").authenticated()
                         // Platform yöneticisi
