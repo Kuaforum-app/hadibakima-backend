@@ -91,8 +91,9 @@ Takvimde günleri aktif/gri göstermek için. `staffId` yoksa "fark etmez". `fro
 ### `GET /api/public/businesses` (11 Kasım)
 Web ana sayfasındaki işletme listesi: yayında, aktif ve aboneliği/denemesi süren işletmeler, Türkçe alfabe sırasıyla.
 ```json
-[{ "name": "Usta Berber", "slug": "usta-berber", "avatarUrl": "/uploads/1/a.jpg", "coverImageUrl": null, "address": "…" }]
+[{ "name": "Usta Berber", "slug": "usta-berber", "avatarUrl": "/uploads/1/a.jpg", "coverImageUrl": null, "address": "…", "latitude": 40.99, "longitude": 29.02 }]
 ```
+`latitude`/`longitude` (16 Kasım) işletme konum girmemişse `null`; web listede harita ve "yakınımdakiler" sıralaması için kullanır.
 Sunucu ayarı `DIRECTORY_PAID_ONLY=true` yapılınca deneme sürümündekiler listeden çıkar (yalnız ödeme yapanlar).
 
 ### `GET /api/public/businesses/{slug}/availability?serviceIds=1,2&date=2026-11-05&staffId=3`
