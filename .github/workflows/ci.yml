@@ -9,9 +9,13 @@ jobs:
   test:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    # Canli sunucu (deploy/docker-compose.yml) Europe/Istanbul'da calisir; testler de oyle.
+    # GitHub makinesi UTC'dir: "simdi"ye bagli testler 3 saat kayip dusuyordu.
+    env:
+      TZ: Europe/Istanbul
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
@@ -37,7 +41,7 @@ jobs:
           --health-timeout 5s
           --health-retries 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Flyway migrate
         run: >
           docker run --rm --network host
