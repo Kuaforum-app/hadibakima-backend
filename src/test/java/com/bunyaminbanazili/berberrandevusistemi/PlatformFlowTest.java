@@ -734,7 +734,7 @@ class PlatformFlowTest {
         assertThat(joined.get("role").asText()).isEqualTo("STAFF");
         assertThat(joined.get("businessName").asText()).isEqualTo("Usta Berber");
         assertThat(joined.get("emailVerified").asBoolean()).isFalse();
-        assertThat(mails.sent.stream().anyMatch(m -> m.to().equals("can@demo.com"))).isTrue();
+        awaitMailTo("can@demo.com"); // doğrulama e-postası arka planda gider
 
         // Kendi şifresiyle girebilir, çalışan yetkisi var ama sahip yetkisi yok
         String can = login("can@demo.com", "can-sifre-1");
@@ -837,6 +837,15 @@ class PlatformFlowTest {
             Thread.sleep(100);
         }
         throw new AssertionError("E-posta gelmedi: " + to + " / " + subjectText);
+    }
+
+    /** Arka planda gönderilen e-postayı en çok 5 sn bekler (yavaş CI makinesinde hemen gelmeyebilir). */
+    private void awaitMailTo(String to) throws InterruptedException {
+        for (int i = 0; i < 50; i++) {
+            if (mails.sent.stream().anyMatch(m -> m.to().equals(to))) return;
+            Thread.sleep(100);
+        }
+        throw new AssertionError("E-posta gelmedi: " + to);
     }
 
     private static String wrong(String code) {
