@@ -169,6 +169,7 @@ if (PortAcik 5173) {
 }
 
 # 4) Metro - LAN: emulator ve telefon ayni anda
+#    EXPO_OFFLINE=1: Expo acilista internete sorgu atip ilk cevabi ~90 sn geciktiriyordu; uygulama beklemeden bos ekranda kaliyordu.
 if (PortAcik 8081) {
     Say '[4/4] Metro zaten acik (8081). Adres degistiyse once: tools\calistir-hepsi.bat -Durdur' 'Yellow'
 } else {
@@ -176,7 +177,7 @@ if (PortAcik 8081) {
     $env:EXPO_PUBLIC_API_URL = "http://${ip}:8080"
     $env:EXPO_PUBLIC_WEB_URL = "http://${ip}:5173"
     Start-Process -FilePath 'cmd.exe' `
-        -ArgumentList @('/c', "set EXPO_PUBLIC_API_URL=http://${ip}:8080&& set EXPO_PUBLIC_WEB_URL=http://${ip}:5173&& npx expo start --dev-client --host lan --port 8081") `
+        -ArgumentList @('/c', "set EXPO_OFFLINE=1&& set EXPO_PUBLIC_API_URL=http://${ip}:8080&& set EXPO_PUBLIC_WEB_URL=http://${ip}:5173&& npx expo start --dev-client --host lan --port 8081") `
         -WorkingDirectory $AppDir | Out-Null
     Say '      Metro kendi penceresinde acildi (QR kodu orada).' 'Green'
 }
