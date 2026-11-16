@@ -45,7 +45,7 @@ public class DirectoryService {
                 .filter(b -> !paidOnly || !b.isTrial())
                 .sorted(Comparator.comparing(Business::getName, TR))
                 .map(b -> new PublicBusinessListItem(b.getName(), b.getSlug(), b.getAvatarUrl(),
-                        b.getCoverImageUrl(), b.getAddress(), b.getLatitude(), b.getLongitude()))
+                        b.getCoverImageUrl(), b.getAddress(), b.getLatitude(), b.getLongitude(), b.getCategory(), b.getAudience()))
                 .toList();
     }
 }

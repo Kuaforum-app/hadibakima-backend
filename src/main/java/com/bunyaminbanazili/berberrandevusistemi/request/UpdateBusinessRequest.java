@@ -1,5 +1,7 @@
 package com.bunyaminbanazili.berberrandevusistemi.request;
 
+import com.bunyaminbanazili.berberrandevusistemi.enums.BusinessAudience;
+import com.bunyaminbanazili.berberrandevusistemi.enums.BusinessCategory;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
@@ -22,6 +24,8 @@ public record UpdateBusinessRequest(
         String instagramUrl,
         Double latitude,
         Double longitude,
+        BusinessCategory category,
+        BusinessAudience audience,
         List<String> galleryImages,
         List<String> videos,
         LocalTime workStartTime,

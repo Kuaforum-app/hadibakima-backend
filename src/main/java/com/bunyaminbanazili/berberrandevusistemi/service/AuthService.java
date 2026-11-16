@@ -170,6 +170,8 @@ public class AuthService {
     public AuthResponse registerBusiness(RegisterBusinessRequest r) {
         Business b = onboardingService.createBusiness(r.businessName(), null, r.fullName(), r.email(), r.password(),
                 r.phoneNumber(), LocalDate.now(clock).plusDays(props.trialDays()), true);
+        b.setCategory(r.category());
+        b.setAudience(r.audience());
         b.getStaff().stream().filter(Staff::isOwner).findFirst().ifPresent(owner -> {
             if (props.emailVerificationRequired()) {
                 // Doğrulama kodu e-postayla gider; doğrulanana kadar işletme sayfası müşteriye kapalı
@@ -250,6 +252,8 @@ public class AuthService {
         // E-posta başka hesapta kullanılıyorsa (veya yönetici adresiyse) newStaff reddeder
         Business b = onboardingService.createBusiness(r.businessName(), null, r.fullName(), id.email(), randomPassword(),
                 r.phoneNumber(), LocalDate.now(clock).plusDays(props.trialDays()), true);
+        b.setCategory(r.category());
+        b.setAudience(r.audience());
         Staff owner = b.getStaff().stream().filter(Staff::isOwner).findFirst().orElseThrow();
         setSubject(owner, id);
         markVerified(owner);

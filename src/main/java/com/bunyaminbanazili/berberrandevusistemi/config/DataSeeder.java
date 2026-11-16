@@ -78,6 +78,8 @@ public class DataSeeder implements CommandLineRunner {
         b.setInstagramUrl("https://instagram.com/ustaberber");
         b.setLatitude(40.9909);
         b.setLongitude(29.0273);
+        b.setCategory(com.bunyaminbanazili.berberrandevusistemi.enums.BusinessCategory.KUAFOR);
+        b.setAudience(com.bunyaminbanazili.berberrandevusistemi.enums.BusinessAudience.ERKEK);
         b.setGalleryImages(new ArrayList<>(List.of(
                 "https://images.unsplash.com/photo-1503951914875-452162b0f3f1?w=800",
                 "https://images.unsplash.com/photo-1605497788044-5a32c7078486?w=800")));

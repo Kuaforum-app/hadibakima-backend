@@ -1,5 +1,7 @@
 package com.bunyaminbanazili.berberrandevusistemi.entity;
 
+import com.bunyaminbanazili.berberrandevusistemi.enums.BusinessAudience;
+import com.bunyaminbanazili.berberrandevusistemi.enums.BusinessCategory;
 import jakarta.persistence.*;
 
 import java.time.LocalDate;
@@ -36,6 +38,16 @@ public class Business {
 
     private Double latitude;
     private Double longitude;
+
+    /** İşletme türü (web listesi filtresi). Eski kayıtlarda null. */
+    @Enumerated(EnumType.STRING)
+    @Column(length = 20)
+    private BusinessCategory category;
+
+    /** Hizmet verilen kitle: kadın / erkek / karma. Eski kayıtlarda null. */
+    @Enumerated(EnumType.STRING)
+    @Column(length = 10)
+    private BusinessAudience audience;
 
     @ElementCollection(fetch = FetchType.EAGER)
     @CollectionTable(name = "business_gallery", joinColumns = @JoinColumn(name = "business_id"))
@@ -119,6 +131,10 @@ public class Business {
     public void setInstagramUrl(String instagramUrl) { this.instagramUrl = instagramUrl; }
     public Double getLatitude() { return latitude; }
     public void setLatitude(Double latitude) { this.latitude = latitude; }
+    public BusinessCategory getCategory() { return category; }
+    public void setCategory(BusinessCategory category) { this.category = category; }
+    public BusinessAudience getAudience() { return audience; }
+    public void setAudience(BusinessAudience audience) { this.audience = audience; }
     public Double getLongitude() { return longitude; }
     public void setLongitude(Double longitude) { this.longitude = longitude; }
     public List<String> getGalleryImages() { return galleryImages; }

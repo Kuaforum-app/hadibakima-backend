@@ -68,6 +68,8 @@ public class BusinessService {
         if (r.instagramUrl() != null) b.setInstagramUrl(MediaUrlPolicy.requireInstagram(r.instagramUrl()));
         if (r.latitude() != null) b.setLatitude(r.latitude());
         if (r.longitude() != null) b.setLongitude(r.longitude());
+        if (r.category() != null) b.setCategory(r.category());
+        if (r.audience() != null) b.setAudience(r.audience());
         if (r.galleryImages() != null) {
             b.setGalleryImages(MediaUrlPolicy.requireMediaList(b.getId(), r.galleryImages(), b.getGalleryImages(), MAX_IMAGES, "Fotoğraf sayısı"));
         }

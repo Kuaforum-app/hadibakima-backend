@@ -54,7 +54,7 @@ public class DtoMapper {
         LocalDate today = LocalDate.now(clock);
         return new PublicBusinessResponse(b.getName(), b.getSlug(), b.getPhoneNumber(), b.getAddress(), b.getBio(),
                 b.getAvatarUrl(), b.getCoverImageUrl(), b.getCoverColor(), b.getInstagramUrl(),
-                b.getLatitude(), b.getLongitude(),
+                b.getLatitude(), b.getLongitude(), b.getCategory(), b.getAudience(),
                 new ArrayList<>(b.getGalleryImages()), new ArrayList<>(b.getVideos()),
                 b.getWorkStartTime(), b.getWorkEndTime(), new HashSet<>(b.getClosedDays()),
                 b.isOpenForBooking(today),
@@ -68,6 +68,7 @@ public class DtoMapper {
         return new BusinessResponse(b.getId(), b.getName(), b.getSlug(), publicUrl(b.getSlug()),
                 b.getPhoneNumber(), b.getAddress(), b.getBio(), b.getAvatarUrl(), b.getCoverImageUrl(),
                 b.getCoverColor(), b.getInstagramUrl(), b.getLatitude(), b.getLongitude(),
+                b.getCategory(), b.getAudience(),
                 new ArrayList<>(b.getGalleryImages()), new ArrayList<>(b.getVideos()),
                 b.getWorkStartTime(), b.getWorkEndTime(), new HashSet<>(b.getClosedDays()),
                 b.isActive(), b.getSubscriptionEndsAt(), b.isOpenForBooking(today), b.isTrial(), days, b.isPublished());

@@ -1,5 +1,8 @@
 package com.bunyaminbanazili.berberrandevusistemi.response;
 
+import com.bunyaminbanazili.berberrandevusistemi.enums.BusinessAudience;
+import com.bunyaminbanazili.berberrandevusistemi.enums.BusinessCategory;
+
 import java.time.LocalTime;
 import java.util.List;
 import java.util.Set;
@@ -17,6 +20,8 @@ public record PublicBusinessResponse(
         String instagramUrl,
         Double latitude,
         Double longitude,
+        BusinessCategory category,
+        BusinessAudience audience,
         List<String> galleryImages,
         List<String> videos,
         LocalTime workStartTime,

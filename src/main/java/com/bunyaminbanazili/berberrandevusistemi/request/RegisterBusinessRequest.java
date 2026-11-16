@@ -1,5 +1,8 @@
 package com.bunyaminbanazili.berberrandevusistemi.request;
 
+import com.bunyaminbanazili.berberrandevusistemi.enums.BusinessAudience;
+import com.bunyaminbanazili.berberrandevusistemi.enums.BusinessCategory;
+
 import com.bunyaminbanazili.berberrandevusistemi.validation.StrongPassword;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
@@ -11,6 +14,9 @@ public record RegisterBusinessRequest(
         @NotBlank(message = "Ad soyad boş bırakılamaz") @Size(max = 80) String fullName,
         @NotBlank(message = "E-posta boş bırakılamaz") @Email(message = "Geçerli bir e-posta giriniz") String email,
         @NotBlank(message = "Şifre boş bırakılamaz") @StrongPassword String password,
-        @NotBlank(message = "Telefon boş bırakılamaz") String phoneNumber
+        @NotBlank(message = "Telefon boş bırakılamaz") String phoneNumber,
+        /** İşletme türü ve kitlesi (web listesi filtreleri). Eski uygulama sürümleri göndermez: boş kalabilir. */
+        BusinessCategory category,
+        BusinessAudience audience
 ) {
 }
