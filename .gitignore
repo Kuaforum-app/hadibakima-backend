@@ -48,16 +48,11 @@ tools/*.log
 tools/smoke-*.log
 tools/test-*.log
 
-# Orkestra: model çıktıları ve çalışma günlükleri (anahtarlar zaten proje dışında, %USERPROFILE%\.orkestra)
-tools/orkestra/sonuclar/
-tools/orkestra/*.log
 
 # Calisma zamani durum dosyalari (betikler uretir, depoya girmez)
 tools/durum.txt
 tools/uyanik-kal-durum.txt
-tools/orkestra-durdur-durum.txt
 tools/_to_delete/
-tools/orkestra/nobetci-durum.txt
 
 tools/backend-adres.txt
 tools/web-adres.txt
