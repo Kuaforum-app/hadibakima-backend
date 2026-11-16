@@ -36,6 +36,9 @@ import java.util.*;
 @Service
 public class AppointmentService {
 
+    /** Elle randevuda ad yazılmadıysa kullanılan ad (kapıdan gelen müşteri için hızlı kayıt). */
+    static final String MANUAL_DEFAULT_NAME = "Müşteri";
+
     /**
      * Online istek için saatte ayrılan süre (M8 kararı, 15 Kasım): müşteri saat seçerken o saatin
      * arkasında en az 1 saat boşluk aranır ve bekleyen istek 1 saatlik tutulur. Gerçek süreyi
@@ -229,7 +232,9 @@ public class AppointmentService {
             throw ConflictException.slotTaken("Bu saatte başka bir randevu veya kapalı saat var");
         }
         Appointment a = newAppointment(b, staff, services, start, duration, price);
-        a.setCustomerName(req.customerName().trim());
+        // Hızlı kayıt: ad yazılmadıysa genel ad (kolon NOT NULL)
+        String name = req.customerName() == null ? "" : req.customerName().trim();
+        a.setCustomerName(name.isEmpty() ? MANUAL_DEFAULT_NAME : name);
         a.setCustomerPhone(PhoneUtil.normalizeOptional(req.customerPhone()));
         a.setNote(blankToNull(req.note()));
         a.setSource(AppointmentSource.MANUAL);

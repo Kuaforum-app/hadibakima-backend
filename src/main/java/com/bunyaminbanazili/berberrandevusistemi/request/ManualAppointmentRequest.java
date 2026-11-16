@@ -11,6 +11,7 @@ import java.util.List;
  * Çalışma saatleri dışına da eklenebilir; sadece başka randevu/kapalı saatle çakışamaz.
  *
  * @param staffId          Boşsa giriş yapan berbere yazılır. Sadece işletme sahibi başka berbere yazabilir.
+ * @param customerName     İsteğe bağlı: boşsa "Müşteri" yazılır (kapıdan gelen müşteri için hızlı kayıt).
  * @param customerPhone    İsteğe bağlı (dükkana gelen müşterinin numarası alınmayabilir).
  * @param durationMinutes  Randevu süresi (en az 30 dk), berber belirler.
  * @param totalPrice       İsteğe bağlı: hizmetlerin toplam fiyatı yerine bu fiyat (indirim vb.).
@@ -19,7 +20,7 @@ public record ManualAppointmentRequest(
         Long staffId,
         @NotEmpty(message = "En az bir hizmet seçmelisiniz") List<Long> serviceIds,
         @NotNull(message = "Randevu saati seçmelisiniz") LocalDateTime startTime,
-        @NotBlank(message = "Müşteri adı boş bırakılamaz") @Size(max = 80) String customerName,
+        @Size(max = 80) String customerName,
         String customerPhone,
         @Size(max = 500) String note,
         @NotNull(message = "Süre boş bırakılamaz")

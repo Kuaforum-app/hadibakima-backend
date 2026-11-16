@@ -282,7 +282,7 @@ Saati henüz gelmemiş randevular ile `PENDING`/`CONFIRMED` durumları istatisti
 ```
 - `durationMinutes` **zorunlu** (≥30). Direkt `CONFIRMED` olur.
 - Mesai dışına da eklenebilir; sadece başka randevu/kapalı saatle çakışamaz (`409`).
-- `customerPhone` isteğe bağlı. `totalPrice` verilirse hizmet toplamının yerine geçer (indirim vb.).
+- `customerName` ve `customerPhone` isteğe bağlı (hızlı kayıt: ad boşsa "Müşteri" yazılır). `totalPrice` verilirse hizmet toplamının yerine geçer (indirim vb.).
 - Geçmiş bir saate eklenirse direkt `COMPLETED` olur (ciroya yansıtmak için).
 
 **`PATCH /api/panel/appointments/{id}/status`** — `{ "status": "COMPLETED" }`

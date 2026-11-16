@@ -217,6 +217,18 @@ class AppointmentFlowRulesTest {
     }
 
     @Test
+    void elleRandevu_adYazilmadan_eklenir_ve_Musteri_yazilir() throws Exception {
+        String body = """
+                { "serviceIds": [%d], "startTime": "%s", "durationMinutes": 30 }
+                """.formatted(serviceId, slot10_00);
+        String resp = mvc.perform(post("/api/panel/appointments")
+                        .header("Authorization", authHeader())
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        org.assertj.core.api.Assertions.assertThat(json.readTree(resp).get("customerName").asText()).isEqualTo("Müşteri");
+    }
+
+    @Test
     void timeBlockInThePastIsRejected_butOngoingBlockIsAllowed() throws Exception {
         // M10: tamamen geçmişte kalan aralık kapatılamaz
         LocalDateTime pastStart = LocalDateTime.now().minusHours(3).withSecond(0).withNano(0);
