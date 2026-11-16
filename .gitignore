@@ -56,3 +56,6 @@ tools/_to_delete/
 
 tools/backend-adres.txt
 tools/web-adres.txt
+
+# Yerel kisisel ayarlar (application-dev bunu okur)
+.env
