@@ -113,7 +113,8 @@ public class DtoMapper {
                 a.isStaffAssigned(),
                 a.getServices().stream().map(SaloonService::getId).toList(),
                 a.isStaffAssigned() ? a.getStaff().getId() : null,
-                com.bunyaminbanazili.berberrandevusistemi.util.RebookLink.path(a));
+                com.bunyaminbanazili.berberrandevusistemi.util.RebookLink.path(a),
+                b.getLatitude(), b.getLongitude());
     }
 
     public TimeBlockResponse toTimeBlock(TimeBlock t) {

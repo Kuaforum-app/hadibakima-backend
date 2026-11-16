@@ -557,6 +557,10 @@ class AppointmentFlowRulesTest {
         assertThat(detail.get("status").asText()).isEqualTo("REJECTED");
         assertThat(detail.get("rejectReason").asText()).isEqualTo("O saatte doluyum, 14:00 uygun");
         assertThat(detail.get("staffAssigned").asBoolean()).isTrue();
+        // Harita kartı alanları her zaman döner; bu test işletmesinde konum girilmediği için null
+        assertThat(detail.has("businessLatitude")).isTrue();
+        assertThat(detail.get("businessLatitude").isNull()).isTrue();
+        assertThat(detail.get("businessLongitude").isNull()).isTrue();
     }
 
     @Test

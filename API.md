@@ -113,8 +113,10 @@ O günün istek gönderilebilecek saatleri (30 dk aralıkla; arkasında en az 1 
 { "manageToken": "8f3c…", "businessName": "Usta Berber", "businessSlug": "usta-berber",
   "businessAddress": "...", "businessPhone": "...", "staffName": "Mehmet Kaya",
   "serviceNames": ["Saç Kesimi", "Sakal Tıraşı"], "startTime": "2026-11-05T10:00:00", "endTime": "2026-11-05T10:30:00",
-  "totalPrice": 450.00, "status": "PENDING", "rejectReason": null, "cancellable": true }
+  "totalPrice": 450.00, "status": "PENDING", "rejectReason": null, "cancellable": true,
+  "businessLatitude": 40.9901, "businessLongitude": 29.0290 }
 ```
+`businessLatitude`/`businessLongitude`: işletmenin konumu; girilmediyse `null`. Randevu sayfası bunlarla harita kartı ve yol tarifi gösterir.
 PWA metni önerisi: "İsteğiniz iletildi. Berber onayladığında randevunuz kesinleşecek." `endTime` ancak `CONFIRMED` olunca kesindir.
 
 Hatalar: `409` saat doldu (listeyi yenileyin) / aynı numarayla 3 aktif istek-randevu var · `400` geçersiz telefon, hizmet berberde yok · `403` abonelik bitti.

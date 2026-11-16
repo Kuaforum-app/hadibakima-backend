@@ -32,6 +32,9 @@ public record PublicAppointmentResponse(
         List<Long> serviceIds,
         Long staffId,
         /** Aynı hizmetlerle saat seçimine dönen göreli yol: {@code /b/{slug}?s=1,2&p=3} (T10). */
-        String rebookPath
+        String rebookPath,
+        /** İşletmenin konumu (girilmediyse null): randevu sayfasındaki harita kartı ve yol tarifi için. */
+        Double businessLatitude,
+        Double businessLongitude
 ) {
 }
