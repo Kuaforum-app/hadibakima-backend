@@ -581,7 +581,7 @@ class PlatformFlowTest {
         assertThat(reg.get("trial").asBoolean()).isTrue();
         assertThat(reg.get("subscriptionActive").asBoolean()).isTrue();
         assertThat(reg.get("businessSlug").asText()).isEqualTo("fade-studio");
-        assertThat(reg.get("subscriptionEndsAt").asText()).isEqualTo("2026-11-18");
+        assertThat(reg.get("subscriptionEndsAt").asText()).isEqualTo("2026-12-04"); // sabit saat 2026-11-04 + 30 gün deneme
         assertThat(reg.get("emailVerified").asBoolean()).isFalse();
         assertThat(reg.get("businessPublished").asBoolean()).isFalse();
         // Aynı e-postayla ikinci kayıt
@@ -649,7 +649,7 @@ class PlatformFlowTest {
                         .content("{\"extendYears\":1}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.trial").value(false))
-                .andExpect(jsonPath("$.subscriptionEndsAt").value("2027-11-18"));
+                .andExpect(jsonPath("$.subscriptionEndsAt").value("2027-12-04"));
     }
 
     // ------------------------------------------------------------------ yardımcılar

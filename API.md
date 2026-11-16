@@ -1,6 +1,6 @@
 # HadiBakıma — Backend API
 
-Tek backend, çok işletme (multi-tenant SaaS). İşletmeler mobil uygulamayı indirip **kendileri kaydolur** (14 gün deneme), profillerini, fotoğraf ve videolarını yükler; ödeme gelince yönetici aboneliği 1 yıl uzatır. Müşteriler QR kod / link ile işletmenin profilini görür, beğenirse **hesap açmadan randevu isteği** gönderir; **berber süreyi belirleyip onaylar**.
+Tek backend, çok işletme (multi-tenant SaaS). İşletmeler mobil uygulamayı indirip **kendileri kaydolur** (1 ay / 30 gün deneme), profillerini, fotoğraf ve videolarını yükler; ödeme gelince yönetici aboneliği 1 yıl uzatır. Müşteriler QR kod / link ile işletmenin profilini görür, beğenirse **hesap açmadan randevu isteği** gönderir; **berber süreyi belirleyip onaylar**.
 
 ```
 Platform yöneticisi (sen)  ── /api/admin/**   işletmeleri gör, abonelik uzat/durdur
@@ -159,7 +159,7 @@ Her gece 03:30'da, randevu tarihinden `app.retention.customer-data-months` (vars
 `emailVerified: false` ise uygulama "E-postanı doğrula" kartını gösterir; `businessPublished: false` iken müşteri sayfası `404` döner.
 
 ### `POST /api/auth/register-business` → `201`
-Mobil uygulamada **"İşletme hesabıyla kaydol"**. İşletme + sahip hesabı açılır, 14 günlük deneme başlar, giriş yapılmış olarak döner (cevap login ile aynı).
+Mobil uygulamada **"İşletme hesabıyla kaydol"**. İşletme + sahip hesabı açılır, 30 günlük (1 ay) deneme başlar, giriş yapılmış olarak döner (cevap login ile aynı).
 ```json
 { "businessName": "Fade Studio", "fullName": "Can Demir", "email": "can@fade.com",
   "password": "en-az-8-karakter", "phoneNumber": "0539 111 22 33" }
@@ -421,7 +421,7 @@ Uygulama açılırken `StartupSafetyCheck` denetler: geliştirme JWT anahtarı, 
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Platform yöneticisi girişi (şifre en az 12 karakter). Boşsa yönetici girişi kapalı |
 | `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM` | SMTP (Brevo, Mailgun, Amazon SES…). Doğrulama ve şifre sıfırlama kodları için |
 | `UPLOAD_DIR` | Yüklenen dosyaların klasörü, varsayılan `uploads` |
-| `TRIAL_DAYS` | Deneme süresi (gün), varsayılan 14 |
+| `TRIAL_DAYS` | Deneme süresi (gün), varsayılan 30 |
 | `SEED_DEMO` | Sadece dev profilinde etkili; canlıda açıksa uygulama açılmaz |
 | `PUSH_ENABLED` | Berbere bildirim gönderimi, varsayılan `true` |
 | `EXPO_ACCESS_TOKEN` | İsteğe bağlı; Expo hesabında push güvenliği açıksa |
