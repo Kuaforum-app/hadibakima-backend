@@ -364,7 +364,7 @@ class PlatformFlowTest {
         assertThat(robots).contains("Disallow: /r/").contains("Sitemap: https://randevu.test/sitemap.xml");
         String sitemap = mvc.perform(get("/paylas/sitemap.xml")).andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
-        assertThat(sitemap).contains("<loc>https://randevu.test/b/usta-berber</loc>").doesNotContain("/r/");
+        assertThat(sitemap).contains("<loc>https://randevu.test/b/usta-berber</loc>").contains("<loc>https://randevu.test/ara</loc>").doesNotContain("/r/");
     }
 
     @Test
