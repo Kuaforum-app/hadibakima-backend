@@ -54,6 +54,7 @@ public class SeoController {
         for (Business b : businesses.findByActiveTrueAndPublishedTrueOrderByIdAsc()) {
             url(xml, base + "/b/" + b.getSlug(), "daily", "1.0");
         }
+        url(xml, base + "/hakkimizda", "yearly", "0.3");
         url(xml, base + "/gizlilik", "yearly", "0.2");
         url(xml, base + "/kullanim-kosullari", "yearly", "0.2");
         url(xml, base + "/hesap-silme", "yearly", "0.1");
