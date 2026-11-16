@@ -67,14 +67,6 @@ public class JwtTokenProvider {
 
     /**
      * Yalnız yenileme jetonunu kabul eder; erişim jetonu verilirse boş döner.
-     * Böylece erişim jetonuyla süresiz yenileme zinciri kurulamaz.
-     */
-    public Optional<String> validateRefreshAndGetUsername(String token) {
-        return validateRefreshAndGetInfo(token).map(TokenInfo::username);
-    }
-
-    /**
-     * Yalnız yenileme jetonunu kabul eder; erişim jetonu verilirse boş döner.
      * Geçerliyse sahibini ve verildiği anı döner — iptal kontrolü için {@code issuedAt}
      * gereklidir (şifre sıfırlama sonrası eski yenileme jetonları reddedilsin).
      */
@@ -116,22 +108,6 @@ public class JwtTokenProvider {
             if (claims.getSubject() == null) return Optional.empty();
             Date iat = claims.getIssuedAt();
             return Optional.of(new TokenInfo(claims.getSubject(), iat == null ? null : iat.toInstant()));
-        } catch (JwtException | IllegalArgumentException e) {
-            return Optional.empty();
-        }
-    }
-
-    /**
-     * Token geçerliyse e-postayı döner; süresi dolmuş/bozuk ise boş döner (istisna fırlatmaz).
-     * <p><b>Yenileme jetonu ({@code typ=refresh}) burada REDDEDİLİR:</b> aksi halde 90 gün
-     * ömürlü bir yenileme jetonu 30 günlük erişim jetonu yerine korumalı uçlarda kullanılabilir,
-     * yani erişim jetonunun kısa ömrü anlamsızlaşırdı.
-     */
-    public Optional<String> validateAndGetUsername(String token) {
-        try {
-            var claims = Jwts.parser().verifyWith(key).build().parseSignedClaims(token).getPayload();
-            if (TYPE_REFRESH.equals(claims.get(TYPE_CLAIM, String.class))) return Optional.empty();
-            return Optional.ofNullable(claims.getSubject());
         } catch (JwtException | IllegalArgumentException e) {
             return Optional.empty();
         }

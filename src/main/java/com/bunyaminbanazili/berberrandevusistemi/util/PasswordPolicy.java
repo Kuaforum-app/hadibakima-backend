@@ -41,10 +41,6 @@ public final class PasswordPolicy {
         return null;
     }
 
-    public static boolean isStrong(String pw) {
-        return problem(pw) == null;
-    }
-
     private static boolean hasRepeat(String s, int n) {
         int run = 1;
         for (int i = 1; i < s.length(); i++) {

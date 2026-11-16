@@ -85,10 +85,6 @@ public class LiveHub extends TextWebSocketHandler {
         return sent;
     }
 
-    public int connectionCount() {
-        return clients.size();
-    }
-
     /** Ara sunucular (Caddy, operatör NAT'ı) boştaki bağlantıyı kapatmasın. */
     @Scheduled(fixedDelay = 25_000, initialDelay = 25_000)
     public void keepAlive() {
