@@ -152,6 +152,37 @@ class StatsServiceTest {
     }
 
     @Test
+    void stats_weekdays_countsCompletedAndNoShowPerDay() {
+        LocalDate from = LocalDate.of(2025, 6, 1);
+        LocalDate to = LocalDate.of(2025, 6, 15);
+
+        // 2025-06-02 Pazartesi, 2025-06-07 ve 06-14 Cumartesi, 2025-06-15 Pazar (NOW 12:00)
+        Appointment monDone = createAppointment(1L, LocalDateTime.of(2025, 6, 2, 10, 0), LocalDateTime.of(2025, 6, 2, 11, 0),
+                AppointmentStatus.COMPLETED, new BigDecimal("100.00"), staff1, List.of());
+        Appointment satDone = createAppointment(2L, LocalDateTime.of(2025, 6, 7, 10, 0), LocalDateTime.of(2025, 6, 7, 11, 0),
+                AppointmentStatus.COMPLETED, new BigDecimal("100.00"), staff1, List.of());
+        Appointment satNoShow = createAppointment(3L, LocalDateTime.of(2025, 6, 14, 10, 0), LocalDateTime.of(2025, 6, 14, 11, 0),
+                AppointmentStatus.NO_SHOW, new BigDecimal("100.00"), staff2, List.of());
+        Appointment satCanceled = createAppointment(4L, LocalDateTime.of(2025, 6, 7, 12, 0), LocalDateTime.of(2025, 6, 7, 13, 0),
+                AppointmentStatus.CANCELED, new BigDecimal("100.00"), staff1, List.of());
+        Appointment tueRejected = createAppointment(5L, LocalDateTime.of(2025, 6, 3, 10, 0), LocalDateTime.of(2025, 6, 3, 11, 0),
+                AppointmentStatus.REJECTED, new BigDecimal("100.00"), staff1, List.of());
+        Appointment sunFuture = createAppointment(6L, LocalDateTime.of(2025, 6, 15, 14, 0), LocalDateTime.of(2025, 6, 15, 15, 0),
+                AppointmentStatus.COMPLETED, new BigDecimal("100.00"), staff1, List.of());
+
+        when(appointmentRepository.findForPanel(eq(1L), eq(null), any(), any()))
+                .thenReturn(List.of(monDone, satDone, satNoShow, satCanceled, tueRejected, sunFuture));
+
+        StatsResponse response = service.stats(ownerUser, from, to, null);
+
+        assertThat(response.weekdays()).hasSize(7);
+        assertThat(response.weekdays().stream().map(StatsResponse.WeekdayStat::dayOfWeek))
+                .containsExactly(1, 2, 3, 4, 5, 6, 7);
+        assertThat(response.weekdays().stream().map(StatsResponse.WeekdayStat::count))
+                .containsExactly(1L, 0L, 0L, 0L, 0L, 2L, 0L);
+    }
+
+    @Test
     void stats_futureAppointments_notCounted() {
         LocalDate from = LocalDate.of(2025, 1, 1);
         LocalDate to = LocalDate.of(2025, 6, 15);

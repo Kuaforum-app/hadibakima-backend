@@ -249,9 +249,11 @@ Saati henüz gelmemiş randevular ile `PENDING`/`CONFIRMED` durumları istatisti
               "revenue": 54600.00, "noShowPercent": 5 },
   "months": [{ "month": "2026-06", "completedCount": 28, "noShowCount": 2, "revenue": 8400.00 }],
   "staff": [{ "staffId": 3, "fullName": "Mehmet Kaya", "completedCount": 96, "noShowCount": 4, "revenue": 29100.00 }],
-  "topServices": [{ "serviceId": 1, "name": "Saç Kesimi", "count": 120 }]
+  "topServices": [{ "serviceId": 1, "name": "Saç Kesimi", "count": 120 }],
+  "weekdays": [{ "dayOfWeek": 1, "count": 21 }, { "dayOfWeek": 2, "count": 18 }, "… her zaman 7 öğe …", { "dayOfWeek": 7, "count": 0 }]
 }
 ```
+`weekdays` (yoğun günler): her zaman 7 öğe, `dayOfWeek` 1 = Pazartesi … 7 = Pazar. `count` = o gün yapılan `COMPLETED` + `NO_SHOW` randevu (koltuk dolu tutulmuş); iptal ve ret sayılmaz. En yoğun gün = en büyük `count`.
 - `months`: `from` ayından `to` ayına kadar **her ay** döner; verisi olmayan ay 0 ile gelir, sıra eskiden yeniye.
 - `staff`: yalnız en az bir `COMPLETED` ya da `NO_SHOW`'u olan çalışanlar, ciroya göre azalan.
 - `topServices`: yalnız tamamlanan randevuların hizmetleri, sayıya göre azalan (eşitlikte ada göre), en fazla 10.

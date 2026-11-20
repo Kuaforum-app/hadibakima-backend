@@ -10,8 +10,15 @@ public record StatsResponse(
         Totals totals,
         List<MonthStat> months,
         List<StaffStat> staff,
-        List<ServiceStat> topServices
+        List<ServiceStat> topServices,
+        List<WeekdayStat> weekdays
 ) {
+    /** dayOfWeek: 1 = Pazartesi ... 7 = Pazar (ISO). count: COMPLETED + NO_SHOW. */
+    public record WeekdayStat(
+            int dayOfWeek,
+            long count
+    ) {}
+
     public record Totals(
             long completedCount,
             long noShowCount,

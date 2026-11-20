@@ -87,10 +87,14 @@ public class StatsService {
 
         Map<Long, StaffAccumulator> staffMap = new LinkedHashMap<>();
         Map<Long, ServiceAccumulator> serviceMap = new LinkedHashMap<>();
+        long[] weekdayCounts = new long[7];
 
         for (Appointment a : relevant) {
             AppointmentStatus status = a.getStatus();
             YearMonth ym = YearMonth.from(a.getStartTime());
+            if (status == AppointmentStatus.COMPLETED || status == AppointmentStatus.NO_SHOW) {
+                weekdayCounts[a.getStartTime().getDayOfWeek().getValue() - 1]++;
+            }
 
             switch (status) {
                 case COMPLETED -> {
@@ -172,7 +176,12 @@ public class StatsService {
                 completedCount, noShowCount, canceledCount, rejectedCount, revenue, noShowPercent
         );
 
-        return new StatsResponse(from, to, totals, months, staffStats, topServices);
+        List<StatsResponse.WeekdayStat> weekdays = new ArrayList<>(7);
+        for (int i = 0; i < 7; i++) {
+            weekdays.add(new StatsResponse.WeekdayStat(i + 1, weekdayCounts[i]));
+        }
+
+        return new StatsResponse(from, to, totals, months, staffStats, topServices, weekdays);
     }
 
     private static class StaffAccumulator {
