@@ -98,7 +98,7 @@ Web ana sayfasındaki işletme listesi: yayında, aktif ve aboneliği/denemesi s
 Sunucu ayarı `DIRECTORY_PAID_ONLY=true` yapılınca deneme sürümündekiler listeden çıkar (yalnız ödeme yapanlar).
 
 ### `GET /api/public/businesses/{slug}/availability?serviceIds=1,2&date=2026-11-05&staffId=3`
-O günün istek gönderilebilecek saatleri (30 dk aralıkla; arkasında en az 1 saat boşluk olanlar). Onaylı randevular ve kapatılan saatler düşülür; bekleyen istekler düşülmez.
+O günün istek gönderilebilecek saatleri (30 dk aralıkla; arkasında seçilen hizmetlerin **toplam süresi** kadar boşluk olanlar — 22 Kasım; hiçbir hizmette süre yoksa 60 dk, en az 30 dk). Onaylı randevular ve kapatılan saatler düşülür; bekleyen istekler düşülmez. Gün şeridi (`/availability/days`) ve istek oluşturma da aynı süreyi kullanır; bekleyen istek bu süre kadar tutulur.
 ```json
 [{ "time": "09:00:00", "staffIds": [1, 2] }, { "time": "09:30:00", "staffIds": [2] }]
 ```

@@ -40,13 +40,11 @@ public class AppointmentService {
     static final String MANUAL_DEFAULT_NAME = "Müşteri";
 
     /**
-     * Online istek için saatte ayrılan süre (M8 kararı, 15 Kasım): müşteri saat seçerken o saatin
-     * arkasında en az 1 saat boşluk aranır ve bekleyen istek 1 saatlik tutulur. Gerçek süreyi
-     * berber onaylarken belirler, bu yüzden hizmetin kendi süresine göre hesaplanmıyor.
-     * Saat ızgarasının adımı bu değil, {@code app.slot-minutes} (30 dk): müşteri yine 09:00, 09:30…
-     * görür, yalnız arkasında bir saat boşluk olmayan saatler düşer.
+     * Online istek, seçilen hizmetlerin toplam süresi kadar yer tutar ({@link #requestMinutes}); müşteri
+     * yalnız bu sürenin sığdığı saatleri görür (22 Kasım, M8 güncellendi). Hiçbir hizmette süre girilmemişse
+     * bu varsayılan kullanılır. Saat ızgarasının adımı bu değil, {@code app.slot-minutes} (30 dk).
      */
-    public static final int REQUEST_MINUTES = 60;
+    public static final int DEFAULT_REQUEST_MINUTES = 60;
 
     /** Bir randevunun en az süresi. Panelde manuel ekleme ve onaylama bu tabanı kullanır. */
     public static final int MIN_DURATION_MINUTES = 30;
@@ -103,7 +101,7 @@ public class AppointmentService {
         Business b = findPublishedBusiness(slug);
         if (!b.isOpenForBooking(today()) || !withinBookingWindow(date)) return List.of();
         List<SaloonService> services = resolveServices(b, serviceIds);
-        return mergeSlots(eligibleStaff(b, staffId, services), date, REQUEST_MINUTES);
+        return mergeSlots(eligibleStaff(b, staffId, services), date, requestMinutes(services));
     }
 
     /** Önümüzdeki günlerden hangilerinde boş yer var (takvimde gri/aktif göstermek için). */
@@ -116,17 +114,18 @@ public class AppointmentService {
         boolean open = b.isOpenForBooking(today());
         List<SaloonService> services = resolveServices(b, serviceIds);
         List<Staff> staff = eligibleStaff(b, staffId, services);
+        int minutes = requestMinutes(services);
 
         // Çalışan başına aralık için tek sorgu (gün başına sorgu yerine; G-047)
         Map<LocalDate, Integer> counts = open
-                ? availability.freeSlotCountsByDay(staff, start, count, REQUEST_MINUTES)
+                ? availability.freeSlotCountsByDay(staff, start, count, minutes)
                 : Map.of();
         List<DayAvailabilityResponse> result = new ArrayList<>();
         for (int i = 0; i < count; i++) {
             LocalDate d = start.plusDays(i);
             boolean bookable = open && withinBookingWindow(d);
             int free = bookable ? counts.getOrDefault(d, 0) : 0;
-            result.add(new DayAvailabilityResponse(d, free > 0, free, dayReason(staff, d, free, bookable, REQUEST_MINUTES)));
+            result.add(new DayAvailabilityResponse(d, free > 0, free, dayReason(staff, d, free, bookable, minutes)));
         }
         return result;
     }
@@ -149,12 +148,13 @@ public class AppointmentService {
         }
 
         List<SaloonService> services = resolveServices(b, req.serviceIds());
-        LocalDateTime end = start.plusMinutes(REQUEST_MINUTES);
+        int minutes = requestMinutes(services);
+        LocalDateTime end = start.plusMinutes(minutes);
 
-        // Saat, berberin çalışma saatinde ve onaylı bir randevuyla çakışmayan bir 1 saatlik aralık olmalı.
+        // Saat, berberin çalışma saatinde ve onaylı bir randevuyla çakışmayan, hizmetlerin toplam süresi kadar bir aralık olmalı.
         // "Fark etmez" seçildiyse o saatte en az bir uygun berberin boş olması yeterli; berberi sahip atar.
         Staff chosen = eligibleStaff(b, req.staffId(), services).stream()
-                .filter(s -> availability.freeSlots(s, start.toLocalDate(), REQUEST_MINUTES, null).contains(start.toLocalTime()))
+                .filter(s -> availability.freeSlots(s, start.toLocalDate(), minutes, null).contains(start.toLocalTime()))
                 .min(Comparator.comparingInt(s -> appointmentRepository
                         .findOverlapping(s.getId(), start, end, List.of(AppointmentStatus.PENDING)).size()))
                 .orElseThrow(() -> ConflictException.slotTaken("Seçilen saat artık müsait değil, lütfen başka bir saat seçin"));
@@ -162,7 +162,7 @@ public class AppointmentService {
         boolean anyStaff = req.staffId() == null;
         // "Fark etmez": istek işletme sahibine düşer, onaylarken berberi o seçer (çalışanlar bu isteği görmez)
         Staff holder = anyStaff ? ownerOf(b).orElse(chosen) : chosen;
-        Appointment a = newAppointment(b, holder, services, start, REQUEST_MINUTES, totalPrice(services));
+        Appointment a = newAppointment(b, holder, services, start, minutes, totalPrice(services));
         a.setStaffAssigned(!anyStaff);
         a.setCustomerName(req.customerName().trim());
         a.setCustomerPhone(phone);
@@ -520,6 +520,16 @@ public class AppointmentService {
     private boolean withinBookingWindow(LocalDate date) {
         LocalDate today = today();
         return date != null && !date.isBefore(today) && !date.isAfter(today.plusDays(props.bookingWindowDays()));
+    }
+
+    /**
+     * Online isteğin tuttuğu süre: hizmet sürelerinin toplamı (en az {@link #MIN_DURATION_MINUTES}).
+     * Süresi girilmemiş hizmet toplama katılmaz; hiçbirinde süre yoksa {@link #DEFAULT_REQUEST_MINUTES}.
+     */
+    public static int requestMinutes(List<SaloonService> services) {
+        int total = services.stream().map(SaloonService::getDurationMinutes)
+                .filter(m -> m != null && m > 0).mapToInt(Integer::intValue).sum();
+        return total == 0 ? DEFAULT_REQUEST_MINUTES : Math.max(MIN_DURATION_MINUTES, total);
     }
 
     private static BigDecimal totalPrice(List<SaloonService> services) {

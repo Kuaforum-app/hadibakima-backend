@@ -27,7 +27,7 @@ public class SaloonService {
     @Column(nullable = false, precision = 10, scale = 2)
     private BigDecimal price;
 
-    /** Tahmini süre (dakika, isteğe bağlı). Berber onaylarken öneri olarak kullanılır; asıl süreyi berber belirler. */
+    /** Tahmini süre (dakika, isteğe bağlı). Online istekte müsait saat bu sürelerin toplamıyla aranır; asıl süreyi berber onaylarken belirler. */
     private Integer durationMinutes;
 
     /** Silinen hizmet geçmiş randevularda görünmeye devam etsin diye kayıt silinmez, pasif yapılır. */
