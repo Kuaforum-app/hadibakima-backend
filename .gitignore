@@ -59,3 +59,6 @@ tools/web-adres.txt
 
 # Yerel kisisel ayarlar (application-dev bunu okur)
 .env
+
+# Claude Code kisisel ayarlari (makineye ozel)
+.claude/settings.local.json
