@@ -187,6 +187,27 @@
 					</execution>
 				</executions>
 			</plugin>
+			<!-- Mockito ajani test JVM'i acilirken yuklenir (JDK 21+ onerisi). Kendiliginden baglanma,
+			     kullanici klasorunde Turkce harf olan Windows'ta "Agent JAR not found" ile dusuyordu. -->
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-dependency-plugin</artifactId>
+				<executions>
+					<execution>
+						<goals>
+							<goal>properties</goal>
+						</goals>
+					</execution>
+				</executions>
+			</plugin>
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-surefire-plugin</artifactId>
+				<configuration>
+					<!-- @{argLine}: JaCoCo'nun ajani da kalsin -->
+					<argLine>@{argLine} -javaagent:${org.mockito:mockito-core:jar}</argLine>
+				</configuration>
+			</plugin>
 		</plugins>
 	</build>
 
