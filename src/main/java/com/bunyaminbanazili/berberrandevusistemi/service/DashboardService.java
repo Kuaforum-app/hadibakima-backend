@@ -18,6 +18,7 @@ import java.math.RoundingMode;
 import java.time.*;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 /** Yönetim tablosunun özet kartları ve günlük akış. */
@@ -101,16 +102,20 @@ public class DashboardService {
                 .min(Comparator.comparing(Appointment::getStartTime));
         long pending = count(upcoming, AppointmentStatus.PENDING);
 
+        // Toplu sorgular: N+1 önleme
+        Map<Long, List<LocalTime>> freeByStaff = availability.freeSlotsByStaff(staff, date, FREE_SLOT_PROBE_MINUTES);
+        Map<Long, Long> bookedByStaff = availability.bookedMinutesByStaff(staff, date);
+
         long workMinutes = 0, bookedMinutes = 0;
         int freeSlots = 0;
         List<DashboardResponse.StaffDaySummary> summaries = withSummaries ? new java.util.ArrayList<>() : null;
         for (Staff s : staff) {
             Optional<AvailabilityService.Window> w = availability.workingWindow(s, date);
             long sWork = w.map(AvailabilityService.Window::minutes).orElse(0L);
-            long sBooked = w.map(win -> availability.bookedMinutes(s, win)).orElse(0L);
+            long sBooked = w.isPresent() ? bookedByStaff.getOrDefault(s.getId(), 0L) : 0L;
             workMinutes += sWork;
             bookedMinutes += sBooked;
-            freeSlots += availability.freeSlots(s, date, FREE_SLOT_PROBE_MINUTES, null).size();
+            freeSlots += freeByStaff.getOrDefault(s.getId(), List.of()).size();
             if (withSummaries) {
                 List<Appointment> mine = todayBlocking.stream().filter(a -> a.getStaff().getId().equals(s.getId())).toList();
                 summaries.add(new DashboardResponse.StaffDaySummary(s.getId(), s.getFullName(), s.getAvatarUrl(),

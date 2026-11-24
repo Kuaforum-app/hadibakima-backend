@@ -142,12 +142,8 @@ public class AvailabilityService {
         LocalDateTime rangeEnd = from.plusDays(days).atStartOfDay();
         LocalDateTime now = LocalDateTime.now(clock);
 
-        // Her çalışan için aralık başında TEK sefer busy intervals çek
-        Map<Staff, List<Busy>> staffBusyMap = new IdentityHashMap<>();
-        for (Staff staff : staffList) {
-            List<Busy> busy = busyIntervals(staff, rangeStart, rangeEnd, null);
-            staffBusyMap.put(staff, busy);
-        }
+        // Her çalışan için aralık başında TEK sefer busy intervals çek (toplu sorgu)
+        Map<Long, List<Busy>> busyByStaff = busyByStaff(staffList, rangeStart, rangeEnd);
 
         // Her gün için birleşim kümesi hesapla
         for (int i = 0; i < days; i++) {
@@ -159,7 +155,7 @@ public class AvailabilityService {
                 if (windowOpt.isEmpty()) continue;
 
                 Window window = windowOpt.get();
-                List<Busy> busy = staffBusyMap.get(staff);
+                List<Busy> busy = busyByStaff.getOrDefault(staff.getId(), List.of());
                 // Bu günün busy aralıklarını filtrele
                 List<Busy> dayBusy = busy.stream()
                         .filter(b -> b.end().isAfter(window.open()) && b.start().isBefore(window.close()))
@@ -182,6 +178,111 @@ public class AvailabilityService {
                 .stream()
                 .mapToLong(a -> Duration.between(max(a.getStartTime(), window.open()), min(a.getEndTime(), window.close())).toMinutes())
                 .sum();
+    }
+
+    /**
+     * Tüm çalışanlar için tek seferde boş saatleri hesaplar (N+1 önleme).
+     * Sonuç freeSlots(s, date, durationMinutes, null) ile AYNI olmalı.
+     */
+    @Transactional(readOnly = true)
+    public Map<Long, List<LocalTime>> freeSlotsByStaff(List<Staff> staff, LocalDate date, int durationMinutes) {
+        Map<Long, List<LocalTime>> result = new LinkedHashMap<>();
+        if (staff == null || staff.isEmpty()) {
+            return result;
+        }
+
+        LocalDateTime from = date.atStartOfDay();
+        LocalDateTime to = date.plusDays(2).atStartOfDay();
+        Map<Long, List<Busy>> busyByStaff = busyByStaff(staff, from, to);
+        LocalDateTime now = LocalDateTime.now(clock);
+
+        for (Staff s : staff) {
+            Optional<Window> windowOpt = workingWindow(s, date);
+            if (windowOpt.isEmpty()) {
+                result.put(s.getId(), List.of());
+                continue;
+            }
+            Window window = windowOpt.get();
+            List<Busy> busy = busyByStaff.getOrDefault(s.getId(), List.of());
+            List<LocalTime> slots = slotsIn(window, busy, durationMinutes, now);
+            result.put(s.getId(), slots);
+        }
+        return result;
+    }
+
+    /**
+     * Tüm çalışanlar için tek seferde dolu dakikaları hesaplar (N+1 önleme).
+     * Sonuç bookedMinutes(s, window) ile AYNI olmalı.
+     */
+    @Transactional(readOnly = true)
+    public Map<Long, Long> bookedMinutesByStaff(List<Staff> staff, LocalDate date) {
+        Map<Long, Long> result = new HashMap<>();
+        if (staff == null || staff.isEmpty()) {
+            return result;
+        }
+
+        List<Long> staffIds = staff.stream().map(Staff::getId).toList();
+        LocalDateTime from = date.atStartOfDay();
+        LocalDateTime to = date.plusDays(2).atStartOfDay();
+
+        List<Appointment> appointments = appointmentRepository.findOverlappingForStaff(staffIds, from, to, AppointmentStatus.BLOCKING);
+
+        // Staff ID'ye göre grupla
+        Map<Long, List<Appointment>> byStaff = new HashMap<>();
+        for (Appointment a : appointments) {
+            Long sid = a.getStaff().getId();
+            byStaff.computeIfAbsent(sid, k -> new ArrayList<>()).add(a);
+        }
+
+        for (Staff s : staff) {
+            Optional<Window> windowOpt = workingWindow(s, date);
+            if (windowOpt.isEmpty()) {
+                result.put(s.getId(), 0L);
+                continue;
+            }
+            Window window = windowOpt.get();
+            List<Appointment> list = byStaff.getOrDefault(s.getId(), List.of());
+            long sum = list.stream()
+                    .filter(a -> a.getStartTime().isBefore(window.close()) && a.getEndTime().isAfter(window.open()))
+                    .mapToLong(a -> Duration.between(max(a.getStartTime(), window.open()), min(a.getEndTime(), window.close())).toMinutes())
+                    .sum();
+            result.put(s.getId(), sum);
+        }
+        return result;
+    }
+
+    /**
+     * Verilen çalışan listesi için tek seferde (2 sorgu: appointment + timeblock) busy aralıklarını getirir.
+     * Anahtar: staff ID, Değer: Busy listesi.
+     */
+    private Map<Long, List<Busy>> busyByStaff(List<Staff> staff, LocalDateTime from, LocalDateTime to) {
+        Map<Long, List<Busy>> map = new HashMap<>();
+        if (staff == null || staff.isEmpty()) {
+            return map;
+        }
+
+        // Her staff ID için boş liste ile başlat (sırayı korumak ve eksik staff için boş liste dönmek için)
+        for (Staff s : staff) {
+            map.put(s.getId(), new ArrayList<>());
+        }
+
+        List<Long> staffIds = staff.stream().map(Staff::getId).toList();
+
+        // Appointment'lar (BLOCKING statülerle)
+        List<Appointment> appointments = appointmentRepository.findOverlappingForStaff(staffIds, from, to, AppointmentStatus.BLOCKING);
+        for (Appointment a : appointments) {
+            Long sid = a.getStaff().getId();
+            map.computeIfAbsent(sid, k -> new ArrayList<>()).add(new Busy(a.getStartTime(), a.getEndTime()));
+        }
+
+        // TimeBlock'lar
+        List<TimeBlock> timeBlocks = timeBlockRepository.findOverlappingForStaff(staffIds, from, to);
+        for (TimeBlock t : timeBlocks) {
+            Long sid = t.getStaff().getId();
+            map.computeIfAbsent(sid, k -> new ArrayList<>()).add(new Busy(t.getStartTime(), t.getEndTime()));
+        }
+
+        return map;
     }
 
     /**

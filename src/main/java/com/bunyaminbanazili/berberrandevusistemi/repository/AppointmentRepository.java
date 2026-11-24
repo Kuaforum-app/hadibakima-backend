@@ -27,6 +27,18 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
                                       @Param("to") LocalDateTime to,
                                       @Param("statuses") Collection<AppointmentStatus> statuses);
 
+    /** Çalışan listesi için tek sorguda çakışan randevuları getirir (N+1 önleme). */
+    @Query("""
+            select a from Appointment a
+            where a.staff.id in :staffIds
+              and a.status in :statuses
+              and a.startTime < :to and a.endTime > :from
+            """)
+    List<Appointment> findOverlappingForStaff(@Param("staffIds") Collection<Long> staffIds,
+                                              @Param("from") LocalDateTime from,
+                                              @Param("to") LocalDateTime to,
+                                              @Param("statuses") Collection<AppointmentStatus> statuses);
+
     /** Panel listesi: işletmenin (isteğe bağlı tek berberin) belirli aralıktaki randevuları. */
     @Query("""
             select distinct a from Appointment a

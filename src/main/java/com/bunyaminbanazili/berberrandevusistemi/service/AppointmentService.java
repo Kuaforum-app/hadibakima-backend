@@ -474,11 +474,12 @@ public class AppointmentService {
 
     private List<SlotResponse> mergeSlots(List<Staff> staff, LocalDate date, int duration) {
         TreeMap<LocalTime, List<Long>> map = new TreeMap<>();
-        for (Staff s : staff) {
-            for (LocalTime t : availability.freeSlots(s, date, duration, null)) {
-                map.computeIfAbsent(t, k -> new ArrayList<>()).add(s.getId());
+        // Tüm çalışanlar için tek toplu sorgu (çalışan başına sorgu yok)
+        availability.freeSlotsByStaff(staff, date, duration).forEach((staffId, times) -> {
+            for (LocalTime t : times) {
+                map.computeIfAbsent(t, k -> new ArrayList<>()).add(staffId);
             }
-        }
+        });
         return map.entrySet().stream().map(e -> new SlotResponse(e.getKey(), e.getValue())).toList();
     }
 

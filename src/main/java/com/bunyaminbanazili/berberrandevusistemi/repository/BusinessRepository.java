@@ -1,8 +1,13 @@
 package com.bunyaminbanazili.berberrandevusistemi.repository;
 
 import com.bunyaminbanazili.berberrandevusistemi.entity.Business;
+import com.bunyaminbanazili.berberrandevusistemi.response.PublicBusinessListItem;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
+import java.time.LocalDate;
+import java.util.List;
 import java.util.Optional;
 
 public interface BusinessRepository extends JpaRepository<Business, Long> {
@@ -13,4 +18,14 @@ public interface BusinessRepository extends JpaRepository<Business, Long> {
     java.util.List<Business> findByActiveTrueAndPublishedTrueOrderByIdAsc();
 
     boolean existsBySlug(String slug);
+
+    @Query("""
+            select new com.bunyaminbanazili.berberrandevusistemi.response.PublicBusinessListItem(
+                b.name, b.slug, b.avatarUrl, b.coverImageUrl, b.address, b.latitude, b.longitude, b.category, b.audience)
+            from Business b
+            where b.active = true and b.published = true
+              and b.subscriptionEndsAt is not null and b.subscriptionEndsAt >= :today
+              and (:includeTrial = true or b.trial = false)
+            """)
+    List<PublicBusinessListItem> findDirectory(@Param("today") LocalDate today, @Param("includeTrial") boolean includeTrial);
 }

@@ -1,6 +1,5 @@
 package com.bunyaminbanazili.berberrandevusistemi.service;
 
-import com.bunyaminbanazili.berberrandevusistemi.entity.Business;
 import com.bunyaminbanazili.berberrandevusistemi.repository.BusinessRepository;
 import com.bunyaminbanazili.berberrandevusistemi.response.PublicBusinessListItem;
 import org.springframework.beans.factory.annotation.Value;
@@ -40,12 +39,8 @@ public class DirectoryService {
     @Transactional(readOnly = true)
     public List<PublicBusinessListItem> list() {
         LocalDate today = LocalDate.now(clock);
-        return businessRepository.findByActiveTrueAndPublishedTrueOrderByIdAsc().stream()
-                .filter(b -> b.isOpenForBooking(today))
-                .filter(b -> !paidOnly || !b.isTrial())
-                .sorted(Comparator.comparing(Business::getName, TR))
-                .map(b -> new PublicBusinessListItem(b.getName(), b.getSlug(), b.getAvatarUrl(),
-                        b.getCoverImageUrl(), b.getAddress(), b.getLatitude(), b.getLongitude(), b.getCategory(), b.getAudience()))
+        return businessRepository.findDirectory(today, !paidOnly).stream()
+                .sorted(Comparator.comparing(PublicBusinessListItem::name, TR))
                 .toList();
     }
 }

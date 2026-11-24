@@ -25,7 +25,7 @@ import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
@@ -94,8 +94,8 @@ class AvailabilityRangeTest {
     void freeSlotCountsByDay_tekCalisan_ucGun_freeSlotsIleAyniSayilariDonmeli() throws Exception {
         // 3 gün: 15, 16, 17 Ocak (Çar, Per, Cum)
         // Çalışan 1: 10:00-18:00, 30 dk adım, 60 dk süre -> 15 slot/gün (10:00-17:00)
-        when(appointmentRepository.findOverlapping(anyLong(), any(), any(), any())).thenReturn(Collections.emptyList());
-        when(timeBlockRepository.findOverlapping(anyLong(), any(), any())).thenReturn(Collections.emptyList());
+        when(appointmentRepository.findOverlappingForStaff(anyCollection(), any(), any(), any())).thenReturn(Collections.emptyList());
+        when(timeBlockRepository.findOverlappingForStaff(anyCollection(), any(), any())).thenReturn(Collections.emptyList());
 
         Map<LocalDate, Integer> counts = service.freeSlotCountsByDay(List.of(staff1), FROM_DATE, 3, 60);
 
@@ -118,8 +118,8 @@ class AvailabilityRangeTest {
     void freeSlotCountsByDay_ikiCalisan_ayniSaatBirKezSayilmali_farkliSaatlerdeToplanmali() throws Exception {
         // staff1 10:00-18:00 -> 10:00..17:00 (15), staff2 09:00-17:00 -> 09:00..16:00 (15)
         // Ortak 10:00..16:00 (13) bir kez sayılır; birleşim 09:00..17:00 = 17
-        when(appointmentRepository.findOverlapping(anyLong(), any(), any(), any())).thenReturn(Collections.emptyList());
-        when(timeBlockRepository.findOverlapping(anyLong(), any(), any())).thenReturn(Collections.emptyList());
+        when(appointmentRepository.findOverlappingForStaff(anyCollection(), any(), any(), any())).thenReturn(Collections.emptyList());
+        when(timeBlockRepository.findOverlappingForStaff(anyCollection(), any(), any())).thenReturn(Collections.emptyList());
 
         Map<LocalDate, Integer> counts = service.freeSlotCountsByDay(List.of(staff1, staff2), FROM_DATE, 1, 60);
 
@@ -143,8 +143,8 @@ class AvailabilityRangeTest {
         LocalDate pazar = LocalDate.of(2025, 1, 19);
         LocalDate pazartesi = LocalDate.of(2025, 1, 20);
 
-        when(appointmentRepository.findOverlapping(anyLong(), any(), any(), any())).thenReturn(Collections.emptyList());
-        when(timeBlockRepository.findOverlapping(anyLong(), any(), any())).thenReturn(Collections.emptyList());
+        when(appointmentRepository.findOverlappingForStaff(anyCollection(), any(), any(), any())).thenReturn(Collections.emptyList());
+        when(timeBlockRepository.findOverlappingForStaff(anyCollection(), any(), any())).thenReturn(Collections.emptyList());
 
         Map<LocalDate, Integer> counts = service.freeSlotCountsByDay(List.of(staff1), pazar, 2, 60);
 
@@ -175,9 +175,9 @@ class AvailabilityRangeTest {
         block.setStartTime(FROM_DATE.plusDays(1).atTime(13, 0));
         block.setEndTime(FROM_DATE.plusDays(1).atTime(14, 30));
 
-        when(appointmentRepository.findOverlapping(eq(10L), any(), any(), eq(AppointmentStatus.BLOCKING)))
+        when(appointmentRepository.findOverlappingForStaff(anyCollection(), any(), any(), eq(AppointmentStatus.BLOCKING)))
                 .thenReturn(List.of(confirmed));
-        when(timeBlockRepository.findOverlapping(eq(10L), any(), any())).thenReturn(List.of(block));
+        when(timeBlockRepository.findOverlappingForStaff(anyCollection(), any(), any())).thenReturn(List.of(block));
 
         Map<LocalDate, Integer> counts = service.freeSlotCountsByDay(List.of(staff1), FROM_DATE, 3, 60);
 
@@ -189,18 +189,18 @@ class AvailabilityRangeTest {
     // ==================== TEST 5: Çalışan başına findOverlapping TAM 1 kez çağrılır (14 gün olsa bile) ====================
 
     @Test
-    void freeSlotCountsByDay_calisanBasinaFindOverlapping_tekSeferCagrilmali() throws Exception {
+    void freeSlotCountsByDay_tumCalisanlarIcinTekTopluSorgu() throws Exception {
         // 14 günlük aralık
-        when(appointmentRepository.findOverlapping(anyLong(), any(), any(), any())).thenReturn(Collections.emptyList());
-        when(timeBlockRepository.findOverlapping(anyLong(), any(), any())).thenReturn(Collections.emptyList());
+        when(appointmentRepository.findOverlappingForStaff(anyCollection(), any(), any(), any())).thenReturn(Collections.emptyList());
+        when(timeBlockRepository.findOverlappingForStaff(anyCollection(), any(), any())).thenReturn(Collections.emptyList());
 
         service.freeSlotCountsByDay(List.of(staff1, staff2), FROM_DATE, 14, 60);
 
-        // Her çalışan için appointmentRepository.findOverlapping 1 kez, timeBlockRepository.findOverlapping 1 kez
-        verify(appointmentRepository, times(1)).findOverlapping(eq(10L), any(), any(), eq(AppointmentStatus.BLOCKING));
-        verify(timeBlockRepository, times(1)).findOverlapping(eq(10L), any(), any());
-        verify(appointmentRepository, times(1)).findOverlapping(eq(20L), any(), any(), eq(AppointmentStatus.BLOCKING));
-        verify(timeBlockRepository, times(1)).findOverlapping(eq(20L), any(), any());
+        // İki çalışan için appointmentRepository.findOverlappingForStaff TEK sefer, timeBlockRepository.findOverlappingForStaff TEK sefer
+        verify(appointmentRepository, times(1)).findOverlappingForStaff(anyCollection(), any(), any(), eq(AppointmentStatus.BLOCKING));
+        verify(timeBlockRepository, times(1)).findOverlappingForStaff(anyCollection(), any(), any());
+        // Eski per-staff metot asla çağrılmamalı
+        verify(appointmentRepository, never()).findOverlapping(anyLong(), any(), any(), any());
     }
 
     // ==================== TEST 6: Boş çalışan listesi -> tüm günler 0 ====================
@@ -247,8 +247,8 @@ class AvailabilityRangeTest {
     void freeSlotCountsByDay_gecmisSaatiAtlar_clockIle() throws Exception {
         // Clock'ı 11:00 yap -> 10:00 ve 10:30 geçmişte
         when(clock.instant()).thenReturn(FROM_DATE.atTime(11, 0).atZone(ZoneId.systemDefault()).toInstant());
-        when(appointmentRepository.findOverlapping(anyLong(), any(), any(), any())).thenReturn(Collections.emptyList());
-        when(timeBlockRepository.findOverlapping(anyLong(), any(), any())).thenReturn(Collections.emptyList());
+        when(appointmentRepository.findOverlappingForStaff(anyCollection(), any(), any(), any())).thenReturn(Collections.emptyList());
+        when(timeBlockRepository.findOverlappingForStaff(anyCollection(), any(), any())).thenReturn(Collections.emptyList());
 
         Map<LocalDate, Integer> counts = service.freeSlotCountsByDay(List.of(staff1), FROM_DATE, 1, 60);
 
@@ -268,9 +268,9 @@ class AvailabilityRangeTest {
         pending.setStatus(AppointmentStatus.PENDING);
 
         // Repository BLOCKING statüleriyle çağrılır, PENDING gelmez
-        when(appointmentRepository.findOverlapping(eq(10L), any(), any(), eq(AppointmentStatus.BLOCKING)))
+        when(appointmentRepository.findOverlappingForStaff(anyCollection(), any(), any(), eq(AppointmentStatus.BLOCKING)))
                 .thenReturn(Collections.emptyList());
-        when(timeBlockRepository.findOverlapping(anyLong(), any(), any())).thenReturn(Collections.emptyList());
+        when(timeBlockRepository.findOverlappingForStaff(anyCollection(), any(), any())).thenReturn(Collections.emptyList());
 
         Map<LocalDate, Integer> counts = service.freeSlotCountsByDay(List.of(staff1), FROM_DATE, 1, 60);
 
