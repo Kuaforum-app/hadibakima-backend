@@ -73,7 +73,7 @@ QR kod şu adresi açar: `{PUBLIC_BASE_URL}/b/{slug}` → PWA bu slug ile aşağ
   "galleryImages": ["..."], "videos": [],
   "workStartTime": "09:00:00", "workEndTime": "20:00:00", "closedDays": [7],
   "bookingOpen": true,
-  "services": [{ "id": 1, "name": "Saç Kesimi", "description": "...", "price": 300.00, "durationMinutes": 30, "active": true, "sortOrder": 0 }],
+  "services": [{ "id": 1, "name": "Saç Kesimi", "description": "...", "price": 300.00, "durationMinutes": 30, "active": true, "sortOrder": 0, "includesServiceIds": [] }],
   "staff": [{ "id": 1, "fullName": "Ahmet Usta", "title": "Usta Berber", "bio": null, "avatarUrl": null,
               "experienceYears": 12, "certificates": ["..."], "portfolioImages": ["..."], "serviceIds": [1,2,3,4,5] }]
 }
@@ -368,7 +368,7 @@ Ortak alanlar: `appointmentId`, `date` (`2026-11-05`). Uygulama kapalıyken bu b
 - `DELETE /api/owner/business/media?url=/uploads/…` — galeriden/videolardan çıkarır.
 - `GET /api/owner/qr?size=1024` — QR kod PNG (dükkana asılır, Instagram'a konur)
 - `GET /api/owner/dashboard?date=` — işletme geneli tablo; `staffSummaries` berber bazında: `{ staffId, fullName, avatarUrl, todayCount, completedToday, todayRevenue, occupancyPercent }`
-- Hizmetler: `GET /api/owner/services` (pasifler dahil) · `POST` → `201` `{ "name": "Saç Kesimi", "description": null, "price": 300, "durationMinutes": 30, "sortOrder": 0 }` (`durationMinutes` isteğe bağlı tahmin) · `PUT /{id}` · `DELETE /{id}` (pasife alır, geçmiş randevular bozulmaz). Yeni hizmet tüm aktif berberlere otomatik atanır. Aynı adlı pasif (silinmiş) hizmet varsa yeni kayıt açılmaz, o hizmet yeni bilgilerle geri açılır (yanıttaki `id` eski hizmetin `id`si; geçmiş randevular aynı hizmete bağlı kalır). Aynı adlı aktif hizmet `409`.
+- Hizmetler: `GET /api/owner/services` (pasifler dahil) · `POST` → `201` `{ "name": "Saç Kesimi", "description": null, "price": 300, "durationMinutes": 30, "sortOrder": 0 }` (`durationMinutes` isteğe bağlı tahmin) · `PUT /{id}` · `DELETE /{id}` (pasife alır, geçmiş randevular bozulmaz). Yeni hizmet tüm aktif berberlere otomatik atanır. Aynı adlı pasif (silinmiş) hizmet varsa yeni kayıt açılmaz, o hizmet yeni bilgilerle geri açılır (yanıttaki `id` eski hizmetin `id`si; geçmiş randevular aynı hizmete bağlı kalır). Aynı adlı aktif hizmet `409`. **Kombo hizmet (28 Kasım):** istekte isteğe bağlı `includesServiceIds` (ör. "Saç + Sakal" → `[1, 2]`); gönderilmezse değişmez, `[]` kombo olmaktan çıkarır. Kendini ya da başka işletmenin hizmetini içeremez (`400`). Yanıtta her hizmette `includesServiceIds` vardır. Müşteri ya da manuel randevuda kombo ile içindeki hizmet birlikte seçilirse `400` (saatler, gün şeridi, istek, manuel ekleme).
 - Berberler: `GET /api/owner/staff` · `POST` → `201` `{ "fullName": "…", "email": "…", "password": "…", "phoneNumber": "…", "title": "…", "serviceIds": [] }` (boş = tüm hizmetler) · `PUT /{id}` `{ "active": false }`, saatler, izin günleri, hizmetler, `newPassword` ile şifre sıfırlama.
 - **Çalışan daveti** (önerilen yol: berber şifresini kendisi belirler):
   - `POST /api/owner/invites` `{ "fullName": "Can Demir" }` (isim isteğe bağlı) → `201` `{ "id", "code": "K7M42P", "displayCode": "K7M-42P", "fullName", "link": "https://alanadi/davet/K7M-42P", "createdAt", "expiresAt" }`. Kod tek kullanımlık, 7 gün geçerli; en fazla 20 bekleyen davet.

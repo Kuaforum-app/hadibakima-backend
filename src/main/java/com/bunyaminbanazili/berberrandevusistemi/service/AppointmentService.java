@@ -451,6 +451,14 @@ public class AppointmentService {
         if (found.size() != unique.size() || found.stream().anyMatch(s -> !s.isActive())) {
             throw new BadRequestException("Seçilen hizmetlerden biri bulunamadı");
         }
+        // Kombo ile içindeki hizmet birlikte seçilirse fiyat ve süre iki kez sayılır.
+        for (SaloonService combo : found) {
+            for (SaloonService part : found) {
+                if (combo.getIncludedServiceIds().contains(part.getId())) {
+                    throw new BadRequestException(combo.getName() + " zaten " + part.getName() + " içeriyor; ikisi birlikte seçilemez");
+                }
+            }
+        }
         return found;
     }
 

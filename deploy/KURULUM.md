@@ -51,9 +51,9 @@ ssh hadibakima@SUNUCU_IP
 
 ```bash
 cd ~
-git clone <backend-deposu> berber-randevu-sistemi-BACKEND
+git clone <backend-deposu> hadibakima-backend
 git clone <pwa-deposu> hadibakima-web
-cd berber-randevu-sistemi-BACKEND/deploy
+cd hadibakima-backend/deploy
 ```
 
 (İki klasör yan yana olmalı; değilse `.env`'de `WEB_DIR` ile PWA klasörünü göster.)
@@ -120,7 +120,7 @@ HTTPS sertifikası ilk istekte otomatik alınır. Alınamıyorsa: DNS kaydı do�
 chmod +x yedekle.sh guncelle.sh
 ./yedekle.sh                 # deploy/yedekler altına db-*.sql.gz ve uploads-*.tgz
 crontab -e                   # her gece 04:15:
-# 15 4 * * * /home/hadibakima/berber-randevu-sistemi-BACKEND/deploy/yedekle.sh >> /home/hadibakima/yedek.log 2>&1
+# 15 4 * * * /home/hadibakima/hadibakima-backend/deploy/yedekle.sh >> /home/hadibakima/yedek.log 2>&1
 ```
 
 **Yedeğin bir kopyası sunucu dışında olmalı** (sunucu bozulursa yedek de gider). `yedekle.sh` bunu `rclone` ile kendisi yapar:

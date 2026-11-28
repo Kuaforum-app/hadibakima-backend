@@ -3,6 +3,7 @@ package com.bunyaminbanazili.berberrandevusistemi.request;
 import jakarta.validation.constraints.*;
 
 import java.math.BigDecimal;
+import java.util.List;
 
 public record ServiceRequest(
         @NotBlank(message = "Hizmet adı boş bırakılamaz") @Size(max = 120) String name,
@@ -12,6 +13,8 @@ public record ServiceRequest(
         @Min(value = 5, message = "Süre en az 5 dakika olmalı")
         @Max(value = 600, message = "Süre en fazla 600 dakika olabilir") Integer durationMinutes,
         Integer sortOrder,
-        Boolean active
+        Boolean active,
+        /** Kombo içindeki hizmetler; null = değiştirme, boş liste = kombo değil. */
+        List<Long> includesServiceIds
 ) {
 }

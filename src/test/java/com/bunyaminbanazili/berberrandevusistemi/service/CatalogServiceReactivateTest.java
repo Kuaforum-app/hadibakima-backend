@@ -73,11 +73,11 @@ class CatalogServiceReactivateTest {
         when(staffRepository.findByBusinessIdAndActiveTrueOrderBySortOrderAscIdAsc(10L)).thenReturn(List.of(activeStaff));
         when(mapper.toService(any(SaloonService.class))).thenAnswer(inv -> {
             SaloonService s = inv.getArgument(0);
-            ServiceResponse resp = new ServiceResponse(s.getId(), s.getName(), s.getDescription(), s.getPrice(), s.getDurationMinutes(), s.isActive(), s.getSortOrder());
+            ServiceResponse resp = new ServiceResponse(s.getId(), s.getName(), s.getDescription(), s.getPrice(), s.getDurationMinutes(), s.isActive(), s.getSortOrder(), List.of());
             return resp;
         });
 
-        ServiceRequest request = new ServiceRequest("Saç Kesimi", "Yeni açıklama", new BigDecimal("150.00"), 45, 1, null);
+        ServiceRequest request = new ServiceRequest("Saç Kesimi", "Yeni açıklama", new BigDecimal("150.00"), 45, 1, null, null);
         ServiceResponse response = catalogService.create(user, request);
 
         verify(serviceRepository, never()).save(any(SaloonService.class));
@@ -101,7 +101,7 @@ class CatalogServiceReactivateTest {
         when(businessRepository.findById(10L)).thenReturn(Optional.of(business));
         when(serviceRepository.findByBusinessIdAndNameIgnoreCase(10L, "Saç Kesimi")).thenReturn(Optional.of(activeService));
 
-        ServiceRequest request = new ServiceRequest("Saç Kesimi", "Açıklama", new BigDecimal("100.00"), 30, 0, null);
+        ServiceRequest request = new ServiceRequest("Saç Kesimi", "Açıklama", new BigDecimal("100.00"), 30, 0, null, null);
 
         assertThatThrownBy(() -> catalogService.create(user, request))
                 .isInstanceOf(ResourceAlreadyExistsException.class);
@@ -126,10 +126,10 @@ class CatalogServiceReactivateTest {
         when(staffRepository.findByBusinessIdAndActiveTrueOrderBySortOrderAscIdAsc(10L)).thenReturn(List.of(activeStaff));
         when(mapper.toService(any(SaloonService.class))).thenAnswer(inv -> {
             SaloonService s = inv.getArgument(0);
-            return new ServiceResponse(s.getId(), s.getName(), s.getDescription(), s.getPrice(), s.getDurationMinutes(), s.isActive(), s.getSortOrder());
+            return new ServiceResponse(s.getId(), s.getName(), s.getDescription(), s.getPrice(), s.getDurationMinutes(), s.isActive(), s.getSortOrder(), List.of());
         });
 
-        ServiceRequest request = new ServiceRequest("Yeni Hizmet", "Açıklama", new BigDecimal("200.00"), 60, 2, null);
+        ServiceRequest request = new ServiceRequest("Yeni Hizmet", "Açıklama", new BigDecimal("200.00"), 60, 2, null, null);
         ServiceResponse response = catalogService.create(user, request);
 
         ArgumentCaptor<SaloonService> captor = ArgumentCaptor.forClass(SaloonService.class);

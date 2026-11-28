@@ -3,6 +3,8 @@ package com.bunyaminbanazili.berberrandevusistemi.entity;
 import jakarta.persistence.*;
 
 import java.math.BigDecimal;
+import java.util.HashSet;
+import java.util.Set;
 
 /** İşletmeye ait hizmet. Her işletme kendi adını, fiyatını ve süresini belirler. */
 @Entity
@@ -37,6 +39,12 @@ public class SaloonService {
     @Column(nullable = false)
     private int sortOrder = 0;
 
+    /** Kombo hizmetin içindeki hizmetler (aynı işletmeden). Boş = kombo değil. */
+    @ElementCollection
+    @CollectionTable(name = "service_includes", joinColumns = @JoinColumn(name = "service_id"))
+    @Column(name = "included_service_id")
+    private Set<Long> includedServiceIds = new HashSet<>();
+
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
     public Business getBusiness() { return business; }
@@ -53,4 +61,6 @@ public class SaloonService {
     public void setActive(boolean active) { this.active = active; }
     public int getSortOrder() { return sortOrder; }
     public void setSortOrder(int sortOrder) { this.sortOrder = sortOrder; }
+    public Set<Long> getIncludedServiceIds() { return includedServiceIds; }
+    public void setIncludedServiceIds(Set<Long> includedServiceIds) { this.includedServiceIds = includedServiceIds; }
 }

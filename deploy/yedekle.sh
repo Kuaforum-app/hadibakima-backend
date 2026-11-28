@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Veritabanı ve yüklenen dosyaların yedeği. Her gece çalışması için (crontab -e):
-#   15 4 * * * /home/KULLANICI/berber-randevu-sistemi-BACKEND/deploy/yedekle.sh >> /var/log/hadibakima-yedek.log 2>&1
+#   15 4 * * * /home/KULLANICI/hadibakima-backend/deploy/yedekle.sh >> /var/log/hadibakima-yedek.log 2>&1
 # Yedekler deploy/yedekler klasöründe tutulur, 14 günden eskiler silinir.
 # ÖNEMLİ: Yedeklerin bir kopyasını sunucu DIŞINA da alın (örn. rclone ile bulut depolama), sunucu çökerse işe yarasın.
 set -euo pipefail

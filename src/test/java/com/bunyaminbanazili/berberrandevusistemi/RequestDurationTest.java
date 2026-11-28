@@ -21,6 +21,7 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
@@ -83,6 +84,21 @@ class RequestDurationTest {
         assertThat(ok.get("endTime").asText()).endsWith("10:30:00");
 
         book(longService, "05320000003").andExpect(status().isConflict());
+    }
+
+    @Test
+    void combo_cannotBeSelectedWithItsPart() throws Exception {
+        long combo = createService("Sakal + Boya", 120);
+        mvc.perform(put("/api/owner/services/" + combo).header("Authorization", token)
+                        .contentType(MediaType.APPLICATION_JSON).content("""
+                                {"name":"Sakal + Boya","price":350.00,"durationMinutes":120,"includesServiceIds":[%d,%d]}
+                                """.formatted(shortService, longService)))
+                .andExpect(status().isOk());
+
+        mvc.perform(get("/api/public/businesses/" + slug + "/availability")
+                        .param("serviceIds", combo + "," + shortService).param("date", day.toString()))
+                .andExpect(status().isBadRequest());
+        assertThat(slots(combo)).contains("11:00:00");
     }
 
     @Test

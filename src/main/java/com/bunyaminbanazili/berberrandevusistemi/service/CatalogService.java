@@ -3,6 +3,7 @@ package com.bunyaminbanazili.berberrandevusistemi.service;
 import com.bunyaminbanazili.berberrandevusistemi.entity.Business;
 import com.bunyaminbanazili.berberrandevusistemi.entity.SaloonService;
 import com.bunyaminbanazili.berberrandevusistemi.entity.Staff;
+import com.bunyaminbanazili.berberrandevusistemi.exception.BadRequestException;
 import com.bunyaminbanazili.berberrandevusistemi.exception.ResourceAlreadyExistsException;
 import com.bunyaminbanazili.berberrandevusistemi.exception.ResourceNotFoundException;
 import com.bunyaminbanazili.berberrandevusistemi.mapper.DtoMapper;
@@ -15,8 +16,10 @@ import com.bunyaminbanazili.berberrandevusistemi.security.CustomUserDetails;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 /** İşletmenin hizmet listesi (adı, fiyatı, süresi işletmeye özel). */
 @Service
@@ -55,7 +58,7 @@ public class CatalogService {
             if (s.isActive()) {
                 throw new ResourceAlreadyExistsException("Bu isimde bir hizmetiniz zaten var");
             }
-            apply(s, r, name);
+            apply(s, r, name, b.getId());
             s.setActive(true);
             for (Staff staff : staffRepository.findByBusinessIdAndActiveTrueOrderBySortOrderAscIdAsc(b.getId())) {
                 staff.getServices().add(s);
@@ -64,7 +67,7 @@ public class CatalogService {
         }
         SaloonService s = new SaloonService();
         s.setBusiness(b);
-        apply(s, r, name);
+        apply(s, r, name, b.getId());
         SaloonService saved = serviceRepository.save(s);
         for (Staff staff : staffRepository.findByBusinessIdAndActiveTrueOrderBySortOrderAscIdAsc(b.getId())) {
             staff.getServices().add(saved);
@@ -80,7 +83,7 @@ public class CatalogService {
                 && serviceRepository.existsByBusinessIdAndNameIgnoreCase(user.getBusinessId(), name)) {
             throw new ResourceAlreadyExistsException("Bu isimde bir hizmetiniz zaten var");
         }
-        apply(s, r, name);
+        apply(s, r, name, user.getBusinessId());
         return mapper.toService(s);
     }
 
@@ -90,13 +93,21 @@ public class CatalogService {
         find(user, id).setActive(false);
     }
 
-    private void apply(SaloonService s, ServiceRequest r, String name) {
+    private void apply(SaloonService s, ServiceRequest r, String name, Long businessId) {
         s.setName(name);
         s.setDescription(r.description());
         s.setPrice(r.price());
         s.setDurationMinutes(r.durationMinutes());
         if (r.sortOrder() != null) s.setSortOrder(r.sortOrder());
         if (r.active() != null) s.setActive(r.active());
+        if (r.includesServiceIds() != null) {
+            Set<Long> ids = new LinkedHashSet<>(r.includesServiceIds());
+            if (s.getId() != null && ids.contains(s.getId())) throw new BadRequestException("Hizmet kendini içeremez");
+            if (!ids.isEmpty() && serviceRepository.findByBusinessIdAndIdIn(businessId, ids).size() != ids.size())
+                throw new BadRequestException("İçerilen hizmetlerden biri bulunamadı");
+            s.getIncludedServiceIds().clear();
+            s.getIncludedServiceIds().addAll(ids);
+        }
     }
 
     private SaloonService find(CustomUserDetails user, Long id) {
