@@ -84,7 +84,7 @@ public class AuthService {
     }
 
     /** Sunucu içinden giriş (kayıt ve davetle katılım sonrası): istemci adresi yok. */
-    @Transactional(readOnly = true)
+    @Transactional
     public AuthResponse login(LoginRequest r) {
         return login(r, null);
     }
@@ -93,7 +93,7 @@ public class AuthService {
      * Giriş. Hatalı deneme sayacı e-posta + istemci adresine göre tutulur (M5): başka adresten
      * deneyen biri gerçek sahibi dışarıda bırakamaz. Dağıtık denemeye karşı e-posta başına üst sınır ayrıca var.
      */
-    @Transactional(readOnly = true)
+    @Transactional
     public AuthResponse login(LoginRequest r, String clientIp) {
         String email = r.email().trim();
         loginAttemptGuard.checkAllowed(email, clientIp);
@@ -111,6 +111,7 @@ public class AuthService {
                         null, null, "Platform Yöneticisi", null, null, null, true, false, true, null, null);
             }
             Staff staff = access.currentStaff(user);
+            staff.setLastSeenAt(LocalDateTime.now(clock));
             Business b = staff.getBusiness();
             return new AuthResponse(token, jwtTokenProvider.generateRefreshToken(user), "Bearer",
                     jwtTokenProvider.getExpirationMs(), jwtTokenProvider.getRefreshExpirationMs(), user.getRole(),
@@ -131,7 +132,7 @@ public class AuthService {
      * şifresi değişmişse yenileme reddedilir — aksi halde iptal edilmiş bir oturum 90 gün
      * boyunca canlı kalırdı.</p>
      */
-    @Transactional(readOnly = true)
+    @Transactional
     public AuthResponse refresh(String refreshToken) {
         JwtTokenProvider.TokenInfo info = jwtTokenProvider.validateRefreshAndGetInfo(refreshToken)
                 .orElseThrow(() -> new BadRequestException("Yenileme jetonu geçersiz veya süresi dolmuş; tekrar giriş yapın"));
@@ -157,6 +158,8 @@ public class AuthService {
                     null, null, "Platform Yöneticisi", null, null, null, true, false, true, null, null);
         }
         Staff staff = access.currentStaff(user);
+        // Uygulama açıldıkça oturum yenilenir: "son görülme" buradan güncel kalır
+        staff.setLastSeenAt(LocalDateTime.now(clock));
         Business b = staff.getBusiness();
         return new AuthResponse(token, jwtTokenProvider.generateRefreshToken(user), "Bearer",
                 jwtTokenProvider.getExpirationMs(), jwtTokenProvider.getRefreshExpirationMs(), user.getRole(),
@@ -291,6 +294,7 @@ public class AuthService {
         if (user.isAdmin() || !user.isEnabled()) {
             throw new BadRequestException("Hesabınız etkin değil; işletme sahibiyle görüşün");
         }
+        staff.setLastSeenAt(LocalDateTime.now(clock));
         Business b = staff.getBusiness();
         return new AuthResponse(jwtTokenProvider.generateToken(user), jwtTokenProvider.generateRefreshToken(user), "Bearer",
                 jwtTokenProvider.getExpirationMs(), jwtTokenProvider.getRefreshExpirationMs(), user.getRole(),

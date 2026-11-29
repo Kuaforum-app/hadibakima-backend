@@ -20,6 +20,10 @@ public record AdminBusinessResponse(
         /** Sahibin telefonu (satış/destek için arama) */
         String ownerPhone,
         /** Son 30 günde gelen istek + elle eklenen randevu sayısı (işletme sistemi kullanıyor mu) */
-        long appointmentsLast30Days
+        long appointmentsLast30Days,
+        /** Yöneticinin tekrar ara tarihi */
+        LocalDate followUpOn,
+        /** İşletmeden birinin son giriş / uygulama açışı */
+        LocalDateTime lastSeenAt
 ) {
 }

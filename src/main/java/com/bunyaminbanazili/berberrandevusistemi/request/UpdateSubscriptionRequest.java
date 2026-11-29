@@ -9,12 +9,15 @@ import java.time.LocalDate;
  * Abonelik yönetimi. Hepsi isteğe bağlı:
  * extendYears: mevcut bitişten (geçmişse bugünden) itibaren uzatır; endsAt: tarihi direkt ayarlar;
  * active: işletmeyi durdurur / açar; trial: deneme işaretini elle ayarlar (extendYears verilince otomatik false olur).
+ * followUpOn: tekrar ara tarihi; clearFollowUp=true tarihi siler.
  */
 public record UpdateSubscriptionRequest(
         @Min(1) @Max(10) Integer extendYears,
         LocalDate endsAt,
         Boolean active,
         Boolean trial,
-        Boolean published
+        Boolean published,
+        LocalDate followUpOn,
+        Boolean clearFollowUp
 ) {
 }

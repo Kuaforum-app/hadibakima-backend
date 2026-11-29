@@ -5,16 +5,20 @@ import com.bunyaminbanazili.berberrandevusistemi.entity.Staff;
 import com.bunyaminbanazili.berberrandevusistemi.exception.ResourceNotFoundException;
 import com.bunyaminbanazili.berberrandevusistemi.mapper.DtoMapper;
 import com.bunyaminbanazili.berberrandevusistemi.repository.AppointmentRepository;
+import com.bunyaminbanazili.berberrandevusistemi.repository.BusinessPaymentRepository;
 import com.bunyaminbanazili.berberrandevusistemi.repository.BusinessRepository;
 import com.bunyaminbanazili.berberrandevusistemi.request.CreateBusinessRequest;
 import com.bunyaminbanazili.berberrandevusistemi.request.UpdateSubscriptionRequest;
 import com.bunyaminbanazili.berberrandevusistemi.response.AdminBusinessResponse;
+import com.bunyaminbanazili.berberrandevusistemi.response.AdminOverviewResponse;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -31,14 +35,19 @@ public class AdminService {
     private final DtoMapper mapper;
     private final Clock clock;
     private final AppointmentRepository appointments;
+    private final AdminAuditService audit;
+    private final BusinessPaymentRepository payments;
 
     public AdminService(BusinessRepository businessRepository, OnboardingService onboardingService,
-                        DtoMapper mapper, Clock clock, AppointmentRepository appointments) {
+                        DtoMapper mapper, Clock clock, AppointmentRepository appointments,
+                        AdminAuditService audit, BusinessPaymentRepository payments) {
         this.appointments = appointments;
         this.businessRepository = businessRepository;
         this.onboardingService = onboardingService;
         this.mapper = mapper;
         this.clock = clock;
+        this.audit = audit;
+        this.payments = payments;
     }
 
     @Transactional(readOnly = true)
@@ -58,19 +67,24 @@ public class AdminService {
 
     /** Ödemesi alınmış işletmeyi direkt açar (deneme değil). */
     @Transactional
-    public AdminBusinessResponse create(CreateBusinessRequest r) {
+    public AdminBusinessResponse create(String actor, CreateBusinessRequest r) {
         int years = r.subscriptionYears() != null ? r.subscriptionYears() : 1;
         Business b = onboardingService.createBusiness(r.businessName(), r.slug(), r.ownerFullName(), r.ownerEmail(),
                 r.ownerPassword(), r.ownerPhone(), LocalDate.now(clock).plusYears(years), false);
+        audit.log(actor, b, "ISLETME_ACILDI", years + " yil");
         return toResponse(b);
     }
 
     @Transactional
-    public AdminBusinessResponse update(Long id, UpdateSubscriptionRequest r) {
-        Business b = businessRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("İşletme bulunamadı"));
+    public AdminBusinessResponse update(String actor, Long id, UpdateSubscriptionRequest r) {
+        Business b = findBusiness(id);
+        StringBuilder detail = new StringBuilder();
+        boolean first = true;
+
         if (r.endsAt() != null) {
             b.setSubscriptionEndsAt(r.endsAt());
+            append(detail, first, "endsAt=" + r.endsAt());
+            first = false;
         }
         if (r.extendYears() != null) {
             LocalDate today = LocalDate.now(clock);
@@ -79,12 +93,47 @@ public class AdminService {
             b.setSubscriptionEndsAt(base.plusYears(r.extendYears()));
             // Ödeme alındı: deneme sürümünden çıkar
             b.setTrial(false);
+            append(detail, first, "extendYears=" + r.extendYears());
+            first = false;
         }
-        if (r.active() != null) b.setActive(r.active());
-        if (r.trial() != null) b.setTrial(r.trial());
+        if (r.active() != null) {
+            b.setActive(r.active());
+            append(detail, first, "active=" + r.active());
+            first = false;
+        }
+        if (r.trial() != null) {
+            b.setTrial(r.trial());
+            append(detail, first, "trial=" + r.trial());
+            first = false;
+        }
         // Yönetici sayfayı elle yayına alabilir / kaldırabilir (örn. sahte kayıt)
-        if (r.published() != null) b.setPublished(r.published());
+        if (r.published() != null) {
+            b.setPublished(r.published());
+            append(detail, first, "published=" + r.published());
+            first = false;
+        }
+        if (r.followUpOn() != null) {
+            b.setFollowUpOn(r.followUpOn());
+            append(detail, first, "followUpOn=" + r.followUpOn());
+            first = false;
+        }
+        if (Boolean.TRUE.equals(r.clearFollowUp())) {
+            b.setFollowUpOn(null);
+            append(detail, first, "clearFollowUp=true");
+            first = false;
+        }
+
+        if (!first) {
+            audit.log(actor, b, "ABONELIK_GUNCELLENDI", detail.toString());
+        }
         return toResponse(b);
+    }
+
+    private void append(StringBuilder sb, boolean first, String value) {
+        if (!first) {
+            sb.append(", ");
+        }
+        sb.append(value);
     }
 
     private AdminBusinessResponse toResponse(Business b) {
@@ -93,10 +142,78 @@ public class AdminService {
 
     private AdminBusinessResponse toResponse(Business b, long recent) {
         Staff owner = b.getStaff().stream().filter(Staff::isOwner).findFirst().orElse(null);
+        LocalDateTime lastSeenAt = b.getStaff().stream()
+                .map(Staff::getLastSeenAt)
+                .filter(java.util.Objects::nonNull)
+                .max(LocalDateTime::compareTo)
+                .orElse(null);
         return new AdminBusinessResponse(b.getId(), b.getName(), b.getSlug(), mapper.publicUrl(b.getSlug()),
                 owner != null ? owner.getFullName() : null, owner != null ? owner.getEmail() : null,
                 b.getStaff().size(), b.isActive(), b.getSubscriptionEndsAt(),
                 b.isOpenForBooking(LocalDate.now(clock)), b.isTrial(), b.getCreatedAt(), b.isPublished(),
-                owner != null ? owner.getPhoneNumber() : null, recent);
+                owner != null ? owner.getPhoneNumber() : null, recent,
+                b.getFollowUpOn(), lastSeenAt);
+    }
+
+    // shortcut: ozet tum listeyi bellekte sayar; binlerce isletmede tek sorguya cevrilir
+    @Transactional(readOnly = true)
+    public AdminOverviewResponse overview() {
+        List<AdminBusinessResponse> all = list();
+        LocalDate today = LocalDate.now(clock);
+
+        long totalBusinesses = all.size();
+        long activeTrials = 0;
+        long paying = 0;
+        long trialsEndingIn7Days = 0;
+        long expired = 0;
+        long stopped = 0;
+        long newLast7Days = 0;
+        long usedLast30Days = 0;
+
+        for (AdminBusinessResponse b : all) {
+            if (b.active()) {
+                if (b.trial() && b.subscriptionActive()) {
+                    activeTrials++;
+                    if (b.subscriptionEndsAt() != null
+                            && !b.subscriptionEndsAt().isBefore(today)
+                            && !b.subscriptionEndsAt().isAfter(today.plusDays(7))) {
+                        trialsEndingIn7Days++;
+                    }
+                } else if (!b.trial() && b.subscriptionActive()) {
+                    paying++;
+                } else if (!b.subscriptionActive()) {
+                    expired++;
+                }
+            } else {
+                stopped++;
+            }
+            if (b.createdAt() != null && !b.createdAt().toLocalDate().isBefore(today.minusDays(7))) {
+                newLast7Days++;
+            }
+            if (b.appointmentsLast30Days() > 0) {
+                usedLast30Days++;
+            }
+        }
+
+        BigDecimal revenueThisMonth = payments.sumBetween(today.withDayOfMonth(1), today);
+        BigDecimal revenueLastMonth = payments.sumBetween(
+                today.minusMonths(1).withDayOfMonth(1),
+                today.withDayOfMonth(1).minusDays(1)
+        );
+
+        List<AdminBusinessResponse> followUpsDue = all.stream()
+                .filter(b -> b.followUpOn() != null && !b.followUpOn().isAfter(today))
+                .sorted((a, b) -> a.followUpOn().compareTo(b.followUpOn()))
+                .toList();
+
+        return new AdminOverviewResponse(totalBusinesses, activeTrials, paying, trialsEndingIn7Days,
+                expired, stopped, newLast7Days, usedLast30Days,
+                revenueThisMonth, revenueLastMonth, followUpsDue);
+    }
+
+    @Transactional(readOnly = true)
+    public Business findBusiness(Long id) {
+        return businessRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("İşletme bulunamadı"));
     }
 }

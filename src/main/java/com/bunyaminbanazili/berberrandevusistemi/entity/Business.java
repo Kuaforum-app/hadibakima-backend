@@ -95,6 +95,9 @@ public class Business {
     @Column(nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
+    /** Yöneticinin "tekrar ara" tarihi (satış / destek takibi). */
+    private LocalDate followUpOn;
+
     @OneToMany(mappedBy = "business")
     @OrderBy("id ASC")
     private List<Staff> staff = new ArrayList<>();
@@ -154,6 +157,8 @@ public class Business {
     public LocalDate getSubscriptionEndsAt() { return subscriptionEndsAt; }
     public void setSubscriptionEndsAt(LocalDate subscriptionEndsAt) { this.subscriptionEndsAt = subscriptionEndsAt; }
     public LocalDateTime getCreatedAt() { return createdAt; }
+    public LocalDate getFollowUpOn() { return followUpOn; }
+    public void setFollowUpOn(LocalDate followUpOn) { this.followUpOn = followUpOn; }
     public List<Staff> getStaff() { return staff; }
 
     public boolean isPublished() { return published; }

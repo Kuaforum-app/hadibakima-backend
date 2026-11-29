@@ -396,6 +396,14 @@ Giriş: `ADMIN_EMAIL` / `ADMIN_PASSWORD` ortam değişkenleri (dev profilinde `a
 
 Liste `trial` alanını içerir: deneme süresi biten işletmeleri arayıp satış yapabilirsin.
 
+**Yönetim paneli genişletmesi (29 Kasım):**
+- Listedeki her işletmenin sonunda: `followUpOn` (tekrar ara tarihi, `null` olabilir), `lastSeenAt` (işletmeden birinin son girişi / uygulamayı açıp oturum yenilemesi; hiç yoksa `null`).
+- `PATCH /api/admin/businesses/{id}` ayrıca `{ "followUpOn": "2026-12-05" }` ve `{ "clearFollowUp": true }` alır.
+- `GET /api/admin/overview` → `{ totalBusinesses, activeTrials, paying, trialsEndingIn7Days, expired, stopped, newLast7Days, usedLast30Days, revenueThisMonth, revenueLastMonth, followUpsDue: [<liste öğesi>] }`. `followUpsDue` = takip tarihi bugün ya da geçmiş olanlar, tarihe göre sıralı.
+- **Ödeme defteri:** `POST /api/admin/businesses/{id}/payments` → `201` `{ "amount": 1500, "paidOn": "2026-11-29", "method": "HAVALE|NAKIT|KART|DIGER", "note": "…", "extendYears": 1 }` (`note`, `extendYears` isteğe bağlı; `extendYears` verilirse abonelik de uzar, ayrı PATCH gerekmez). Yanıt: `{ id, businessId, businessName, amount, paidOn, method, note, createdBy, createdAt }`. `GET /api/admin/businesses/{id}/payments` (yeniden eskiye) · `GET /api/admin/payments?from=&to=` (tüm ödemeler; varsayılan son 12 ay) · `DELETE /api/admin/payments/{paymentId}` → `204` (yanlış giriş). İşletme silinse de ödeme kaydı kalır (`businessId` `null` olur, `businessName` durur).
+- **Notlar:** `POST /api/admin/businesses/{id}/notes` → `201` `{ "text": "Aradım, pazartesi ödeyecek" }` (en çok 1000 karakter) · `GET /api/admin/businesses/{id}/notes` → `[{ id, text, createdBy, createdAt }]` (yeniden eskiye) · `DELETE /api/admin/notes/{noteId}` → `204`.
+- **İşlem kaydı:** `GET /api/admin/audit?limit=100` (1–500) → `[{ id, actor, businessId, businessName, action, detail, createdAt }]`. `action`: `ISLETME_ACILDI`, `ABONELIK_GUNCELLENDI`, `ODEME_EKLENDI`, `ODEME_SILINDI`, `NOT_EKLENDI`, `NOT_SILINDI`. `actor` = işlemi yapan yöneticinin e-postası.
+
 Abonelik/deneme bitince: vitrin açık kalır ama `bookingOpen=false`, online ve manuel yeni randevu `403`; sahip ve berberler giriş yapıp geçmişi görmeye devam eder.
 
 ---
