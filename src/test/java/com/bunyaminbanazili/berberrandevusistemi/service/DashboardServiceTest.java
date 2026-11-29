@@ -110,7 +110,7 @@ class DashboardServiceTest {
             return new AppointmentResponse(a.getId(), a.getStaff().getId(), a.getStaff().getFullName(),
                     a.getCustomerName(), a.getCustomerPhone(), List.of(), a.getStartTime(), a.getEndTime(),
                     a.getDurationMinutes(), null, a.getTotalPrice(), a.getStatus(), a.getSource(),
-                    a.getNote(), null, null, a.isStaffAssigned());
+                    a.getNote(), null, null, a.isStaffAssigned(), null);
         });
     }
 

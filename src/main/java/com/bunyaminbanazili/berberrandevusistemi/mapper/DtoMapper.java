@@ -95,7 +95,8 @@ public class DtoMapper {
         return new AppointmentResponse(a.getId(), a.getStaff().getId(), a.getStaff().getFullName(),
                 a.getCustomerName(), a.getCustomerPhone(), services, a.getStartTime(), a.getEndTime(),
                 a.getDurationMinutes(), suggestedDuration(a.getServices()), a.getTotalPrice(), a.getStatus(),
-                a.getSource(), a.getNote(), a.getRejectReason(), a.getCreatedAt(), a.isStaffAssigned());
+                a.getSource(), a.getNote(), a.getRejectReason(), a.getCreatedAt(), a.isStaffAssigned(),
+                a.getCustomerRemindedAt());
     }
 
     /** Hizmetlerin tahmini süreleri toplamı, 30'un katına yukarı yuvarlanır (en az 30). */

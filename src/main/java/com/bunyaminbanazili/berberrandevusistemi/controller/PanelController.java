@@ -189,6 +189,12 @@ public class PanelController {
         return appointmentService.updateStatus(user, id, request.status());
     }
 
+    /** Müşteriye hatırlatma gönderildi olarak işaretle (gövde yok). */
+    @PostMapping("/appointments/{id}/reminded")
+    public AppointmentResponse reminded(@AuthenticationPrincipal CustomUserDetails user, @PathVariable Long id) {
+        return appointmentService.markCustomerReminded(user, id);
+    }
+
     @PatchMapping("/appointments/{id}/reschedule")
     public AppointmentResponse reschedule(@AuthenticationPrincipal CustomUserDetails user, @PathVariable Long id,
                                           @Valid @RequestBody RescheduleRequest request) {

@@ -135,6 +135,18 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
     List<Appointment> findPendingNeedingReminder(@Param("now") LocalDateTime now,
                                                  @Param("until") LocalDateTime until);
 
+    /** Başlangıcı (from, until] aralığında olan, bu saat için personel hatırlatması gitmemiş onaylı randevular. */
+    @Query("""
+            select a from Appointment a
+            join fetch a.staff
+            join fetch a.business
+            where a.status = com.bunyaminbanazili.berberrandevusistemi.enums.AppointmentStatus.CONFIRMED
+              and a.startTime > :from and a.startTime <= :until
+              and (a.staffReminderFor is null or a.staffReminderFor <> a.startTime)
+            """)
+    List<Appointment> findConfirmedNeedingStaffReminder(@Param("from") LocalDateTime from,
+                                                        @Param("until") LocalDateTime until);
+
     /**
      * KVKK saklama süresi: eski randevulardaki müşteri bilgilerini siler. Ciro ve istatistik için tutar, tarih
      * ve hizmetler kalır; kişiyi tanımlayan ad, telefon ve not kalmaz.

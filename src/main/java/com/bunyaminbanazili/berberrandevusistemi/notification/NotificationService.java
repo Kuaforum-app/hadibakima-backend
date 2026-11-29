@@ -63,6 +63,21 @@ public class NotificationService {
                 "REQUEST");
     }
 
+    /** Onaylı randevuya 2 saat kaldı: personel müşteriye hatırlatma gönderebilsin. */
+    public void upcomingReminder(Appointment a) {
+        publish(a, a.getStartTime().format(TIME) + " · " + shortName(a.getCustomerName()),
+                services(a) + " · 2 saat sonra. Hatırlatma göndermek için dokun.",
+                "REMINDER");
+    }
+
+    /** "Mehmet Kaya" -> "Mehmet K." (bildirimde müşterinin tam adı görünmesin). */
+    static String shortName(String fullName) {
+        if (fullName == null || fullName.isBlank()) return "Müşteri";
+        String[] parts = fullName.trim().split("\\s+");
+        if (parts.length == 1) return parts[0];
+        return parts[0] + " " + parts[parts.length - 1].charAt(0) + ".";
+    }
+
     /** Davet koduyla yeni berber katıldı: sahibe haber ver. */
     public void staffJoined(com.bunyaminbanazili.berberrandevusistemi.entity.Staff s) {
         Long businessId = s.getBusiness().getId();

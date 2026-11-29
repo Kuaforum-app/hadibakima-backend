@@ -91,6 +91,12 @@ public class Appointment {
     /** Bekleyen istek için berbere "hâlâ yanıt bekliyor" hatırlatması gönderildiği an (bir kez gönderilir). */
     private LocalDateTime reminderSentAt;
 
+    /** Onaylı randevu için personele "2 saat sonra" hatırlatmasının gönderildiği randevu saati. Saat değişirse yeniden gönderilir. */
+    private LocalDateTime staffReminderFor;
+
+    /** İşletmenin müşteriye hatırlatma gönderdiğini işaretlediği an (WhatsApp, uygulama dışında). */
+    private LocalDateTime customerRemindedAt;
+
     @PrePersist
     void onCreate() {
         if (createdAt == null) createdAt = LocalDateTime.now();
@@ -131,4 +137,8 @@ public class Appointment {
     public void setStaffAssigned(boolean staffAssigned) { this.staffAssigned = staffAssigned; }
     public LocalDateTime getReminderSentAt() { return reminderSentAt; }
     public void setReminderSentAt(LocalDateTime reminderSentAt) { this.reminderSentAt = reminderSentAt; }
+    public LocalDateTime getStaffReminderFor() { return staffReminderFor; }
+    public void setStaffReminderFor(LocalDateTime staffReminderFor) { this.staffReminderFor = staffReminderFor; }
+    public LocalDateTime getCustomerRemindedAt() { return customerRemindedAt; }
+    public void setCustomerRemindedAt(LocalDateTime customerRemindedAt) { this.customerRemindedAt = customerRemindedAt; }
 }

@@ -291,6 +291,7 @@ Saati henüz gelmemiş randevular ile `PENDING`/`CONFIRMED` durumları istatisti
 
 **`PATCH /api/panel/appointments/{id}/status`** — `{ "status": "COMPLETED" }`
 **`PATCH /api/panel/appointments/{id}/reschedule`** — `{ "startTime": "2026-11-05T15:00:00", "staffId": null }` (sürükle-bırak taşıma; sahip başka berbere de taşıyabilir)
+**`POST /api/panel/appointments/{id}/reminded`** (gövde yok, 30 Kasım) — işletme müşteriye WhatsApp'tan hatırlattı → randevu döner, `customerRemindedAt` dolu. Yalnız `CONFIRMED` randevuda; diğerlerinde `400`. Panelde dönen her randevuda `customerRemindedAt` alanı var (işaretlenmediyse `null`): satırda "Hatırlatıldı" göstermek için.
 
 **`GET /api/panel/availability?date=2026-11-05&durationMinutes=45&staffId=`** — manuel ekleme ekranında boş saatler: `["09:00:00","09:15:00",…]`
 
@@ -326,12 +327,13 @@ Uygulama açılınca telefonun Expo push adresini kaydeder; çıkışta siler. T
 - `POST /api/panel/devices` → `204` `{ "token": "ExponentPushToken[xxxx]", "platform": "android" }`
 - `DELETE /api/panel/devices?token=ExponentPushToken[xxxx]` → `204`
 
-Gönderilen bildirimler (alıcılar: randevunun berberi + işletme sahibi). `data` alanı: `{ "type": "REQUEST" | "CANCELED", "appointmentId": "15", "date": "2026-11-05" }`
+Gönderilen bildirimler (alıcılar: randevunun berberi + işletme sahibi). `data` alanı: `{ "type": "REQUEST" | "CANCELED" | "REMINDER", "appointmentId": "15", "date": "2026-11-05" }`
 | Ne zaman | Başlık |
 |---|---|
 | Müşteri istek gönderdi | Yeni randevu isteği — "Ali Yılmaz · Yarın 14:00 · Saç Kesimi" |
 | Müşteri linkten iptal etti | Randevu iptal edildi |
 | İstek saatine 90 dk kala hâlâ yanıtlanmadı (bir kez) | Yanıt bekleyen istek |
+| Onaylı randevuya 2 saat kaldı (`REMINDER`, 30 Kasım) | "13:30 · Mehmet K." — "Saç + sakal · 2 saat sonra. Hatırlatma göndermek için dokun." Bir randevuya bir kez; saat değişirse (taşıma) yeni saat için yeniden. 2 saatten kısa süre kala onaylanan randevuya gönderilmez. |
 
 Saati gelen bekleyen istek dakikada bir çalışan iş tarafından düşürülür (bkz. Randevu durumları).
 
@@ -347,6 +349,7 @@ Mobil uygulama ön plandayken WebSocket açık tutar; değişiklik olunca saniye
 | `HELLO` | Bağlantı kuruldu (istemci bu arada kaçırdıklarını tazeler) | yok |
 | `REQUEST` | Yeni istek veya yanıtlanmamış istek hatırlatması | var → uygulama bildirim gösterir |
 | `CANCELED` | Müşteri linkten iptal etti | var |
+| `REMINDER` | Onaylı randevuya 2 saat kaldı | var |
 | `CHANGED` | Onay, ret, durum değişikliği, taşıma, manuel ekleme, süresi dolan istek | yok → sadece listeler tazelenir |
 
 Ortak alanlar: `appointmentId`, `date` (`2026-11-05`). Uygulama kapalıyken bu bağlantı yoktur; o zaman push bildirimi gider (development build gerekir). Bağlantılar bellekte tutulur (tek sunucu).

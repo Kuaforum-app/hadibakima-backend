@@ -27,7 +27,9 @@ public record AppointmentResponse(
         String rejectReason,
         LocalDateTime createdAt,
         /** false: müşteri "fark etmez" dedi, berberi sahip onaylarken seçer (staffId geçici olarak sahiptir). */
-        boolean staffAssigned
+        boolean staffAssigned,
+        /** İşletmenin müşteriye hatırlattığını işaretlediği an; işaretlenmediyse null. */
+        LocalDateTime customerRemindedAt
 ) {
     public record ServiceBrief(Long id, String name, BigDecimal price, Integer durationMinutes) {
     }

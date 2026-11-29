@@ -18,11 +18,20 @@ import java.util.List;
  * Bekleyen isteklerin bakımı (dakikada bir):
  * 1) Saati yaklaşan ve hâlâ yanıtlanmayan istek için berbere bir kez hatırlatma gönderir.
  * 2) Saati gelmiş/geçmiş bekleyen isteği düşürür; müşteri randevu linkinde nedenini görür.
+ * 3) Onaylı randevudan 2 saat önce personele hatırlatma gönderir (müşteriye WhatsApp'tan hatırlatsın diye).
  */
 @Component
 public class RequestJobs {
 
     public static final String EXPIRED_REASON = "İşletme isteğe zamanında yanıt veremedi";
+
+    /** Onaylı randevudan kaç dakika önce personele hatırlatma gider. */
+    public static final int STAFF_REMINDER_MINUTES = 120;
+    /**
+     * Hatırlatma yalnız randevuya 2 saat ile (2 saat eksi bu kadar dakika) kala gönderilir. Böylece 2 saatten kısa
+     * süre kala onaylanan randevuya geç hatırlatma gitmez. Sunucu bu süreden uzun kapalı kalırsa o hatırlatma atlanır.
+     */
+    static final int STAFF_REMINDER_WINDOW_MINUTES = 10;
 
     private final AppointmentRepository appointments;
     private final NotificationService notifications;
@@ -48,6 +57,20 @@ public class RequestJobs {
         // her adım kendi işleminde çalışsın ki değişiklikler kaydedilsin ve biri hata verirse diğerleri etkilenmesin.
         tx.executeWithoutResult(s -> remindPending(now));
         tx.executeWithoutResult(s -> expireOverdue(now));
+        tx.executeWithoutResult(s -> remindUpcoming(now));
+    }
+
+    /** Personel hatırlatması gönderilen randevu sayısını döner. */
+    @Transactional
+    public int remindUpcoming(LocalDateTime now) {
+        LocalDateTime until = now.plusMinutes(STAFF_REMINDER_MINUTES);
+        List<Appointment> list = appointments.findConfirmedNeedingStaffReminder(
+                until.minusMinutes(STAFF_REMINDER_WINDOW_MINUTES), until);
+        for (Appointment a : list) {
+            a.setStaffReminderFor(a.getStartTime());
+            notifications.upcomingReminder(a);
+        }
+        return list.size();
     }
 
     /** Hatırlatma gönderilen istek sayısını döner. */

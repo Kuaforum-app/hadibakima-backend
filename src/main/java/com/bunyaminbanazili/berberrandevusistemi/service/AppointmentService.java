@@ -398,6 +398,17 @@ public class AppointmentService {
     //  YARDIMCILAR
     // =====================================================================
 
+    /** İşletme müşteriye (WhatsApp ile) hatırlattı; randevu satırında "hatırlatıldı" görünsün. */
+    @Transactional
+    public AppointmentResponse markCustomerReminded(CustomUserDetails user, Long id) {
+        Appointment a = findForPanel(user, id);
+        if (a.getStatus() != AppointmentStatus.CONFIRMED) {
+            throw new BadRequestException("Sadece onaylı randevu için hatırlatma işaretlenebilir");
+        }
+        a.setCustomerRemindedAt(LocalDateTime.now(clock));
+        return mapper.toAppointment(a);
+    }
+
     private Appointment findForPanel(CustomUserDetails user, Long id) {
         Appointment a = appointmentRepository.findByIdAndBusinessIdForUpdate(id, user.getBusinessId())
                 .orElseThrow(() -> new ResourceNotFoundException("Randevu bulunamadı"));
