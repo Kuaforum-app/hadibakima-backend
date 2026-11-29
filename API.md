@@ -337,6 +337,8 @@ Gönderilen bildirimler (alıcılar: randevunun berberi + işletme sahibi). `dat
 
 Saati gelen bekleyen istek dakikada bir çalışan iş tarafından düşürülür (bkz. Randevu durumları).
 
+**Bildirim kaydı (30 Kasım): `GET /api/panel/notifications?date=2026-11-30`** (`date` boşsa bugün) → o gün işletmeye giden bildirimler, en yenisi önce: `[{ "id": 5, "type": "REMINDER", "title": "13:30 · Mehmet K.", "body": "Saç + sakal · 2 saat sonra. Hatırlatma göndermek için dokun.", "appointmentId": 15, "staffId": 3, "createdAt": "2026-11-30T11:30:00" }]`. `type`: `REQUEST`, `CANCELED`, `REMINDER`, `STAFF_JOINED`. Sahip işletmenin tümünü, çalışan yalnız kendi randevularınınkini görür (`STAFF_JOINED` yalnız sahip). Kayıtlar 90 gün tutulur, sonra silinir (KVKK). Müşteriye uygulamadan bildirim gitmez; müşteriye yalnız işletme WhatsApp'tan yazar.
+
 ### Anlık bağlantı (uygulama açıkken) — `ws(s)://…/api/panel/ws`
 Mobil uygulama ön plandayken WebSocket açık tutar; değişiklik olunca saniyesinde haber alır (yenilemeye gerek yok).
 - Bağlanırken `Authorization: Bearer <token>` başlığı gönderilir (diğer panel istekleri gibi). Token yoksa/geçersizse bağlantı reddedilir.

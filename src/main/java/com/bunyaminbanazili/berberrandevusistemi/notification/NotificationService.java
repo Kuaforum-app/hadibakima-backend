@@ -1,10 +1,12 @@
 package com.bunyaminbanazili.berberrandevusistemi.notification;
 
 import com.bunyaminbanazili.berberrandevusistemi.entity.Appointment;
+import com.bunyaminbanazili.berberrandevusistemi.entity.NotificationLog;
 import com.bunyaminbanazili.berberrandevusistemi.entity.SaloonService;
 import com.bunyaminbanazili.berberrandevusistemi.enums.StaffRole;
 import com.bunyaminbanazili.berberrandevusistemi.live.LiveEvent;
 import com.bunyaminbanazili.berberrandevusistemi.repository.DeviceTokenRepository;
+import com.bunyaminbanazili.berberrandevusistemi.repository.NotificationLogRepository;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 
@@ -23,6 +25,7 @@ import java.util.stream.Collectors;
  * Berbere giden bildirimlerin metinlerini hazırlar. Alıcılar: randevunun berberi + işletme sahibi.
  * İki kanal: telefon bildirimi (PushDispatcher, uygulama kapalıyken) ve açık uygulamaya anlık olay
  * (LiveDispatcher, WebSocket). İkisi de işlem bittikten sonra gönderilir.
+ * Başlıklı her bildirim ayrıca günlük kayda yazılır (uygulamada "Bildirimler" listesi).
  */
 @Service
 public class NotificationService {
@@ -33,11 +36,14 @@ public class NotificationService {
 
     private final DeviceTokenRepository devices;
     private final ApplicationEventPublisher events;
+    private final NotificationLogRepository logs;
     private final Clock clock;
 
-    public NotificationService(DeviceTokenRepository devices, ApplicationEventPublisher events, Clock clock) {
+    public NotificationService(DeviceTokenRepository devices, ApplicationEventPublisher events,
+                               NotificationLogRepository logs, Clock clock) {
         this.devices = devices;
         this.events = events;
+        this.logs = logs;
         this.clock = clock;
     }
 
@@ -84,6 +90,7 @@ public class NotificationService {
         String title = "Ekibe yeni berber katıldı";
         String body = s.getFullName() + " davet koduyla katıldı. Çalışanlar ekranından görebilirsin.";
         events.publishEvent(new LiveEvent(businessId, Set.of(), "STAFF_JOINED", title, body, null, null));
+        record(businessId, null, null, "STAFF_JOINED", title, body);
         Long ownerId = s.getBusiness().getStaff().stream()
                 .filter(x -> x.getRole() == StaffRole.OWNER).map(x -> x.getId()).findFirst().orElse(null);
         if (ownerId == null) return;
@@ -110,12 +117,29 @@ public class NotificationService {
     }
 
     private void publish(Appointment a, String title, String body, String type) {
+        record(a.getBusiness().getId(), a.getStaff().getId(), a.getId(), type, title, body);
         events.publishEvent(new LiveEvent(a.getBusiness().getId(), Set.of(a.getStaff().getId()), type, title, body,
                 a.getId(), a.getStartTime().toLocalDate().toString()));
         List<String> tokens = devices.findRecipientTokens(a.getStaff().getId(), a.getBusiness().getId(), StaffRole.OWNER);
         if (tokens.isEmpty()) return;
         events.publishEvent(new PushMessage(tokens, title, body,
                 Map.of("type", type, "appointmentId", String.valueOf(a.getId()), "date", a.getStartTime().toLocalDate().toString())));
+    }
+
+    private void record(Long businessId, Long staffId, Long appointmentId, String type, String title, String body) {
+        NotificationLog n = new NotificationLog();
+        n.setBusinessId(businessId);
+        n.setStaffId(staffId);
+        n.setAppointmentId(appointmentId);
+        n.setType(type);
+        n.setTitle(cut(title, 255));
+        n.setBody(cut(body, 500));
+        n.setCreatedAt(LocalDateTime.now(clock));
+        logs.save(n);
+    }
+
+    private static String cut(String s, int max) {
+        return s == null || s.length() <= max ? s : s.substring(0, max);
     }
 
     /** "Bugün 14:00", "Yarın 10:30", "5 Kasım Perşembe 09:00" */

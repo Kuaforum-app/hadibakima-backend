@@ -27,6 +27,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -69,7 +70,7 @@ class StaffReminderTest {
     }
 
     @Test
-    void confirmedAppointment_remindedOnceTwoHoursBefore_andAgainAfterReschedule() {
+    void confirmedAppointment_remindedOnceTwoHoursBefore_andAgainAfterReschedule() throws Exception {
         Appointment a = save(now.plusMinutes(115), AppointmentStatus.CONFIRMED);
         Appointment tooClose = save(now.plusMinutes(30), AppointmentStatus.CONFIRMED);
         Appointment pending = save(now.plusMinutes(118), AppointmentStatus.PENDING);
@@ -78,6 +79,14 @@ class StaffReminderTest {
         assertThat(appointments.findById(a.getId()).orElseThrow().getStaffReminderFor()).isEqualTo(a.getStartTime());
         assertThat(appointments.findById(tooClose.getId()).orElseThrow().getStaffReminderFor()).isNull();
         assertThat(appointments.findById(pending.getId()).orElseThrow().getStaffReminderFor()).isNull();
+
+        // Bildirim günlük kayda düştü; işletme bugünün listesinde görür.
+        mvc.perform(get("/api/panel/notifications").header("Authorization", owner))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].type").value("REMINDER"))
+                .andExpect(jsonPath("$[0].title").value("10:55 · Mehmet K."))
+                .andExpect(jsonPath("$[0].appointmentId").value(a.getId()));
 
         // İkinci tur aynı randevuya tekrar göndermez.
         assertThat(jobs.remindUpcoming(now.plusMinutes(1))).isZero();
