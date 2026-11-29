@@ -30,7 +30,15 @@ public record AppProperties(
          */
         boolean emailVerificationRequired
 ) {
+    /** email virgülle birden fazla adres olabilir; hepsi aynı şifreyle yönetici olarak girer. */
     public record Admin(String email, String password) {
+        public boolean isAdminEmail(String candidate) {
+            if (email == null || candidate == null) return false;
+            for (String e : email.split(",")) {
+                if (!e.isBlank() && e.trim().equalsIgnoreCase(candidate.trim())) return true;
+            }
+            return false;
+        }
     }
 
     /** Berberin telefonuna anlık bildirim (Expo push servisi üzerinden FCM / APNs). */

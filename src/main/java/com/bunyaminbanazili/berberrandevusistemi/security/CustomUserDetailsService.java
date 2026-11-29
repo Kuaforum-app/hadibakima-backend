@@ -32,8 +32,8 @@ public class CustomUserDetailsService implements UserDetailsService {
     public UserDetails loadUserByUsername(String email) throws UsernameNotFoundException {
         if (email == null) throw new UsernameNotFoundException("Kullanıcı bulunamadı");
 
-        if (adminPasswordHash != null && email.equalsIgnoreCase(props.admin().email())) {
-            return new CustomUserDetails(null, null, props.admin().email(), adminPasswordHash,
+        if (adminPasswordHash != null && props.admin().isAdminEmail(email)) {
+            return new CustomUserDetails(null, null, email.trim().toLowerCase(java.util.Locale.ROOT), adminPasswordHash,
                     CustomUserDetails.ADMIN, true, adminTokensValidAfter);
         }
 

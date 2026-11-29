@@ -188,7 +188,7 @@ public class StaffService {
     /** Yeni berber hesabı (sahip veya çalışan). E-posta tüm platformda benzersizdir. */
     public Staff newStaff(Business b, String fullName, String email, String password, String phone, StaffRole role) {
         String normalized = email.trim().toLowerCase(Locale.ROOT);
-        if (normalized.equalsIgnoreCase(props.admin().email()) || staffRepository.existsByEmailIgnoreCase(normalized)) {
+        if (props.admin().isAdminEmail(normalized) ||staffRepository.existsByEmailIgnoreCase(normalized)) {
             throw new ResourceAlreadyExistsException("Bu e-posta adresi zaten kullanılıyor");
         }
         Staff s = new Staff();
