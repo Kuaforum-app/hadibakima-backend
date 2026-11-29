@@ -2,6 +2,8 @@ package com.bunyaminbanazili.berberrandevusistemi.repository;
 
 import com.bunyaminbanazili.berberrandevusistemi.entity.SaloonService;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import java.util.Collection;
 import java.util.List;
@@ -22,4 +24,8 @@ public interface SaloonServiceRepository extends JpaRepository<SaloonService, Lo
     long countByBusinessIdAndActiveTrue(Long businessId);
 
     Optional<SaloonService> findByBusinessIdAndNameIgnoreCase(Long businessId, String name);
+
+    /** İşletmenin, verilen hizmeti içeren aktif paketleri. */
+    @Query("select s from SaloonService s join s.includedServiceIds part where s.business.id = :businessId and s.active = true and part = :partId order by s.sortOrder, s.id")
+    List<SaloonService> findActiveCombosIncluding(@Param("businessId") Long businessId, @Param("partId") Long partId);
 }

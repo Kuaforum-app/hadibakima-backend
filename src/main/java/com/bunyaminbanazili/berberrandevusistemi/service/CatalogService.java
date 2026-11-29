@@ -4,6 +4,7 @@ import com.bunyaminbanazili.berberrandevusistemi.entity.Business;
 import com.bunyaminbanazili.berberrandevusistemi.entity.SaloonService;
 import com.bunyaminbanazili.berberrandevusistemi.entity.Staff;
 import com.bunyaminbanazili.berberrandevusistemi.exception.BadRequestException;
+import com.bunyaminbanazili.berberrandevusistemi.exception.ConflictException;
 import com.bunyaminbanazili.berberrandevusistemi.exception.ResourceAlreadyExistsException;
 import com.bunyaminbanazili.berberrandevusistemi.exception.ResourceNotFoundException;
 import com.bunyaminbanazili.berberrandevusistemi.mapper.DtoMapper;
@@ -87,10 +88,12 @@ public class CatalogService {
         return mapper.toService(s);
     }
 
-    /** Silme = pasife alma. Geçmiş randevularda hizmet adı görünmeye devam eder. */
+    /** Silme = pasife alma. Geçmiş randevularda hizmet adı görünmeye devam eder. Aktif bir paketin parçası silinemez. */
     @Transactional
     public void delete(CustomUserDetails user, Long id) {
-        find(user, id).setActive(false);
+        SaloonService s = find(user, id);
+        ensureNotInActiveCombo(user.getBusinessId(), s);
+        s.setActive(false);
     }
 
     private void apply(SaloonService s, ServiceRequest r, String name, Long businessId) {
@@ -99,14 +102,36 @@ public class CatalogService {
         s.setPrice(r.price());
         s.setDurationMinutes(r.durationMinutes());
         if (r.sortOrder() != null) s.setSortOrder(r.sortOrder());
-        if (r.active() != null) s.setActive(r.active());
+        if (r.active() != null) {
+            if (!r.active() && s.isActive()) ensureNotInActiveCombo(businessId, s);
+            s.setActive(r.active());
+        }
         if (r.includesServiceIds() != null) {
             Set<Long> ids = new LinkedHashSet<>(r.includesServiceIds());
             if (s.getId() != null && ids.contains(s.getId())) throw new BadRequestException("Hizmet kendini içeremez");
-            if (!ids.isEmpty() && serviceRepository.findByBusinessIdAndIdIn(businessId, ids).size() != ids.size())
-                throw new BadRequestException("İçerilen hizmetlerden biri bulunamadı");
+            if (!ids.isEmpty()) {
+                if (ids.size() < 2) throw new BadRequestException("Paket en az 2 hizmetten oluşmalı");
+                List<SaloonService> parts = serviceRepository.findByBusinessIdAndIdIn(businessId, ids);
+                if (parts.size() != ids.size()) throw new BadRequestException("İçerilen hizmetlerden biri bulunamadı");
+                if (parts.stream().anyMatch(p -> !p.isActive())) throw new BadRequestException("Pasif bir hizmet pakete eklenemez");
+                if (parts.stream().anyMatch(p -> !p.getIncludedServiceIds().isEmpty()))
+                    throw new BadRequestException("Bir paket başka bir paketin içine eklenemez");
+            }
             s.getIncludedServiceIds().clear();
             s.getIncludedServiceIds().addAll(ids);
+        }
+    }
+
+    /** Tek hizmet, içinde olduğu aktif paketler dururken silinemez/pasife alınamaz (paket bozulmasın). */
+    private void ensureNotInActiveCombo(Long businessId, SaloonService s) {
+        if (s.getId() == null) return;
+        List<String> combos = serviceRepository.findActiveCombosIncluding(businessId, s.getId()).stream()
+                .filter(c -> !c.getId().equals(s.getId()))
+                .map(SaloonService::getName)
+                .toList();
+        if (!combos.isEmpty()) {
+            throw new ConflictException("Bu hizmet şu paketlerde: " + String.join(", ", combos)
+                    + ". Önce paketi silin ya da hizmeti paketten çıkarın.");
         }
     }
 
