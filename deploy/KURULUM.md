@@ -167,3 +167,4 @@ Gizlilik/aydınlatma metni ve kullanım koşulları **taslaktır**; bir avukata 
 - Yurt dışına aktarım: anlık bildirim servisi (Expo/Google/Apple), e-posta sağlayıcısı ve (yurt dışındaysa) sunucu. Her biri için KVKK m.9'daki güvencenin (standart sözleşme + Kurum'a bildirim) nasıl sağlanacağı.
 - VERBİS: çalışan sayısı ve bilanço eşiklerine göre kayıt yükümlülüğün olup olmadığı.
 - Abonelik satışı için mesafeli satış / ön bilgilendirme metinleri ve fatura.
+- Veri ihlali olursa: `deploy/IHLAL.md` (72 saat içinde Kurul bildirimi, sorumlu, ilk adımlar, ihlal kaydı).
