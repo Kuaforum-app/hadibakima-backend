@@ -19,7 +19,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/** Paket (kombo) kuralları: aktif paketin parçası silinemez; paket parçaları en az 2, aktif ve paket olmayan hizmetlerdir. */
+/** Paket (kombo) kuralları: aktif paketin parçası silinemez; paket içeriği serbestçe değişir; parçalar en az 2, aktif ve paket olmayan hizmetlerdir. */
 @SpringBootTest
 @AutoConfigureMockMvc
 @TestPropertySource(properties = {"app.email-verification-required=false"})
@@ -73,6 +73,19 @@ class ComboPartRulesTest {
                         .content(body("Saç + sakal", "[" + sac + "," + sakal + "]", null)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.includesServiceIds.length()").value(2));
+
+        // İçerik serbestçe değişir (sakal çıkar, fön girer); ama en az 2 hizmet kalmalı.
+        long fon = create("Fön", null);
+        mvc.perform(put("/api/owner/services/" + eski).header("Authorization", owner).contentType(MediaType.APPLICATION_JSON)
+                        .content(body("Saç + sakal", "[" + sac + "," + fon + "]", null)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.includesServiceIds.length()").value(2));
+        mvc.perform(put("/api/owner/services/" + eski).header("Authorization", owner).contentType(MediaType.APPLICATION_JSON)
+                        .content(body("Saç + sakal", "[" + sac + "]", null)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message", containsString("en az 2")));
+        // Paketten çıkan sakal artık serbestçe silinir.
+        mvc.perform(delete("/api/owner/services/" + sakal).header("Authorization", owner)).andExpect(status().is2xxSuccessful());
     }
 
     @Test
@@ -82,8 +95,6 @@ class ComboPartRulesTest {
         long fon = create("Fön", null);
         long kombo = create("Saç + sakal", "[" + sac + "," + sakal + "]");
 
-        // tek parça
-        expect400(create400("Tek parça", "[" + sac + "]"), "en az 2");
         // paket içinde paket
         expect400(create400("Büyük paket", "[" + kombo + "," + fon + "]"), "başka bir paketin");
         // pasif parça
