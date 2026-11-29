@@ -86,7 +86,16 @@ class StaffReminderTest {
                 .andExpect(jsonPath("$.length()").value(1))
                 .andExpect(jsonPath("$[0].type").value("REMINDER"))
                 .andExpect(jsonPath("$[0].title").value("10:55 · Mehmet K."))
-                .andExpect(jsonPath("$[0].appointmentId").value(a.getId()));
+                .andExpect(jsonPath("$[0].appointmentId").value(a.getId()))
+                .andExpect(jsonPath("$[0].state").value("ACTION"))
+                .andExpect(jsonPath("$[0].stateLabel").value("Müşteriye hatırlat"));
+
+        // İşletme WhatsApp'tan hatırlattı: kayıt hallolanlara geçer.
+        mvc.perform(post("/api/panel/appointments/" + a.getId() + "/reminded").header("Authorization", owner))
+                .andExpect(status().isOk());
+        mvc.perform(get("/api/panel/notifications").header("Authorization", owner))
+                .andExpect(jsonPath("$[0].state").value("DONE"))
+                .andExpect(jsonPath("$[0].stateLabel").value("Hatırlatma gönderildi"));
 
         // İkinci tur aynı randevuya tekrar göndermez.
         assertThat(jobs.remindUpcoming(now.plusMinutes(1))).isZero();

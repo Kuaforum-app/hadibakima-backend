@@ -135,6 +135,8 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
     List<Appointment> findPendingNeedingReminder(@Param("now") LocalDateTime now,
                                                  @Param("until") LocalDateTime until);
 
+    List<Appointment> findByBusinessIdAndIdIn(Long businessId, Collection<Long> ids);
+
     /** Başlangıcı (from, until] aralığında olan, bu saat için personel hatırlatması gitmemiş onaylı randevular. */
     @Query("""
             select a from Appointment a
