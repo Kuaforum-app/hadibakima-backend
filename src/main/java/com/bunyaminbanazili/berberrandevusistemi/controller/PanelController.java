@@ -201,6 +201,12 @@ public class PanelController {
         return appointmentService.reschedule(user, id, request);
     }
 
+    /** Bekleyen saat önerisini iptal et (berber/sahip). */
+    @DeleteMapping("/appointments/{id}/proposal")
+    public AppointmentResponse cancelProposal(@AuthenticationPrincipal CustomUserDetails user, @PathVariable Long id) {
+        return appointmentService.cancelProposal(user, id);
+    }
+
     /** Manuel ekleme ekranında boş saatleri göstermek için. */
     @GetMapping("/availability")
     public List<LocalTime> availability(@AuthenticationPrincipal CustomUserDetails user,

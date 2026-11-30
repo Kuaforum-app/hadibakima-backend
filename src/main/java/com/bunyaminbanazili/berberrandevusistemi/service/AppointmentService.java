@@ -193,6 +193,7 @@ public class AppointmentService {
             throw new BadRequestException("Randevuya " + props.cancelMinHours()
                     + " saatten az kaldığı için online iptal edilemez, lütfen işletmeyi arayın");
         }
+        a.clearProposal();
         a.setStatus(AppointmentStatus.CANCELED);
         notifications.canceledByCustomer(a);
         return mapper.toPublicAppointment(a, false);
@@ -274,6 +275,7 @@ public class AppointmentService {
                         "Bu saat artık dolu (başka randevu, izin veya kapalı saat); randevu onaylı duruma alınamaz");
             }
         }
+        a.clearProposal();
         a.setStatus(status);
         notifications.changed(a);
         return mapper.toAppointment(a);
@@ -305,6 +307,7 @@ public class AppointmentService {
         if (!availability.isFree(staff, start, end, a.getId())) {
             throw ConflictException.slotTaken("Bu saat aralığında onaylı başka bir randevu veya kapalı saat var");
         }
+        a.clearProposal();
         Long previousStaffId = a.getStaff().getId();
         a.setStaff(staff);
         a.setStartTime(start);
@@ -324,6 +327,7 @@ public class AppointmentService {
         if (a.getStatus() != AppointmentStatus.PENDING) {
             throw new BadRequestException("Sadece onay bekleyen istekler reddedilebilir");
         }
+        a.clearProposal();
         a.setStatus(AppointmentStatus.REJECTED);
         a.setRejectReason(blankToNull(reason));
         notifications.changed(a);
@@ -353,6 +357,28 @@ public class AppointmentService {
         if (!availability.isFree(staff, start, end, a.getId())) {
             throw ConflictException.slotTaken("Bu saatte başka bir randevu veya kapalı saat var");
         }
+
+        // ONERI DALI: CONFIRMED ve telefon varsa öneri oluştur, doğrudan taşıma yapma
+        if (a.getStatus() == AppointmentStatus.CONFIRMED && a.getCustomerPhone() != null) {
+            if (a.hasProposal()) {
+                throw ConflictException.slotTaken("Önce mevcut öneriyi iptal edin");
+            }
+            LocalDateTime now = LocalDateTime.now(clock);
+            LocalDateTime expires = (start.isBefore(a.getStartTime()) ? start : a.getStartTime()).minusHours(1);
+            if (!expires.isAfter(now)) {
+                throw new BadRequestException("Bu randevu için öneri süresi kalmadı");
+            }
+            a.setProposedStartTime(start);
+            a.setProposedEndTime(end);
+            a.setProposedStaff(staff);
+            a.setProposedAt(now);
+            a.setProposalExpiresAt(expires);
+            // startTime/endTime/staff DEĞİŞMEZ
+            notifications.changed(a);
+            return mapper.toAppointment(a);
+        }
+
+        // Aksi halde (PENDING ya da telefon yok) doğrudan taşıma
         Long previousStaffId = a.getStaff().getId();
         a.setStaff(staff);
         a.setStartTime(start);
@@ -392,6 +418,61 @@ public class AppointmentService {
         // Çalışan sadece kendi müşterilerini görür; sahip işletmenin tüm müşterilerini
         Long staffFilter = user.isOwner() ? null : user.getStaffId();
         return appointmentRepository.findCustomers(user.getBusinessId(), staffFilter, query, PageRequest.of(0, 20));
+    }
+
+    // =====================================================================
+    //  YENİ METOTLAR: ÖNERİ YÖNETİMİ
+    // =====================================================================
+
+    @Transactional
+    public AppointmentResponse cancelProposal(CustomUserDetails user, Long id) {
+        Appointment a = findForPanel(user, id);
+        if (!a.hasProposal()) {
+            throw new BadRequestException("Bu randevu için bekleyen öneri yok");
+        }
+        a.clearProposal();
+        notifications.changed(a);
+        return mapper.toAppointment(a);
+    }
+
+    @Transactional(noRollbackFor = {ConflictException.class, BadRequestException.class})
+    public PublicAppointmentResponse acceptProposal(String token) {
+        Appointment a = appointmentRepository.findByManageTokenForUpdate(token)
+                .orElseThrow(() -> new ResourceNotFoundException("Randevu bulunamadı"));
+        if (!a.hasProposal()) {
+            throw new BadRequestException("Bu randevu için bekleyen öneri yok");
+        }
+        LocalDateTime now = LocalDateTime.now(clock);
+        if (a.getStatus() != AppointmentStatus.CONFIRMED || a.getProposalExpiresAt() == null || !a.getProposalExpiresAt().isAfter(now)) {
+            a.clearProposal();
+            throw new BadRequestException("Önerinin süresi doldu");
+        }
+        Staff staff = staffRepository.findByIdForUpdate(a.getProposedStaff().getId()).orElseThrow();
+        if (!availability.isFree(staff, a.getProposedStartTime(), a.getProposedEndTime(), a.getId())) {
+            a.clearProposal();
+            notifications.changed(a);
+            throw ConflictException.slotTaken("Bu saat artık uygun değil");
+        }
+        Long previousStaffId = a.getStaff().getId();
+        a.setStaff(staff);
+        a.setStartTime(a.getProposedStartTime());
+        a.setEndTime(a.getProposedEndTime());
+        a.setStaffAssigned(true);
+        a.clearProposal();
+        notifications.proposalAccepted(a, previousStaffId);
+        return mapper.toPublicAppointment(a, isCancellable(a));
+    }
+
+    @Transactional
+    public PublicAppointmentResponse declineProposal(String token) {
+        Appointment a = appointmentRepository.findByManageTokenForUpdate(token)
+                .orElseThrow(() -> new ResourceNotFoundException("Randevu bulunamadı"));
+        if (!a.hasProposal()) {
+            throw new BadRequestException("Bu randevu için bekleyen öneri yok");
+        }
+        a.clearProposal();
+        notifications.proposalDeclined(a);
+        return mapper.toPublicAppointment(a, isCancellable(a));
     }
 
     // =====================================================================

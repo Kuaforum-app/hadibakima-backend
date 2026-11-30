@@ -78,4 +78,16 @@ public class PublicController {
     public PublicAppointmentResponse cancel(@PathVariable String token) {
         return appointmentService.cancelByToken(token);
     }
+
+    /** Müşteri önerilen yeni saati kabul eder. */
+    @PostMapping("/appointments/{token}/proposal/accept")
+    public PublicAppointmentResponse acceptProposal(@PathVariable String token) {
+        return appointmentService.acceptProposal(token);
+    }
+
+    /** Müşteri önerilen yeni saati reddeder, eski saatte kalır. */
+    @PostMapping("/appointments/{token}/proposal/decline")
+    public PublicAppointmentResponse declineProposal(@PathVariable String token) {
+        return appointmentService.declineProposal(token);
+    }
 }

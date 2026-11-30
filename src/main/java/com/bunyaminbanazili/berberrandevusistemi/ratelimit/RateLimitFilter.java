@@ -50,7 +50,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
         add("code", post("/api/auth/verify-email").or(post("/api/auth/resend-verification")), r.emailCode(), wait);
         add("booking", req -> isPost(req) && req.getRequestURI().matches("/api/public/businesses/[^/]+/appointments"),
                 r.booking(), "Kısa sürede çok fazla randevu isteği gönderildi. Lütfen daha sonra tekrar deneyin.");
-        add("cancel", req -> isPost(req) && req.getRequestURI().matches("/api/public/appointments/[^/]+/cancel"), r.cancel(), wait);
+        add("cancel", req -> isPost(req) && req.getRequestURI().matches("/api/public/appointments/[^/]+/(cancel|proposal/(accept|decline))"), r.cancel(), wait);
         add("public", req -> "GET".equals(req.getMethod())
                         && (req.getRequestURI().startsWith("/api/public/") || req.getRequestURI().startsWith("/paylas/")
                         || req.getRequestURI().startsWith("/thumbs/")),

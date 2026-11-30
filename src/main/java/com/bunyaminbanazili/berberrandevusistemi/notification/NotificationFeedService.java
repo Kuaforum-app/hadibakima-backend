@@ -101,6 +101,9 @@ public class NotificationFeedService {
                 yield new Status(State.INFO, "Hatırlatılmadı");
             }
             case "CANCELED" -> new Status(State.INFO, "İptal edildi");
+            case "PROPOSAL_ACCEPTED" -> new Status(State.DONE, "Yeni saati kabul etti");
+            case "PROPOSAL_DECLINED" -> new Status(State.INFO, "Eski saatte kalıyor");
+            case "PROPOSAL_EXPIRED" -> new Status(State.INFO, "Yanıt vermedi");
             default -> new Status(State.INFO, null);
         };
     }

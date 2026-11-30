@@ -164,4 +164,36 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
     /** Yönetici paneli: işletme başına belirli tarihten beri gelen istek/randevu sayısı. */
     @Query("select a.business.id, count(a) from Appointment a where a.createdAt >= :since group by a.business.id")
     List<Object[]> countCreatedSinceByBusiness(@Param("since") LocalDateTime since);
+
+    /** Bekleyen önerileri (proposedStartTime dolu) çakışma kontrolüne dahil etmek için. */
+    @Query("""
+            select a from Appointment a
+            where a.proposedStaff.id = :staffId
+              and a.status in :statuses
+              and a.proposedStartTime < :to and a.proposedEndTime > :from
+            """)
+    List<Appointment> findProposalsOverlapping(@Param("staffId") Long staffId,
+                                               @Param("from") LocalDateTime from,
+                                               @Param("to") LocalDateTime to,
+                                               @Param("statuses") Collection<AppointmentStatus> statuses);
+
+    /** Çalışan listesi için tek sorguda çakışan önerileri getirir (N+1 önleme). */
+    @Query("""
+            select a from Appointment a
+            where a.proposedStaff.id in :staffIds
+              and a.status in :statuses
+              and a.proposedStartTime < :to and a.proposedEndTime > :from
+            """)
+    List<Appointment> findProposalsOverlappingForStaff(@Param("staffIds") Collection<Long> staffIds,
+                                                       @Param("from") LocalDateTime from,
+                                                       @Param("to") LocalDateTime to,
+                                                       @Param("statuses") Collection<AppointmentStatus> statuses);
+
+    /** Süresi dolmuş önerileri bulur (temizleme/uyarı için). */
+    @Query("""
+            select a from Appointment a
+            where a.proposedStartTime is not null
+              and a.proposalExpiresAt <= :now
+            """)
+    List<Appointment> findExpiredProposals(@Param("now") LocalDateTime now);
 }

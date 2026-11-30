@@ -275,6 +275,13 @@ public class AvailabilityService {
             map.computeIfAbsent(sid, k -> new ArrayList<>()).add(new Busy(a.getStartTime(), a.getEndTime()));
         }
 
+        // Bekleyen öneriler (proposedStartTime dolu) da dolu sayılır
+        List<Appointment> proposals = appointmentRepository.findProposalsOverlappingForStaff(staffIds, from, to, AppointmentStatus.BLOCKING);
+        for (Appointment a : proposals) {
+            Long sid = a.getProposedStaff().getId();
+            map.computeIfAbsent(sid, k -> new ArrayList<>()).add(new Busy(a.getProposedStartTime(), a.getProposedEndTime()));
+        }
+
         // TimeBlock'lar
         List<TimeBlock> timeBlocks = timeBlockRepository.findOverlappingForStaff(staffIds, from, to);
         for (TimeBlock t : timeBlocks) {
@@ -311,6 +318,12 @@ public class AvailabilityService {
         for (Appointment a : appointmentRepository.findOverlapping(staff.getId(), from, to, AppointmentStatus.BLOCKING)) {
             if (!Objects.equals(a.getId(), excludeAppointmentId)) {
                 busy.add(new Busy(a.getStartTime(), a.getEndTime()));
+            }
+        }
+        // Bekleyen öneriler de dolu sayılır (excludeAppointmentId'nin önerisi de hariç tutulur)
+        for (Appointment a : appointmentRepository.findProposalsOverlapping(staff.getId(), from, to, AppointmentStatus.BLOCKING)) {
+            if (!Objects.equals(a.getId(), excludeAppointmentId)) {
+                busy.add(new Busy(a.getProposedStartTime(), a.getProposedEndTime()));
             }
         }
         for (TimeBlock t : timeBlockRepository.findOverlapping(staff.getId(), from, to)) {

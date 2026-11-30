@@ -154,4 +154,26 @@ public class NotificationService {
     private static String services(Appointment a) {
         return a.getServices().stream().map(SaloonService::getName).collect(Collectors.joining(", "));
     }
+
+    /** Müşteri önerilen yeni saati kabul etti. */
+    public void proposalAccepted(Appointment a, Long previousStaffId) {
+        changed(a, previousStaffId);
+        publish(a, shortName(a.getCustomerName()) + " yeni saati kabul etti",
+                when(a.getStartTime()) + " · " + services(a),
+                "PROPOSAL_ACCEPTED");
+    }
+
+    /** Müşteri önerilen yeni saati reddetti, eski saatte kaldı. */
+    public void proposalDeclined(Appointment a) {
+        publish(a, shortName(a.getCustomerName()) + " eski saatte kalmak istiyor",
+                when(a.getStartTime()) + " randevusu değişmedi.",
+                "PROPOSAL_DECLINED");
+    }
+
+    /** Müşteri öneriye yanıt vermedi, süre doldu. */
+    public void proposalExpired(Appointment a) {
+        publish(a, shortName(a.getCustomerName()) + " yanıt vermedi",
+                "Öneri süresi doldu, " + when(a.getStartTime()) + " geçerli.",
+                "PROPOSAL_EXPIRED");
+    }
 }

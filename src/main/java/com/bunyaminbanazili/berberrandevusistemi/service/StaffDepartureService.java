@@ -58,6 +58,13 @@ public class StaffDepartureService {
             );
         }
 
+        // Bu personele yönelik bekleyen önerileri temizle (randevu eski saatinde ve eski personelinde kalır).
+        List<Appointment> proposals = appointmentRepository.findProposalsOverlapping(
+                staff.getId(), now, now.plusYears(5), AppointmentStatus.BLOCKING);
+        for (Appointment a : proposals) {
+            a.clearProposal();
+        }
+
         List<Appointment> pendingAppointments = futureAppointments.stream()
                 .filter(a -> a.getStatus() == AppointmentStatus.PENDING)
                 .toList();

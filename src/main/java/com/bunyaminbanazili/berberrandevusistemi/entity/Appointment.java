@@ -97,6 +97,27 @@ public class Appointment {
     /** İşletmenin müşteriye hatırlatma gönderdiğini işaretlediği an (WhatsApp, uygulama dışında). */
     private LocalDateTime customerRemindedAt;
 
+    /** Müşteriye önerilen yeni başlangıç saati (onay beklerken). */
+    @Column(name = "proposed_start_time")
+    private LocalDateTime proposedStartTime;
+
+    /** Müşteriye önerilen yeni bitiş saati. */
+    @Column(name = "proposed_end_time")
+    private LocalDateTime proposedEndTime;
+
+    /** Önerinin atandığı berber. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "proposed_staff_id")
+    private Staff proposedStaff;
+
+    /** Önerinin oluşturulduğu an. */
+    @Column(name = "proposed_at")
+    private LocalDateTime proposedAt;
+
+    /** Önerinin geçerlilik süresi. */
+    @Column(name = "proposal_expires_at")
+    private LocalDateTime proposalExpiresAt;
+
     @PrePersist
     void onCreate() {
         if (createdAt == null) createdAt = LocalDateTime.now();
@@ -141,4 +162,42 @@ public class Appointment {
     public void setStaffReminderFor(LocalDateTime staffReminderFor) { this.staffReminderFor = staffReminderFor; }
     public LocalDateTime getCustomerRemindedAt() { return customerRemindedAt; }
     public void setCustomerRemindedAt(LocalDateTime customerRemindedAt) { this.customerRemindedAt = customerRemindedAt; }
+
+    /** Önerilen yeni başlangıç saati. */
+    public LocalDateTime getProposedStartTime() { return proposedStartTime; }
+    public void setProposedStartTime(LocalDateTime proposedStartTime) { this.proposedStartTime = proposedStartTime; }
+
+    /** Önerilen yeni bitiş saati. */
+    public LocalDateTime getProposedEndTime() { return proposedEndTime; }
+    public void setProposedEndTime(LocalDateTime proposedEndTime) { this.proposedEndTime = proposedEndTime; }
+
+    /** Önerinin atandığı berber. */
+    public Staff getProposedStaff() { return proposedStaff; }
+    public void setProposedStaff(Staff proposedStaff) { this.proposedStaff = proposedStaff; }
+
+    /** Önerinin oluşturulduğu an. */
+    public LocalDateTime getProposedAt() { return proposedAt; }
+    public void setProposedAt(LocalDateTime proposedAt) { this.proposedAt = proposedAt; }
+
+    /** Önerinin geçerlilik süresi. */
+    public LocalDateTime getProposalExpiresAt() { return proposalExpiresAt; }
+    public void setProposalExpiresAt(LocalDateTime proposalExpiresAt) { this.proposalExpiresAt = proposalExpiresAt; }
+
+    /**
+     * Bu randevu için bekleyen bir saat önerisi var mı?
+     */
+    public boolean hasProposal() {
+        return proposedStartTime != null;
+    }
+
+    /**
+     * Bekleyen öneriyi temizler (tüm öneri alanlarını null yapar).
+     */
+    public void clearProposal() {
+        this.proposedStartTime = null;
+        this.proposedEndTime = null;
+        this.proposedStaff = null;
+        this.proposedAt = null;
+        this.proposalExpiresAt = null;
+    }
 }

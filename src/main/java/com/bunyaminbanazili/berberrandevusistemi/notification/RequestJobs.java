@@ -19,6 +19,7 @@ import java.util.List;
  * 1) Saati yaklaşan ve hâlâ yanıtlanmayan istek için berbere bir kez hatırlatma gönderir.
  * 2) Saati gelmiş/geçmiş bekleyen isteği düşürür; müşteri randevu linkinde nedenini görür.
  * 3) Onaylı randevudan 2 saat önce personele hatırlatma gönderir (müşteriye WhatsApp'tan hatırlatsın diye).
+ * 4) Müşterinin yanıt vermediği saat önerisini düşürür.
  */
 @Component
 public class RequestJobs {
@@ -57,6 +58,7 @@ public class RequestJobs {
         // her adım kendi işleminde çalışsın ki değişiklikler kaydedilsin ve biri hata verirse diğerleri etkilenmesin.
         tx.executeWithoutResult(s -> remindPending(now));
         tx.executeWithoutResult(s -> expireOverdue(now));
+        tx.executeWithoutResult(s -> expireProposals(now));
         tx.executeWithoutResult(s -> remindUpcoming(now));
     }
 
@@ -92,6 +94,17 @@ public class RequestJobs {
             a.setStatus(AppointmentStatus.REJECTED);
             a.setRejectReason(EXPIRED_REASON);
             notifications.changed(a);
+        }
+        return list.size();
+    }
+
+    /** Süresi dolmuş önerileri temizler ve bildirim gönderir; etkilenen sayısını döner. */
+    @Transactional
+    public int expireProposals(LocalDateTime now) {
+        List<Appointment> list = appointments.findExpiredProposals(now);
+        for (Appointment a : list) {
+            a.clearProposal();
+            notifications.proposalExpired(a);
         }
         return list.size();
     }

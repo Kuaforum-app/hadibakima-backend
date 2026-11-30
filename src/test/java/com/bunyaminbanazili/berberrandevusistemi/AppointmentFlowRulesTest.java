@@ -471,10 +471,12 @@ class AppointmentFlowRulesTest {
                         .contentType(MediaType.APPLICATION_JSON).content("{\"startTime\": \"" + slot11_00 + "\" }"))
                 .andExpect(status().isConflict());
 
-        // Boş saate taşı (10:30) -> 200 ve yeni saat döner
+        // Boş saate taşı (10:30) -> 200. Müşterinin telefonu kayıtlı ve randevu onaylı: saat hemen
+        // değişmez, müşteriye öneri olarak gider (V14). Randevu müşteri kabul edene kadar 10:00'da kalır.
         JsonNode moved = rescheduleAppointment(apptId, slot10_30, null);
-        assertThat(moved.get("startTime").asText()).contains("10:30:00");
-        assertThat(moved.get("endTime").asText()).contains("11:00:00");
+        assertThat(moved.get("startTime").asText()).contains("10:00:00");
+        assertThat(moved.get("proposedStartTime").asText()).contains("10:30:00");
+        assertThat(moved.get("proposedEndTime").asText()).contains("11:00:00");
     }
 
     @Test

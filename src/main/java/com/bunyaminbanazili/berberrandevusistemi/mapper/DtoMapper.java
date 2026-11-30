@@ -96,7 +96,12 @@ public class DtoMapper {
                 a.getCustomerName(), a.getCustomerPhone(), services, a.getStartTime(), a.getEndTime(),
                 a.getDurationMinutes(), suggestedDuration(a.getServices()), a.getTotalPrice(), a.getStatus(),
                 a.getSource(), a.getNote(), a.getRejectReason(), a.getCreatedAt(), a.isStaffAssigned(),
-                a.getCustomerRemindedAt());
+                a.getCustomerRemindedAt(),
+                a.getProposedStartTime(),
+                a.getProposedEndTime(),
+                a.getProposedStaff() != null ? a.getProposedStaff().getId() : null,
+                a.getProposedStaff() != null ? a.getProposedStaff().getFullName() : null,
+                a.getProposalExpiresAt());
     }
 
     /** Hizmetlerin tahmini süreleri toplamı, 30'un katına yukarı yuvarlanır (en az 30). */
@@ -116,7 +121,11 @@ public class DtoMapper {
                 a.getServices().stream().map(SaloonService::getId).toList(),
                 a.isStaffAssigned() ? a.getStaff().getId() : null,
                 com.bunyaminbanazili.berberrandevusistemi.util.RebookLink.path(a),
-                b.getLatitude(), b.getLongitude());
+                b.getLatitude(), b.getLongitude(),
+                a.getProposedStartTime(),
+                a.getProposedEndTime(),
+                a.getProposedStaff() != null ? a.getProposedStaff().getFullName() : null,
+                a.getProposalExpiresAt());
     }
 
     public TimeBlockResponse toTimeBlock(TimeBlock t) {

@@ -29,7 +29,17 @@ public record AppointmentResponse(
         /** false: müşteri "fark etmez" dedi, berberi sahip onaylarken seçer (staffId geçici olarak sahiptir). */
         boolean staffAssigned,
         /** İşletmenin müşteriye hatırlattığını işaretlediği an; işaretlenmediyse null. */
-        LocalDateTime customerRemindedAt
+        LocalDateTime customerRemindedAt,
+        /** Müşteriye önerilen yeni başlangıç saati; müşteri kabul edene kadar randevu eski saatindedir. */
+        LocalDateTime proposedStartTime,
+        /** Müşteriye önerilen yeni bitiş saati. */
+        LocalDateTime proposedEndTime,
+        /** Önerinin atandığı berberin ID'si. */
+        Long proposedStaffId,
+        /** Önerinin atandığı berberin adı. */
+        String proposedStaffName,
+        /** Önerinin geçerlilik süresi. */
+        LocalDateTime proposalExpiresAt
 ) {
     public record ServiceBrief(Long id, String name, BigDecimal price, Integer durationMinutes) {
     }

@@ -131,6 +131,13 @@ Randevu özeti (yukarıdaki biçim). Müşteri bu sayfayı açıp durumu takip e
 ### `POST /api/public/appointments/{token}/cancel`
 Randevuya 2 saatten fazla varsa iptal eder (`cancellable` alanı bunu söyler). Az kaldıysa `400` + "lütfen işletmeyi arayın".
 
+### Saat önerisi: kabul / ret (30 Kasım, V14)
+İşletme onaylı randevunun saatini değiştirince saat hemen değişmez, müşteriye **öneri** gider (panel `reschedule` ucuna bakın). `GET /api/public/appointments/{token}` yanıtında `proposedStartTime`, `proposedEndTime`, `proposedStaffName`, `proposalExpiresAt` (öneri yoksa hepsi `null`). Randevu kabul edilene kadar `startTime` eski saattir.
+- **`POST /api/public/appointments/{token}/proposal/accept`** (gövde yok) → randevu yeni saate (ve önerilen personele) geçer, öneri alanları `null`, güncel randevu döner. Saat bu arada dolduysa öneri silinir + `409` "Bu saat artık uygun değil" (randevu eski saatinde kalır). Süresi geçtiyse `400` "Önerinin süresi doldu".
+- **`POST /api/public/appointments/{token}/proposal/decline`** (gövde yok) → öneri silinir, randevu eski saatinde kalır.
+- Öneri yoksa ikisi de `400` "Bu randevu için bekleyen öneri yok". Hız sınırı iptal ucuyla aynı grup.
+- Süre: öneri, eski ve yeni saatten erken olanına **1 saat** kalınca kendiliğinden düşer (işletmeye `PROPOSAL_EXPIRED` bildirimi).
+
 ---
 
 ### `GET /paylas/b/{slug}` (link önizlemesi)
@@ -295,7 +302,9 @@ Saati henüz gelmemiş randevular ile `PENDING`/`CONFIRMED` durumları istatisti
 - Geçmiş bir saate eklenirse direkt `COMPLETED` olur (ciroya yansıtmak için).
 
 **`PATCH /api/panel/appointments/{id}/status`** — `{ "status": "COMPLETED" }`
-**`PATCH /api/panel/appointments/{id}/reschedule`** — `{ "startTime": "2026-11-05T15:00:00", "staffId": null }` (sürükle-bırak taşıma; sahip başka berbere de taşıyabilir)
+**`PATCH /api/panel/appointments/{id}/reschedule`** — `{ "startTime": "2026-11-05T15:00:00", "staffId": null }` (sürükle-bırak taşıma; sahip başka berbere de taşıyabilir). **30 Kasım (V14):** randevu `CONFIRMED` ve `customerPhone` doluysa saat DEĞİŞMEZ, müşteriye öneri kaydedilir (kontroller aynı: çakışma `409`, mesai dışı vb.); yanıtta `proposedStartTime`, `proposedEndTime`, `proposedStaffId`, `proposedStaffName`, `proposalExpiresAt` dolu, `startTime` eski. Zaten öneri varsa `409` "Önce mevcut öneriyi iptal edin"; randevuya (ya da önerilen saate) 1 saatten az kaldıysa `400` "Bu randevu için öneri süresi kalmadı". `PENDING` ya da telefonsuz randevu eskisi gibi doğrudan taşınır. Önerilen saat müsaitlikte (panel + herkese açık) dolu sayılır; eski saat de dolu kalır. Panelde dönen her randevuda bu 5 alan var (öneri yoksa `null`).
+**`DELETE /api/panel/appointments/{id}/proposal`** (30 Kasım) — bekleyen öneriyi geri çek → randevu döner; öneri yoksa `400`.
+Yeni bildirim tipleri (push + anlık + `GET /api/panel/notifications`): `PROPOSAL_ACCEPTED` (state `DONE`, "Yeni saati kabul etti"), `PROPOSAL_DECLINED` (`INFO`, "Eski saatte kalıyor"), `PROPOSAL_EXPIRED` (`INFO`, "Yanıt vermedi"); `data: { type, appointmentId, date }`. Kabulde 2 saat önce hatırlatması yeni saate göre kendiliğinden kurulur. İptal, ret, onay ve durum değişikliğinde bekleyen öneri silinir; ayrılan çalışana yönelik öneriler de silinir.
 **`POST /api/panel/appointments/{id}/reminded`** (gövde yok, 30 Kasım) — işletme müşteriye WhatsApp'tan hatırlattı → randevu döner, `customerRemindedAt` dolu. Yalnız `CONFIRMED` randevuda; diğerlerinde `400`. Panelde dönen her randevuda `customerRemindedAt` alanı var (işaretlenmediyse `null`): satırda "Hatırlatıldı" göstermek için.
 
 **`GET /api/panel/availability?date=2026-11-05&durationMinutes=45&staffId=`** — manuel ekleme ekranında boş saatler: `["09:00:00","09:15:00",…]`

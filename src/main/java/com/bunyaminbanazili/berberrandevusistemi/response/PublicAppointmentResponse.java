@@ -35,6 +35,14 @@ public record PublicAppointmentResponse(
         String rebookPath,
         /** İşletmenin konumu (girilmediyse null): randevu sayfasındaki harita kartı ve yol tarifi için. */
         Double businessLatitude,
-        Double businessLongitude
+        Double businessLongitude,
+        /** Müşteriye önerilen yeni başlangıç saati. */
+        LocalDateTime proposedStartTime,
+        /** Müşteriye önerilen yeni bitiş saati. */
+        LocalDateTime proposedEndTime,
+        /** Önerinin atandığı berberin adı. */
+        String proposedStaffName,
+        /** Önerinin geçerlilik süresi. */
+        LocalDateTime proposalExpiresAt
 ) {
 }
