@@ -51,6 +51,13 @@ public class RateLimitFilter extends OncePerRequestFilter {
         add("booking", req -> isPost(req) && req.getRequestURI().matches("/api/public/businesses/[^/]+/appointments"),
                 r.booking(), "Kısa sürede çok fazla randevu isteği gönderildi. Lütfen daha sonra tekrar deneyin.");
         add("cancel", req -> isPost(req) && req.getRequestURI().matches("/api/public/appointments/[^/]+/(cancel|proposal/(accept|decline))"), r.cancel(), wait);
+        add("refresh", post("/api/auth/refresh"), r.upload(), wait);
+        // Disk doldurma freni: tüm yükleme uçları (panel tek dosya, portfolyo, sahip ve yönetici medyası)
+        add("upload", req -> isPost(req) && (req.getRequestURI().equals("/api/panel/uploads")
+                        || req.getRequestURI().equals("/api/panel/me/portfolio")
+                        || req.getRequestURI().equals("/api/owner/business/media")
+                        || req.getRequestURI().matches("/api/admin/businesses/[^/]+/media")),
+                r.upload(), "Kısa sürede çok fazla dosya yüklendi. Lütfen biraz sonra tekrar deneyin.");
         add("public", req -> "GET".equals(req.getMethod())
                         && (req.getRequestURI().startsWith("/api/public/") || req.getRequestURI().startsWith("/paylas/")
                         || req.getRequestURI().startsWith("/thumbs/")),

@@ -237,6 +237,13 @@ public class AuthService {
                 throw new BadRequestException("Bu e-posta başka bir " + label(id.provider()) + " hesabına bağlı; e-posta ve şifreyle giriş yapın");
             }
             setSubject(staff, id);
+            if (!staff.isEmailVerified()) {
+                // Doğrulanmamış hesabı e-postanın sahibi değil başkası açmış olabilir (hesabı önceden ele geçirme):
+                // o kişinin şifresi ve önceden verilmiş jetonları geçersiz olur. Gerçek sahip şifreyi
+                // "Şifremi unuttum" ile yeniden belirleyebilir.
+                staff.setPassword(passwordEncoder.encode(randomPassword()));
+                staff.setCredentialsChangedAt(LocalDateTime.now(ZoneId.of(props.timezone())));
+            }
         }
         // Sağlayıcı bu adresi doğruladı: hesap e-postasıyla aynıysa hesap da doğrulanmış sayılır
         if (staff.getEmail().equalsIgnoreCase(id.email())) markVerified(staff);

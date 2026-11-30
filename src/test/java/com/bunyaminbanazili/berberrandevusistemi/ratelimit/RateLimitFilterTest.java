@@ -54,7 +54,7 @@ class RateLimitFilterTest {
     private static RateLimitFilter newFilter(boolean enabled, Clock clock) {
         AppProperties props = mock(AppProperties.class);
         AppProperties.RateLimit rl = new AppProperties.RateLimit(
-                enabled, "2/1", "1/1", "2/1", "2/1", "2/1", "2/1", "2/1");
+                enabled, "2/1", "1/1", "2/1", "2/1", "2/1", "2/1", "2/1", "2/1");
         when(props.rateLimit()).thenReturn(rl);
         return new RateLimitFilter(props, clock, new ObjectMapper());
     }

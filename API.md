@@ -47,7 +47,7 @@ Türkiye cep → `5531804187` (eski `0553…`, `553…`, `+90…` hepsi kabul), 
 Müşteriye SMS gönderilmez; müşteri randevusunun durumunu yönetim linkinden (`/r/{token}`) takip eder.
 
 ### Hız sınırı (`429`)
-IP başına: giriş 5 dakikada 10, kayıt saatte 5, şifre sıfırlama 15 dakikada 5, doğrulama kodu 15 dakikada 10, randevu isteği saatte 10, iptal saatte 20, müşteri sayfası okuma dakikada 300. Aşılırsa `429` + `Retry-After` (saniye) başlığı ve standart hata gövdesi: `{ "code": 429, "message": "Çok fazla deneme yaptınız…" }`. Değerler `app.rate-limit.*` ayarlarındadır.
+IP başına: giriş 5 dakikada 10, kayıt saatte 5, şifre sıfırlama 15 dakikada 5, doğrulama kodu 15 dakikada 10, randevu isteği saatte 60, iptal/öneri yanıtı saatte 60, müşteri sayfası okuma dakikada 300, jeton yenileme (`/api/auth/refresh`) saatte 60, dosya yükleme (tüm yükleme uçları birlikte) saatte 60. İstemci 429'u oturum sonu saymamalı. Aşılırsa `429` + `Retry-After` (saniye) başlığı ve standart hata gövdesi: `{ "code": 429, "message": "Çok fazla deneme yaptınız…" }`. Değerler `app.rate-limit.*` ayarlarındadır.
 
 **Süre kuralları:** online istekler 30 dakikalık aralıklarla alınır (09:00, 09:30, …), ama bir saatin listelenmesi için arkasında **en az 1 saat** boşluk olmalı; bekleyen istek 1 saatlik tutulur (15 Kasım, M8). Randevu süresi en az 30 dk, en fazla 8 saattir ve **berber belirler** (onaylarken veya manuel eklerken). Hizmetlerdeki `durationMinutes` sadece tahmindir, onay ekranında öneri olarak kullanılır.
 
@@ -192,7 +192,7 @@ Yalnız mobil uygulama (işletme sahibi ve çalışan). Uygulama sağlayıcını
 ```json
 { "registrationRequired": false, "session": { /* login cevabıyla aynı */ }, "email": null, "fullName": null }
 ```
-- Hesap önce sağlayıcı kimliğiyle (`sub`), yoksa e-postayla bulunur. **Aynı e-postalı şifreli hesap varsa otomatik bağlanır** (sağlayıcı e-postayı doğruladı) ve hesap doğrulanmış sayılır; şifreyle giriş de çalışmaya devam eder.
+- Hesap önce sağlayıcı kimliğiyle (`sub`), yoksa e-postayla bulunur. **Aynı e-postalı şifreli hesap varsa otomatik bağlanır** (sağlayıcı e-postayı doğruladı) ve hesap doğrulanmış sayılır. Hesabın e-postası önceden doğrulanmışsa şifreyle giriş de çalışmaya devam eder; **doğrulanmamışsa eski şifre ve önceki jetonlar geçersiz olur** (başkasının o e-postayla açtığı hesabı önceden ele geçirme engeli); şifre istenirse "Şifremi unuttum" ile belirlenir.
 - Hesap yoksa `registrationRequired: true`, `session: null`, `email` ve `fullName` (Google adı; Apple ad göndermez) dolu döner — **hesap açılmaz**; uygulama işletme adı + telefon sorup aşağıdaki kaydı çağırır.
 - Bu e-posta aynı sağlayıcının **başka** bir hesabına bağlıysa `400`. Hesap pasif / işletme durdurulmuşsa `400`. Geçersiz / süresi dolmuş / başka uygulamaya verilmiş jeton `400`.
 
@@ -334,8 +334,8 @@ Yeni bildirim tipleri (push + anlık + `GET /api/panel/notifications`): `PROPOSA
   ```
 - `PUT /api/panel/me/services` — `{ "serviceIds": [1, 2, 3] }` (yaptığı hizmetler)
 - `POST /api/panel/me/portfolio` (multipart, alan adı `files`, birden fazla) — yaptığı işlerin fotoğraflarını yükleyip portfolyoya ekler, güncel profili döner. `DELETE /api/panel/me/portfolio?url=/uploads/…` çıkarır.
-- `POST /api/panel/me/delete-account` → `204` — `{ "password": "..." }` (yanlış şifre `400`). Çalışan: hesabı kapanır, kişisel bilgileri silinir; onaylı ileri randevusu varsa `409`. Sahip: işletme randevularıyla birlikte bütünüyle silinir (müşteriye bildirim gitmez). Yönetici hesabı silinemez (`400`).
-- `POST /api/panel/uploads` (multipart, alan adı `file`) → `{ "url": "/uploads/1/uuid.jpg", "type": "IMAGE" }`. Dönen `url`'yi profil/galeri listesine ekleyip `PUT` ile kaydedin. İzinli: jpg, jpeg, png, webp, heic (≤10 MB), mp4, mov, webm (≤100 MB).
+- `POST /api/panel/me/delete-account` → `204` — `{ "password": "..." }` (yanlış şifre `400`) YA DA Google/Apple hesabında `{ "provider": "GOOGLE"|"APPLE", "idToken": "..." }` (sağlayıcıdan o an alınmış kimlik jetonu; hesaba bağlı sağlayıcı hesabı değilse `400` "Bu hesap o Google/Apple hesabına bağlı değil"). Çalışan: hesabı kapanır, kişisel bilgileri silinir; onaylı ileri randevusu varsa `409`. Sahip: işletme randevularıyla birlikte bütünüyle silinir (müşteriye bildirim gitmez). Yönetici hesabı silinemez (`400`).
+- `POST /api/panel/uploads` (multipart, alan adı `file`) → `{ "url": "/uploads/1/uuid.jpg", "type": "IMAGE" }`. Dönen `url`'yi profil/galeri listesine ekleyip `PUT` ile kaydedin. İzinli: jpg, jpeg, png, webp, heic (≤10 MB), mp4, mov, webm (≤100 MB). İşletme başına toplam 2 GB (`app.upload-quota-mb`); dolarsa `400` "İşletmenin depolama alanı doldu…".
 
 ### Bildirim cihazı (push)
 Uygulama açılınca telefonun Expo push adresini kaydeder; çıkışta siler. Tekrar kaydetmek zararsızdır, aynı telefonla başka hesaba girilirse cihaz yeni hesaba geçer.

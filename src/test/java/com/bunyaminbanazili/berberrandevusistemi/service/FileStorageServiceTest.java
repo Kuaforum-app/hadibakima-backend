@@ -31,7 +31,7 @@ class FileStorageServiceTest {
     void setUp() throws IOException {
         props = Mockito.mock(AppProperties.class);
         Mockito.when(props.uploadDir()).thenReturn(tempDir.toString());
-        service = new FileStorageService(props);
+        service = new FileStorageService(props, 2048L);
         service.init();
     }
 

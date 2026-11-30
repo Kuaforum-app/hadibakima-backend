@@ -4,6 +4,7 @@ import com.bunyaminbanazili.berberrandevusistemi.config.AppProperties;
 import com.bunyaminbanazili.berberrandevusistemi.exception.BadRequestException;
 import com.bunyaminbanazili.berberrandevusistemi.response.UploadResponse;
 import jakarta.annotation.PostConstruct;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -31,9 +32,11 @@ public class FileStorageService {
     private static final long MAX_IMAGE_BYTES = 10L * 1024 * 1024;
 
     private final Path root;
+    private final long quotaBytes;
 
-    public FileStorageService(AppProperties props) {
+    public FileStorageService(AppProperties props, @Value("${app.upload-quota-mb:2048}") long quotaMb) {
         this.root = Paths.get(props.uploadDir()).toAbsolutePath().normalize();
+        this.quotaBytes = quotaMb * 1024 * 1024;
     }
 
     @PostConstruct
@@ -54,6 +57,12 @@ public class FileStorageService {
         }
         if (declaredImage && file.getSize() > MAX_IMAGE_BYTES) throw new BadRequestException("Fotoğraf en fazla 10 MB olabilir");
 
+        // Depolama kotası kontrolü: dosyayı okumadan önce
+        Path dir = root.resolve(String.valueOf(businessId)).normalize();
+        if (usedBytes(dir) + file.getSize() > quotaBytes) {
+            throw new BadRequestException("İşletmenin depolama alanı doldu (" + (quotaBytes / (1024 * 1024)) + " MB). Kullanmadığınız fotoğraf ve videoları silin.");
+        }
+
         // Uzantıya ve istemcinin Content-Type'ına GÜVENİLMEZ: dosyanın gerçek türü ilk baytlardan okunur.
         MediaTypeSniffer.Sniffed sniffed;
         try (InputStream raw = file.getInputStream(); InputStream in = new BufferedInputStream(raw)) {
@@ -71,7 +80,6 @@ public class FileStorageService {
 
             // Dosya adı içerikten türetilen uzantıyla yazılır; uzantı artık istemciden gelmiyor.
             String filename = UUID.randomUUID() + "." + sniffed.extension();
-            Path dir = root.resolve(String.valueOf(businessId)).normalize();
             try {
                 Files.createDirectories(dir);
                 Files.copy(in, dir.resolve(filename), StandardCopyOption.REPLACE_EXISTING);
@@ -134,6 +142,23 @@ public class FileStorageService {
             });
         } catch (IOException ignored) {
             // klasör okunamadı
+        }
+    }
+
+    private static long usedBytes(Path dir) {
+        if (!Files.isDirectory(dir)) return 0L;
+        try (var walk = Files.walk(dir)) {
+            return walk.filter(Files::isRegularFile)
+                    .mapToLong(p -> {
+                        try {
+                            return Files.size(p);
+                        } catch (IOException e) {
+                            return 0L;
+                        }
+                    })
+                    .sum();
+        } catch (IOException e) {
+            return 0L;
         }
     }
 }

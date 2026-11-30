@@ -61,7 +61,7 @@ public record AppProperties(
      * IP başına hız sınırları, "istek/dakika" biçiminde (örn. "10/5" = 5 dakikada en fazla 10 istek).
      */
     public record RateLimit(boolean enabled, String login, String register, String passwordReset,
-                            String emailCode, String booking, String cancel, String publicRead) {
+                            String emailCode, String booking, String cancel, String publicRead, String upload) {
     }
 
     /** KVKK: müşteri kişisel verisi (ad, telefon, not) randevudan bu kadar ay sonra anonimleştirilir. */

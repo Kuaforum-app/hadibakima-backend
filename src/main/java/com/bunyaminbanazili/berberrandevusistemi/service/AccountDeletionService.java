@@ -3,7 +3,11 @@ package com.bunyaminbanazili.berberrandevusistemi.service;
 import com.bunyaminbanazili.berberrandevusistemi.entity.Business;
 import com.bunyaminbanazili.berberrandevusistemi.entity.Staff;
 import com.bunyaminbanazili.berberrandevusistemi.exception.BadRequestException;
+import com.bunyaminbanazili.berberrandevusistemi.request.DeleteAccountRequest;
 import com.bunyaminbanazili.berberrandevusistemi.security.CustomUserDetails;
+import com.bunyaminbanazili.berberrandevusistemi.social.SocialIdentity;
+import com.bunyaminbanazili.berberrandevusistemi.social.SocialProvider;
+import com.bunyaminbanazili.berberrandevusistemi.social.SocialTokenVerifier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -37,29 +41,48 @@ public class AccountDeletionService {
     private final JdbcTemplate jdbc;
     private final FileStorageService files;
     private final StaffDepartureService departure;
+    private final SocialTokenVerifier socialVerifier;
 
     public AccountDeletionService(PanelAccess access, PasswordEncoder passwordEncoder, JdbcTemplate jdbc,
-                                  FileStorageService files, StaffDepartureService departure) {
+                                  FileStorageService files, StaffDepartureService departure,
+                                  SocialTokenVerifier socialVerifier) {
         this.departure = departure;
         this.access = access;
         this.passwordEncoder = passwordEncoder;
         this.jdbc = jdbc;
         this.files = files;
+        this.socialVerifier = socialVerifier;
     }
 
     @Transactional
-    public void deleteMyAccount(CustomUserDetails user, String password) {
+    public void deleteMyAccount(CustomUserDetails user, DeleteAccountRequest r) {
         if (user.isAdmin()) throw new BadRequestException("Yönetici hesabı uygulamadan silinemez");
         Staff staff = access.currentStaff(user);
-        if (password == null || !passwordEncoder.matches(password, staff.getPassword())) {
-            throw new BadRequestException("Şifre yanlış");
-        }
+        confirm(staff, r);
         if (staff.isOwner()) {
             deleteBusiness(staff.getBusiness());
         } else {
             // Önce ileri randevular: onaylı randevusu olan çalışan hesabını silemez (sahip taşımalı/iptal etmeli)
             departure.release(staff);
             anonymizeStaff(staff);
+        }
+    }
+
+    private void confirm(Staff staff, DeleteAccountRequest r) {
+        if (r.idToken() != null && !r.idToken().isBlank()) {
+            if (r.provider() == null) {
+                throw new BadRequestException("Sağlayıcı seçilmedi");
+            }
+            SocialIdentity id = socialVerifier.verify(r.provider(), r.idToken());
+            String sub = r.provider() == SocialProvider.GOOGLE ? staff.getGoogleSubject() : staff.getAppleSubject();
+            if (sub == null || !sub.equals(id.subject())) {
+                throw new BadRequestException("Bu hesap o Google/Apple hesabına bağlı değil");
+            }
+            return;
+        }
+        // Şifre ile onay
+        if (r.password() == null || !passwordEncoder.matches(r.password(), staff.getPassword())) {
+            throw new BadRequestException("Şifre yanlış");
         }
     }
 

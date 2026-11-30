@@ -102,7 +102,7 @@ public class PanelController {
     @PostMapping("/me/delete-account")
     public ResponseEntity<Void> deleteAccount(@AuthenticationPrincipal CustomUserDetails user,
                                               @Valid @RequestBody DeleteAccountRequest request) {
-        accountDeletionService.deleteMyAccount(user, request.password());
+        accountDeletionService.deleteMyAccount(user, request);
         return ResponseEntity.noContent().build();
     }
 

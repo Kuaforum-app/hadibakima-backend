@@ -108,8 +108,8 @@ class SocialAuthFlowTest {
         postJson("/api/auth/social", Map.of("provider", "GOOGLE", "idToken", SocialTestTokens.google(unique("sub"), email)))
                 .andExpect(status().isBadRequest());
 
-        // Şifreyle giriş hâlâ çalışır
-        postJson("/api/auth/login", Map.of("email", email, "password", "guclu-sifre-1x7")).andExpect(status().isOk());
+        // Hesap e-postası doğrulanmamıştı: bağlanınca eski şifre geçersiz olur (hesabı önceden ele geçirme engeli)
+        postJson("/api/auth/login", Map.of("email", email, "password", "guclu-sifre-1x7")).andExpect(status().is4xxClientError());
     }
 
     @Test
