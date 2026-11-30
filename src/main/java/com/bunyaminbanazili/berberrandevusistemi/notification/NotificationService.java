@@ -1,8 +1,10 @@
 package com.bunyaminbanazili.berberrandevusistemi.notification;
 
 import com.bunyaminbanazili.berberrandevusistemi.entity.Appointment;
+import com.bunyaminbanazili.berberrandevusistemi.entity.Business;
 import com.bunyaminbanazili.berberrandevusistemi.entity.NotificationLog;
 import com.bunyaminbanazili.berberrandevusistemi.entity.SaloonService;
+import com.bunyaminbanazili.berberrandevusistemi.entity.Staff;
 import com.bunyaminbanazili.berberrandevusistemi.enums.StaffRole;
 import com.bunyaminbanazili.berberrandevusistemi.live.LiveEvent;
 import com.bunyaminbanazili.berberrandevusistemi.repository.DeviceTokenRepository;
@@ -85,7 +87,7 @@ public class NotificationService {
     }
 
     /** Davet koduyla yeni berber katıldı: sahibe haber ver. */
-    public void staffJoined(com.bunyaminbanazili.berberrandevusistemi.entity.Staff s) {
+    public void staffJoined(Staff s) {
         Long businessId = s.getBusiness().getId();
         String title = "Ekibe yeni berber katıldı";
         String body = s.getFullName() + " davet koduyla katıldı. Çalışanlar ekranından görebilirsin.";
@@ -175,5 +177,18 @@ public class NotificationService {
         publish(a, shortName(a.getCustomerName()) + " yanıt vermedi",
                 "Öneri süresi doldu, " + when(a.getStartTime()) + " geçerli.",
                 "PROPOSAL_EXPIRED");
+    }
+
+    /** Yönetici işletme profilini düzenledi: sahibe haber ver. */
+    public void adminProfileEdited(Business b, List<String> fields) {
+        String title = "HadiBakıma ekibi profilini güncelledi";
+        String body = "Değişenler: " + String.join(", ", fields);
+        events.publishEvent(new LiveEvent(b.getId(), Set.of(), "ADMIN_PROFILE_EDIT", title, body, null, null));
+        record(b.getId(), null, null, "ADMIN_PROFILE_EDIT", title, body);
+        Long ownerId = b.getStaff().stream()
+                .filter(x -> x.getRole() == StaffRole.OWNER).map(x -> x.getId()).findFirst().orElse(null);
+        if (ownerId == null) return;
+        List<String> tokens = devices.findRecipientTokens(ownerId, b.getId(), StaffRole.OWNER);
+        if (!tokens.isEmpty()) events.publishEvent(new PushMessage(tokens, title, body, Map.of("type", "ADMIN_PROFILE_EDIT")));
     }
 }

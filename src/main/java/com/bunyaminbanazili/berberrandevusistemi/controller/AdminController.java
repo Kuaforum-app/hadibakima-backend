@@ -3,22 +3,26 @@ package com.bunyaminbanazili.berberrandevusistemi.controller;
 import com.bunyaminbanazili.berberrandevusistemi.request.AddNoteRequest;
 import com.bunyaminbanazili.berberrandevusistemi.request.AddPaymentRequest;
 import com.bunyaminbanazili.berberrandevusistemi.request.CreateBusinessRequest;
+import com.bunyaminbanazili.berberrandevusistemi.request.UpdateBusinessRequest;
 import com.bunyaminbanazili.berberrandevusistemi.request.UpdateSubscriptionRequest;
 import com.bunyaminbanazili.berberrandevusistemi.response.AdminBusinessResponse;
 import com.bunyaminbanazili.berberrandevusistemi.response.AdminOverviewResponse;
 import com.bunyaminbanazili.berberrandevusistemi.response.AuditLogResponse;
+import com.bunyaminbanazili.berberrandevusistemi.response.BusinessResponse;
 import com.bunyaminbanazili.berberrandevusistemi.response.NoteResponse;
 import com.bunyaminbanazili.berberrandevusistemi.response.PaymentResponse;
 import com.bunyaminbanazili.berberrandevusistemi.security.CustomUserDetails;
 import com.bunyaminbanazili.berberrandevusistemi.service.AdminAuditService;
 import com.bunyaminbanazili.berberrandevusistemi.service.AdminLedgerService;
 import com.bunyaminbanazili.berberrandevusistemi.service.AdminService;
+import com.bunyaminbanazili.berberrandevusistemi.service.BusinessService;
 import jakarta.validation.Valid;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -31,11 +35,14 @@ public class AdminController {
     private final AdminService adminService;
     private final AdminLedgerService ledgerService;
     private final AdminAuditService auditService;
+    private final BusinessService businessService;
 
-    public AdminController(AdminService adminService, AdminLedgerService ledgerService, AdminAuditService auditService) {
+    public AdminController(AdminService adminService, AdminLedgerService ledgerService, AdminAuditService auditService,
+                           BusinessService businessService) {
         this.adminService = adminService;
         this.ledgerService = ledgerService;
         this.auditService = auditService;
+        this.businessService = businessService;
     }
 
     @GetMapping("/businesses")
@@ -113,5 +120,33 @@ public class AdminController {
     @GetMapping("/audit")
     public List<AuditLogResponse> audit(@RequestParam(defaultValue = "100") int limit) {
         return auditService.recent(limit);
+    }
+
+    // ---------- Yeni admin profil uçları ----------
+
+    @GetMapping("/businesses/{id}/profile")
+    public BusinessResponse profile(@PathVariable Long id) {
+        return businessService.adminGet(id);
+    }
+
+    @PutMapping("/businesses/{id}/profile")
+    public BusinessResponse updateProfile(@AuthenticationPrincipal CustomUserDetails user,
+                                          @PathVariable Long id,
+                                          @Valid @RequestBody UpdateBusinessRequest request) {
+        return businessService.adminUpdate(user.getUsername(), id, request);
+    }
+
+    @PostMapping("/businesses/{id}/media")
+    public BusinessResponse addMedia(@AuthenticationPrincipal CustomUserDetails user,
+                                     @PathVariable Long id,
+                                     @RequestParam("files") List<MultipartFile> files) {
+        return businessService.adminAddMedia(user.getUsername(), id, files);
+    }
+
+    @DeleteMapping("/businesses/{id}/media")
+    public BusinessResponse removeMedia(@AuthenticationPrincipal CustomUserDetails user,
+                                        @PathVariable Long id,
+                                        @RequestParam String url) {
+        return businessService.adminRemoveMedia(user.getUsername(), id, url);
     }
 }

@@ -410,6 +410,15 @@ Giriş: `ADMIN_EMAIL` / `ADMIN_PASSWORD` ortam değişkenleri (dev profilinde `a
     "ownerEmail": "ayse@klas.com", "ownerPassword": "geciciSifre", "ownerPhone": "0532…", "subscriptionYears": 1 }
   ```
   `slug` boşsa addan üretilir (`klas-kuafor`). Sahip bu bilgilerle mobil uygulamaya girip profilini doldurur.
+
+### İşletme profilini yönetici düzenler (1 Aralık)
+Pilot işletmeyi kurarken sahibin hesabına girmeden profil doldurmak için. Hizmet, fiyat, personel ve abonelik bu uçlarla değişmez; sahip adına giriş yok.
+- `GET /api/admin/businesses/{id}/profile` → `GET /api/owner/business` ile aynı `BusinessResponse`. Olmayan işletme `404`.
+- `PUT /api/admin/businesses/{id}/profile` → gövde ve kurallar `PUT /api/owner/business` ile **aynı** (aynı doğrulama; boş alan değişmez; `slug` farklıysa `400`; medya adresleri o işletmenin dosyaları olmalı). Yanıt güncel `BusinessResponse`.
+- `POST /api/admin/businesses/{id}/media` (multipart, alan adı `files`, çoklu) ve `DELETE /api/admin/businesses/{id}/media?url=…` → sahibin `/api/owner/business/media` uçlarıyla aynı davranış ve yanıt (`BusinessResponse`). İstekteki `/uploads` yerine sahip ucuyla birebir aynı yapı seçildi: web aynı yükleme bileşenini kullanabilir. Logo için: önce yükle (galeriye eklenir), sonra `PUT …/profile` `{ "avatarUrl": "<o adres>" }`.
+- İşlem kaydı (`GET /api/admin/audit`): `PROFIL_DUZENLENDI` (detay: değişen alanlar, ör. `çalışma saatleri: 09:00-19:00 → 10:00-20:00; adres değişti`), `FOTO_YUKLENDI`, `MEDYA_SILINDI`. Hiçbir şey değişmediyse kayıt ve bildirim yok.
+- Sahibe bildirim: tür `ADMIN_PROFILE_EDIT`, başlık "HadiBakıma ekibi profilini güncelledi", metin "Değişenler: adres, çalışma saatleri"; push + anlık + `GET /api/panel/notifications` (state `INFO`, `stateLabel` null); `data: { type }`.
+- Sahip ya da personel jetonuyla `403`.
 - **Arayüz:** PWA'da `/yonetim` (bağlantı verilmez, arama motorlarına kapalı). Liste, arama, filtreler (denemede, 14 günde bitiyor, süresi doldu, durdurulmuş, yayında değil), +1 yıl, tarih, durdur/aç, yayına al, yeni işletme.
 - Listede ayrıca `ownerPhone`, `appointmentsLast30Days` (son 30 günde gelen istek + elle eklenen randevu; işletme sistemi kullanıyor mu) döner.
 - `PATCH /api/admin/businesses/{id}` — `{ "extendYears": 1 }` ödeme geldi, 1 yıl uzat (deneme biter, `trial=false`) · `{ "endsAt": "2027-12-31" }` tarih ayarla · `{ "trial": false }` · `{ "active": false }` durdur (girişler ve vitrin kapanır) · `{ "published": true|false }` müşteri sayfasını elle yayına al / kaldır (e-postasını doğrulayamayan işletme ya da sahte kayıt için)
