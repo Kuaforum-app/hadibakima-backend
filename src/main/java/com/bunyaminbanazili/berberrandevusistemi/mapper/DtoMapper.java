@@ -101,7 +101,15 @@ public class DtoMapper {
                 a.getProposedEndTime(),
                 a.getProposedStaff() != null ? a.getProposedStaff().getId() : null,
                 a.getProposedStaff() != null ? a.getProposedStaff().getFullName() : null,
-                a.getProposalExpiresAt());
+                a.getProposalExpiresAt(),
+                manageUrl(a));
+    }
+
+    /** Müşterinin randevu linki; token yoksa null. */
+    private String manageUrl(Appointment a) {
+        if (a.getManageToken() == null) return null;
+        String base = props.publicBaseUrl() == null ? "" : props.publicBaseUrl().replaceAll("/+$", "");
+        return base + "/r/" + a.getManageToken();
     }
 
     /** Hizmetlerin tahmini süreleri toplamı, 30'un katına yukarı yuvarlanır (en az 30). */

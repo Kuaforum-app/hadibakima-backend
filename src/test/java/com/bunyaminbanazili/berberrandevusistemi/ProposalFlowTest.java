@@ -191,6 +191,8 @@ class ProposalFlowTest {
         assertThat(moved.get("proposedEndTime").asText()).contains("11:30:00");
         assertThat(moved.get("proposalExpiresAt")).isNotNull();
         assertThat(moved.get("proposedStaffId").asLong()).isEqualTo(staff.getId());
+        // İşletme öneriyi WhatsApp'tan bu linkle gönderir
+        assertThat(moved.get("manageUrl").asText()).endsWith("/r/" + token);
     }
 
     @Test

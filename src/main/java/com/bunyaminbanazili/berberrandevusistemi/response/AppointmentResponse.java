@@ -39,7 +39,9 @@ public record AppointmentResponse(
         /** Önerinin atandığı berberin adı. */
         String proposedStaffName,
         /** Önerinin geçerlilik süresi. */
-        LocalDateTime proposalExpiresAt
+        LocalDateTime proposalExpiresAt,
+        /** Müşterinin randevu sayfası ({publicBaseUrl}/r/{token}): işletme öneriyi/hatırlatmayı WhatsApp'tan bu linkle gönderir. */
+        String manageUrl
 ) {
     public record ServiceBrief(Long id, String name, BigDecimal price, Integer durationMinutes) {
     }

@@ -101,6 +101,18 @@ class AppointmentFlowRulesTest {
         return "Bearer " + ownerToken;
     }
 
+    /**
+     * Başlamış (10 dk önce) ama 30 dakikalık süresi gece yarısını aşmayan bir başlangıç. Gece yarısı
+     * civarında çalışan testte randevu iki güne taşınca durum geri alma 409 veriyordu.
+     */
+    private static LocalDateTime startedTodayForThirtyMinutes() {
+        LocalDateTime now = LocalDateTime.now().withSecond(0).withNano(0);
+        LocalDateTime started = now.minusMinutes(10);
+        if (!started.toLocalDate().equals(now.toLocalDate())) return now.toLocalDate().atStartOfDay();
+        if (started.plusMinutes(30).isAfter(now.toLocalDate().atTime(23, 59))) return now.toLocalDate().atTime(23, 29);
+        return started;
+    }
+
     private String createManualAppointment(LocalDateTime start, Integer duration, String customerName, String phone) throws Exception {
         String body = """
                 {
@@ -346,7 +358,7 @@ class AppointmentFlowRulesTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"workStartTime\":\"00:00:00\",\"workEndTime\":\"23:59:00\",\"closedDays\":[]}"))
                 .andExpect(status().isOk());
-        LocalDateTime started = LocalDateTime.now().minusMinutes(10).withSecond(0).withNano(0);
+        LocalDateTime started = startedTodayForThirtyMinutes();
         String apptIdStr = createManualAppointment(started, 30, "Müşteri A", nextPhone());
         Long apptId = Long.valueOf(apptIdStr);
 
@@ -525,7 +537,7 @@ class AppointmentFlowRulesTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"workStartTime\":\"00:00:00\",\"workEndTime\":\"23:59:00\",\"closedDays\":[]}"))
                 .andExpect(status().isOk());
-        LocalDateTime started = LocalDateTime.now().minusMinutes(10).withSecond(0).withNano(0);
+        LocalDateTime started = startedTodayForThirtyMinutes();
         String apptIdStr = createManualAppointment(started, 30, "Müşteri I", nextPhone());
         Long apptId = Long.valueOf(apptIdStr);
         assertThat(updateStatus(apptId, "COMPLETED").get("status").asText()).isEqualTo("COMPLETED");
