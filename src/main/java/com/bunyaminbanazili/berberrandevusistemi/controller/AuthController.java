@@ -5,6 +5,7 @@ import com.bunyaminbanazili.berberrandevusistemi.request.ForgotPasswordRequest;
 import com.bunyaminbanazili.berberrandevusistemi.request.JoinWithInviteRequest;
 import com.bunyaminbanazili.berberrandevusistemi.request.ResetPasswordRequest;
 import com.bunyaminbanazili.berberrandevusistemi.request.VerifyEmailRequest;
+import com.bunyaminbanazili.berberrandevusistemi.request.VerifyResetCodeRequest;
 import com.bunyaminbanazili.berberrandevusistemi.request.LoginRequest;
 import com.bunyaminbanazili.berberrandevusistemi.request.RefreshRequest;
 import com.bunyaminbanazili.berberrandevusistemi.request.RegisterBusinessRequest;
@@ -88,6 +89,13 @@ public class AuthController {
     @PostMapping("/forgot-password")
     public ResponseEntity<Void> forgotPassword(@Valid @RequestBody ForgotPasswordRequest request) {
         authService.forgotPassword(request.email());
+        return ResponseEntity.noContent().build();
+    }
+
+    /** Kod doğru mu? Doğruysa 204 (kod harcanmaz; yeni şifre adımında reset-password ile kullanılır). */
+    @PostMapping("/verify-reset-code")
+    public ResponseEntity<Void> verifyResetCode(@Valid @RequestBody VerifyResetCodeRequest request) {
+        authService.verifyResetCode(request);
         return ResponseEntity.noContent().build();
     }
 

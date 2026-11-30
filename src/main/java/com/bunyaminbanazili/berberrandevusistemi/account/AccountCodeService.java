@@ -67,6 +67,14 @@ public class AccountCodeService {
      * çağıran metot deneme sayısının kaydedilmesi için noRollbackFor = BadRequestException kullanmalıdır.
      */
     public void consume(Staff staff, CodePurpose purpose, String code) {
+        check(staff, purpose, code).setUsedAt(now());
+    }
+
+    /**
+     * Kodu doğrular ama kullanılmış saymaz (ekranda "kod doğru, yeni şifreye geç" adımı için).
+     * Yanlış deneme {@link #consume} ile aynı sayaca yazılır; 5 yanlışta kod yanar.
+     */
+    public AccountCode check(Staff staff, CodePurpose purpose, String code) {
         String invalid = "Kod hatalı veya süresi dolmuş. Yeni kod isteyebilirsiniz.";
         AccountCode c = codes.findFirstByStaffIdAndPurposeAndUsedAtIsNullOrderByCreatedAtDesc(staff.getId(), purpose)
                 .orElseThrow(() -> new BadRequestException(invalid));
@@ -81,7 +89,7 @@ public class AccountCodeService {
             if (c.getAttempts() >= MAX_ATTEMPTS) c.setUsedAt(now);
             throw new BadRequestException(invalid);
         }
-        c.setUsedAt(now);
+        return c;
     }
 
     private static Duration validity(CodePurpose purpose) {

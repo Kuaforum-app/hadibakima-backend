@@ -203,6 +203,9 @@ Yeni kod gönderir, öncekini geçersiz kılar. Bir dakika dolmadan tekrar isten
 ### `POST /api/auth/forgot-password` → `204`
 `{ "email": "can@fade.com" }`. Hesap kayıtlıysa 6 haneli sıfırlama kodu (15 dk geçerli) e-postayla gider. **Cevap her durumda `204`'tür** (hangi e-postaların kayıtlı olduğu anlaşılmasın).
 
+### `POST /api/auth/verify-reset-code` → `204` (30 Kasım)
+`{ "email": "can@fade.com", "code": "123456" }`. Kod doğruysa `204`, yanlış/süresi dolmuşsa `400` (aynı mesaj). **Kodu harcamaz**: ekran "kodu gir → doğrulandı → yeni şifre" diye iki adım olur, yeni şifre adımında aynı kod `reset-password`'a gönderilir. Yanlış denemeler aynı 5 hak sayacına yazılır.
+
 ### `POST /api/auth/reset-password` → `204`
 `{ "email": "can@fade.com", "code": "123456", "newPassword": "yeni-sifre-123" }`. Yanlış/süresi dolmuş kod `400`.
 Şifre değişince **o kullanıcının bütün eski oturumları (token'ları) geçersiz olur** (kaybolan telefon senaryosu); sahip bir çalışanın şifresini sıfırladığında da aynısı olur.

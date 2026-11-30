@@ -7,6 +7,7 @@ import com.bunyaminbanazili.berberrandevusistemi.exception.TooManyRequestsExcept
 import com.bunyaminbanazili.berberrandevusistemi.repository.SaloonServiceRepository;
 import com.bunyaminbanazili.berberrandevusistemi.repository.StaffRepository;
 import com.bunyaminbanazili.berberrandevusistemi.request.ResetPasswordRequest;
+import com.bunyaminbanazili.berberrandevusistemi.request.VerifyResetCodeRequest;
 import com.bunyaminbanazili.berberrandevusistemi.entity.Staff;
 import com.bunyaminbanazili.berberrandevusistemi.exception.BadRequestException;
 import com.bunyaminbanazili.berberrandevusistemi.request.ChangePasswordRequest;
@@ -339,6 +340,14 @@ public class AuthService {
                 .filter(s -> s.isActive() && s.getBusiness().isActive())
                 .filter(s -> codes.canIssue(s, CodePurpose.PASSWORD_RESET))
                 .ifPresent(s -> codes.issueAndSend(s, CodePurpose.PASSWORD_RESET));
+    }
+
+    /** Sıfırlama kodu doğru mu (kodu harcamaz). Yanlış deneme 5 hak sayacına yazılır. */
+    @Transactional(noRollbackFor = BadRequestException.class)
+    public void verifyResetCode(VerifyResetCodeRequest r) {
+        Staff staff = staffRepository.findByEmailIgnoreCase(r.email().trim())
+                .orElseThrow(() -> new BadRequestException("Kod hatalı veya süresi dolmuş. Yeni kod isteyebilirsiniz."));
+        codes.check(staff, CodePurpose.PASSWORD_RESET, r.code());
     }
 
     /** Kodla yeni şifre belirler; diğer cihazlardaki oturumlar kapanır. */
