@@ -160,6 +160,8 @@ Her gece 03:30'da, randevu tarihinden `app.retention.customer-data-months` (vars
 `role`: `ADMIN` | `OWNER` | `STAFF`. Uygulama bu alana göre ekran açar. Yanlış şifre `401`, pasif hesap `401`.
 `emailVerified: false` ise uygulama "E-postanı doğrula" kartını gösterir; `businessPublished: false` iken müşteri sayfası `404` döner.
 
+**`profileHintDismissed`** (30 Kasım, giriş/refresh/kayıt/sosyal yanıtlarının hepsinde, yönetici için `false`): sahip "profil tamamlama" kartını kapattıysa `true`. Kapatmak: **`POST /api/owner/profile-hint/dismiss`** (yalnız sahip, gövde yok) → `204`; tekrar çağrı zararsız. Bilgi hesapta tutulur, başka cihazda da kart kapalı görünür (uygulama açılışta `refresh` çağırıyor).
+
 ### `POST /api/auth/register-business` → `201`
 Mobil uygulamada **"İşletme hesabıyla kaydol"**. İşletme + sahip hesabı açılır, 30 günlük (1 ay) deneme başlar, giriş yapılmış olarak döner (cevap login ile aynı).
 ```json

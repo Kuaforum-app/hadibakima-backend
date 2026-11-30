@@ -18,6 +18,8 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
+import java.time.Clock;
+import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -32,16 +34,18 @@ public class BusinessService {
     private final DtoMapper mapper;
     private final QrCodeService qrCodeService;
     private final FileStorageService fileStorageService;
+    private final Clock clock;
 
     private static final int MAX_IMAGES = 60;
     private static final int MAX_VIDEOS = 20;
 
     public BusinessService(BusinessRepository businessRepository, DtoMapper mapper, QrCodeService qrCodeService,
-                           FileStorageService fileStorageService) {
+                           FileStorageService fileStorageService, Clock clock) {
         this.businessRepository = businessRepository;
         this.mapper = mapper;
         this.qrCodeService = qrCodeService;
         this.fileStorageService = fileStorageService;
+        this.clock = clock;
     }
 
     @Transactional(readOnly = true)
@@ -132,6 +136,13 @@ public class BusinessService {
             slug = base + "-" + i++;
         }
         return slug;
+    }
+
+    /** Profil tamamlama kartını kapatır (tekrar çağrılırsa ilk tarih korunur). */
+    @Transactional
+    public void dismissProfileHint(CustomUserDetails user) {
+        Business b = find(user);
+        if (b.getProfileHintDismissedAt() == null) b.setProfileHintDismissedAt(LocalDateTime.now(clock));
     }
 
     public static Set<Integer> validateDays(Set<Integer> days) {

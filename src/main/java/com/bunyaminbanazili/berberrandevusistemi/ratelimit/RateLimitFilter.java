@@ -46,7 +46,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
         add("register", post("/api/auth/register-business").or(post("/api/auth/join")).or(post("/api/auth/social/register")), r.register(), wait);
         // Davet kodu tahminini zorlaştırır (giriş ile aynı sınır)
         add("invite", req -> "GET".equals(req.getMethod()) && req.getRequestURI().startsWith("/api/auth/invites/"), r.login(), wait);
-        add("reset", post("/api/auth/forgot-password").or(post("/api/auth/reset-password")), r.passwordReset(), wait);
+        add("reset", post("/api/auth/forgot-password").or(post("/api/auth/verify-reset-code")).or(post("/api/auth/reset-password")), r.passwordReset(), wait);
         add("code", post("/api/auth/verify-email").or(post("/api/auth/resend-verification")), r.emailCode(), wait);
         add("booking", req -> isPost(req) && req.getRequestURI().matches("/api/public/businesses/[^/]+/appointments"),
                 r.booking(), "Kısa sürede çok fazla randevu isteği gönderildi. Lütfen daha sonra tekrar deneyin.");

@@ -163,4 +163,10 @@ public class Business {
 
     public boolean isPublished() { return published; }
     public void setPublished(boolean published) { this.published = published; }
+
+    /** Profil tamamlama kartını sahip kapattı mı; null = açık. */
+    public LocalDateTime getProfileHintDismissedAt() { return profileHintDismissedAt; }
+    public void setProfileHintDismissedAt(LocalDateTime profileHintDismissedAt) { this.profileHintDismissedAt = profileHintDismissedAt; }
+
+    private LocalDateTime profileHintDismissedAt;
 }

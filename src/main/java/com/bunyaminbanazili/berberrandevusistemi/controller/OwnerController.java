@@ -63,6 +63,13 @@ public class OwnerController {
         return businessService.update(user, request);
     }
 
+    /** Profil tamamlama kartını kapat (hesapta saklanır, diğer cihazlarda da kapalı görünür). */
+    @PostMapping("/profile-hint/dismiss")
+    public ResponseEntity<Void> dismissProfileHint(@AuthenticationPrincipal CustomUserDetails user) {
+        businessService.dismissProfileHint(user);
+        return ResponseEntity.noContent().build();
+    }
+
     /** Profil fotoğrafı/videosu yükle (çoklu, alan adı "files"): fotoğraflar galeriye, videolar videolara eklenir. */
     @PostMapping("/business/media")
     public BusinessResponse addMedia(@AuthenticationPrincipal CustomUserDetails user,

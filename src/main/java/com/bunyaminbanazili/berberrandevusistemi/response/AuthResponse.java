@@ -27,6 +27,8 @@ public record AuthResponse(
         /** İşletme sayfası müşterilere açık mı (yönetici için null). */
         Boolean businessPublished,
         /** İşletme kurulumu tamamlandı mı (adres dolu ve en az bir aktif hizmet var). Yönetici için null. */
-        Boolean setupCompleted
+        Boolean setupCompleted,
+        /** Profil tamamlama kartını sahip kapattı mı (yönetici için false). */
+        boolean profileHintDismissed
 ) {
 }

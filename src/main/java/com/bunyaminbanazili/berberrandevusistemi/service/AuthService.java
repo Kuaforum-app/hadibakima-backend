@@ -109,7 +109,7 @@ public class AuthService {
             if (user.isAdmin()) {
                 return new AuthResponse(token, jwtTokenProvider.generateRefreshToken(user), "Bearer",
                         jwtTokenProvider.getExpirationMs(), jwtTokenProvider.getRefreshExpirationMs(), user.getRole(),
-                        null, null, "Platform Yöneticisi", null, null, null, true, false, true, null, null);
+                        null, null, "Platform Yöneticisi", null, null, null, true, false, true, null, null, false);
             }
             Staff staff = access.currentStaff(user);
             staff.setLastSeenAt(LocalDateTime.now(clock));
@@ -118,7 +118,7 @@ public class AuthService {
                     jwtTokenProvider.getExpirationMs(), jwtTokenProvider.getRefreshExpirationMs(), user.getRole(),
                     staff.getId(), b.getId(), staff.getFullName(), b.getName(), b.getSlug(),
                     b.getSubscriptionEndsAt(), b.isOpenForBooking(LocalDate.now(clock)), b.isTrial(),
-                    staff.isEmailVerified(), b.isPublished(), computeSetupCompleted(b));
+                    staff.isEmailVerified(), b.isPublished(), computeSetupCompleted(b), b.getProfileHintDismissedAt() != null);
         } catch (BadCredentialsException e) {
             loginAttemptGuard.recordFailure(email, clientIp);
             throw e;
@@ -156,7 +156,7 @@ public class AuthService {
         if (user.isAdmin()) {
             return new AuthResponse(token, jwtTokenProvider.generateRefreshToken(user), "Bearer",
                     jwtTokenProvider.getExpirationMs(), jwtTokenProvider.getRefreshExpirationMs(), user.getRole(),
-                    null, null, "Platform Yöneticisi", null, null, null, true, false, true, null, null);
+                    null, null, "Platform Yöneticisi", null, null, null, true, false, true, null, null, false);
         }
         Staff staff = access.currentStaff(user);
         // Uygulama açıldıkça oturum yenilenir: "son görülme" buradan güncel kalır
@@ -166,7 +166,7 @@ public class AuthService {
                 jwtTokenProvider.getExpirationMs(), jwtTokenProvider.getRefreshExpirationMs(), user.getRole(),
                 staff.getId(), b.getId(), staff.getFullName(), b.getName(), b.getSlug(),
                 b.getSubscriptionEndsAt(), b.isOpenForBooking(LocalDate.now(clock)), b.isTrial(),
-                staff.isEmailVerified(), b.isPublished(), computeSetupCompleted(b));
+                staff.isEmailVerified(), b.isPublished(), computeSetupCompleted(b), b.getProfileHintDismissedAt() != null);
     }
 
     /** Mobil uygulamadan "İşletme hesabıyla kaydol": işletme + sahip hesabı açılır, deneme süresi başlar, giriş yapılmış döner. */
@@ -213,7 +213,7 @@ public class AuthService {
                 jwtTokenProvider.getExpirationMs(), jwtTokenProvider.getRefreshExpirationMs(), user.getRole(),
                 staff.getId(), b.getId(), staff.getFullName(), b.getName(), b.getSlug(),
                 b.getSubscriptionEndsAt(), b.isOpenForBooking(LocalDate.now(clock)), b.isTrial(),
-                staff.isEmailVerified(), b.isPublished(), computeSetupCompleted(b));
+                staff.isEmailVerified(), b.isPublished(), computeSetupCompleted(b), b.getProfileHintDismissedAt() != null);
     }
 
     // ------------------------------------------------------------------ Google / Apple ile giriş
@@ -301,7 +301,7 @@ public class AuthService {
                 jwtTokenProvider.getExpirationMs(), jwtTokenProvider.getRefreshExpirationMs(), user.getRole(),
                 staff.getId(), b.getId(), staff.getFullName(), b.getName(), b.getSlug(),
                 b.getSubscriptionEndsAt(), b.isOpenForBooking(LocalDate.now(clock)), b.isTrial(),
-                staff.isEmailVerified(), b.isPublished(), computeSetupCompleted(b));
+                staff.isEmailVerified(), b.isPublished(), computeSetupCompleted(b), b.getProfileHintDismissedAt() != null);
     }
 
     // ------------------------------------------------------------------ e-posta doğrulama
@@ -389,7 +389,7 @@ public class AuthService {
                 staff.isOwner() ? CustomUserDetails.OWNER : CustomUserDetails.STAFF,
                 staff.getId(), b.getId(), staff.getFullName(), b.getName(), b.getSlug(),
                 b.getSubscriptionEndsAt(), b.isOpenForBooking(LocalDate.now(clock)), b.isTrial(),
-                staff.isEmailVerified(), b.isPublished(), computeSetupCompleted(b));
+                staff.isEmailVerified(), b.isPublished(), computeSetupCompleted(b), b.getProfileHintDismissedAt() != null);
     }
 
     /**
