@@ -1,5 +1,5 @@
 # Caddy: HTTPS sertifikasını Let's Encrypt'ten kendisi alır ve yeniler.
-# Tek alan adı: PWA (müşteri sayfası) + /api ve /uploads (backend). Aynı adres olduğu için CORS sorunu yok.
+# Tek alan adı: PWA (müşteri sayfası) + /api, /uploads ve /thumbs (backend). Aynı adres olduğu için CORS sorunu yok.
 {
 	email {$ACME_EMAIL}
 }
@@ -27,7 +27,7 @@ www.{$DOMAIN} {
 	}
 
 	# Backend
-	@backend path /api/* /uploads/*
+	@backend path /api/* /uploads/* /thumbs/*
 	handle @backend {
 		reverse_proxy backend:8080
 	}
