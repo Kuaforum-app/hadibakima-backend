@@ -148,7 +148,8 @@ public class AuthService {
             throw new BadRequestException("Hesap artık etkin değil; tekrar giriş yapın");
         }
         // Şifre sıfırlama sonrası eski yenileme jetonları da geçersizdir (filtreyle aynı kural).
-        if (JwtTokenProvider.iptalEdilmis(info.issuedAt(), user.getTokensValidAfter())) {
+        if (JwtTokenProvider.iptalEdilmis(info.issuedAt(), user.getTokensValidAfter())
+                || JwtTokenProvider.baskaHesabin(info, user)) {
             throw new BadRequestException("Oturumunuz sonlandırılmış; tekrar giriş yapın");
         }
 

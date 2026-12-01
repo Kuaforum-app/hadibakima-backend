@@ -41,9 +41,15 @@ public class GlobalExceptionHandler {
                 .body(new ApiErrorResponse(HttpStatus.CONFLICT.value(), ex.getMessage(), errorCode));
     }
 
-    @ExceptionHandler({BadRequestException.class, IllegalArgumentException.class})
-    public ResponseEntity<ApiErrorResponse> badRequest(RuntimeException ex) {
+    @ExceptionHandler(BadRequestException.class)
+    public ResponseEntity<ApiErrorResponse> badRequest(BadRequestException ex) {
         return build(HttpStatus.BAD_REQUEST, ex.getMessage());
+    }
+
+    @ExceptionHandler(IllegalArgumentException.class)
+    public ResponseEntity<ApiErrorResponse> illegalArgument(IllegalArgumentException ex) {
+        log.warn("Geçersiz istek: {}", ex.getMessage());
+        return build(HttpStatus.BAD_REQUEST, "Geçersiz istek");
     }
 
     @ExceptionHandler({ForbiddenException.class, AccessDeniedException.class})

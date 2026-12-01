@@ -1,5 +1,6 @@
 package com.bunyaminbanazili.berberrandevusistemi.util;
 
+import java.nio.charset.StandardCharsets;
 import java.util.Locale;
 import java.util.Set;
 
@@ -9,6 +10,7 @@ import java.util.Set;
  * - çok yaygın şifreler olmaz (12345678, password1, qwerty123, sifre123 ...)
  * - aynı karakter art arda 4 kez olmaz (aaaa, 1111)
  * - 5 ve daha uzun sıralı dizi olmaz (12345, abcde, 54321)
+ * - en fazla 72 bayt (bcrypt sınırı)
  */
 public final class PasswordPolicy {
 
@@ -29,6 +31,10 @@ public final class PasswordPolicy {
     public static String problem(String pw) {
         if (pw == null || pw.length() < MIN) return "Şifre en az " + MIN + " karakter olmalı";
         if (pw.length() > MAX) return "Şifre en fazla " + MAX + " karakter olabilir";
+        // bcrypt 72 bayt sınırı (Türkçe harfler UTF-8'de 2 bayt)
+        if (pw.getBytes(StandardCharsets.UTF_8).length > 72) {
+            return "Şifre çok uzun (Türkçe harfler 2 karakter sayılır); daha kısa bir şifre seçin";
+        }
         boolean letter = pw.codePoints().anyMatch(Character::isLetter);
         boolean digit = pw.codePoints().anyMatch(Character::isDigit);
         if (!letter || !digit) return "Şifre en az bir harf ve bir rakam içermeli";

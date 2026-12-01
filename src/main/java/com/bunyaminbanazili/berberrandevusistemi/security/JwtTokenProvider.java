@@ -67,7 +67,7 @@ public class JwtTokenProvider {
 
     /**
      * Yalnız yenileme jetonunu kabul eder; erişim jetonu verilirse boş döner.
-     * Geçerliyse sahibini ve verildiği anı döner — iptal kontrolü için {@code issuedAt}
+     * Geçerliyse sahibini, verildiği anı ve staffId'yi döner — iptal kontrolü için {@code issuedAt}
      * gereklidir (şifre sıfırlama sonrası eski yenileme jetonları reddedilsin).
      */
     public Optional<TokenInfo> validateRefreshAndGetInfo(String token) {
@@ -76,14 +76,19 @@ public class JwtTokenProvider {
             if (!TYPE_REFRESH.equals(claims.get(TYPE_CLAIM, String.class))) return Optional.empty();
             if (claims.getSubject() == null) return Optional.empty();
             Date iat = claims.getIssuedAt();
-            return Optional.of(new TokenInfo(claims.getSubject(), iat == null ? null : iat.toInstant()));
+            Long staffId = null;
+            Object staffIdObj = claims.get("staffId");
+            if (staffIdObj instanceof Number) {
+                staffId = ((Number) staffIdObj).longValue();
+            }
+            return Optional.of(new TokenInfo(claims.getSubject(), iat == null ? null : iat.toInstant(), staffId));
         } catch (JwtException | IllegalArgumentException e) {
             return Optional.empty();
         }
     }
 
     /** Doğrulanmış token içeriği. */
-    public record TokenInfo(String username, java.time.Instant issuedAt) {
+    public record TokenInfo(String username, java.time.Instant issuedAt, Long staffId) {
     }
 
     /**
@@ -99,7 +104,9 @@ public class JwtTokenProvider {
         return verilisZamani.getEpochSecond() < gecerlilikBaslangici.getEpochSecond();
     }
 
-    /** Token geçerliyse sahibini ve verildiği anı döner; süresi dolmuş/bozuk ise boş döner. */
+    /**
+     * Token geçerliyse sahibini, verildiği anı ve staffId'yi döner; süresi dolmuş/bozuk ise boş döner.
+     */
     public Optional<TokenInfo> parse(String token) {
         try {
             var claims = Jwts.parser().verifyWith(key).build().parseSignedClaims(token).getPayload();
@@ -107,9 +114,23 @@ public class JwtTokenProvider {
             if (TYPE_REFRESH.equals(claims.get(TYPE_CLAIM, String.class))) return Optional.empty();
             if (claims.getSubject() == null) return Optional.empty();
             Date iat = claims.getIssuedAt();
-            return Optional.of(new TokenInfo(claims.getSubject(), iat == null ? null : iat.toInstant()));
+            Long staffId = null;
+            Object staffIdObj = claims.get("staffId");
+            if (staffIdObj instanceof Number) {
+                staffId = ((Number) staffIdObj).longValue();
+            }
+            return Optional.of(new TokenInfo(claims.getSubject(), iat == null ? null : iat.toInstant(), staffId));
         } catch (JwtException | IllegalArgumentException e) {
             return Optional.empty();
         }
+    }
+
+    /**
+     * Silinen hesabın jetonu, aynı e-posta ile açılan YENİ hesapta geçerli olmasın.
+     * Yönetici hesaplarında staffId null olabilir; ikisi de null ise false döner (aynı hesap sayılır).
+     * Filtre ve AuthService.refresh() birlikte kullanır.
+     */
+    public static boolean baskaHesabin(TokenInfo info, CustomUserDetails user) {
+        return !java.util.Objects.equals(info.staffId(), user.getStaffId());
     }
 }

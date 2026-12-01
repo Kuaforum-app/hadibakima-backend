@@ -90,6 +90,13 @@ public class SecurityConfig {
         DaoAuthenticationProvider provider = new DaoAuthenticationProvider();
         provider.setUserDetailsService(userDetailsService);
         provider.setPasswordEncoder(encoder);
+        // Durum kontrolleri şifre doğrulandıktan SONRA (yanlış şifrede her zaman aynı mesaj)
+        provider.setPreAuthenticationChecks(u -> { });
+        provider.setPostAuthenticationChecks(u -> {
+            if (!u.isAccountNonLocked()) throw new org.springframework.security.authentication.LockedException("Hesap kilitli");
+            if (!u.isEnabled()) throw new org.springframework.security.authentication.DisabledException("Hesap pasif");
+            if (!u.isAccountNonExpired()) throw new org.springframework.security.authentication.AccountExpiredException("Hesap süresi dolmuş");
+        });
         return new ProviderManager(provider);
     }
 }

@@ -40,9 +40,14 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                     UserDetails user = userDetailsService.loadUserByUsername(info.username());
                     // Pasife alınan kullanıcı eski token'ıyla devam edemesin
                     if (user.isEnabled() && !revoked(user, info)) {
-                        var auth = new UsernamePasswordAuthenticationToken(user, null, user.getAuthorities());
-                        auth.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
-                        SecurityContextHolder.getContext().setAuthentication(auth);
+                        // Silinen hesabın jetonu, aynı e-posta ile açılan yeni hesapta geçerli olmasın
+                        if (user instanceof CustomUserDetails c && JwtTokenProvider.baskaHesabin(info, c)) {
+                            // kimliksiz devam et (auth KURMA)
+                        } else {
+                            var auth = new UsernamePasswordAuthenticationToken(user, null, user.getAuthorities());
+                            auth.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
+                            SecurityContextHolder.getContext().setAuthentication(auth);
+                        }
                     }
                 } catch (UsernameNotFoundException ignored) {
                     // Silinmiş kullanıcı: kimliksiz devam

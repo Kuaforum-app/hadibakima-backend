@@ -47,7 +47,13 @@ public class SmtpMailer implements Mailer {
             msg.setText(m.body());
             s.send(msg);
         } catch (Exception e) {
-            log.error("E-posta gönderilemedi ({}): {}", m.to(), e.getMessage());
+            // Adres maskelenir: bu log Sentry'ye (yurt dışı) gider, KVKK gereği kişisel veri taşımasın
+            String to = m.to() == null ? "" : m.to();
+            int at = to.indexOf('@');
+            String masked = at > 1 ? to.charAt(0) + "***" + to.substring(at) : "***";
+            String reason = e.getMessage() == null ? e.getClass().getSimpleName()
+                    : (to.isEmpty() ? e.getMessage() : e.getMessage().replace(to, masked));
+            log.error("E-posta gönderilemedi ({}): {}", masked, reason);
         }
     }
 }
