@@ -12,6 +12,7 @@ import com.bunyaminbanazili.berberrandevusistemi.repository.StaffRepository;
 import com.bunyaminbanazili.berberrandevusistemi.request.ServiceRequest;
 import com.bunyaminbanazili.berberrandevusistemi.response.ServiceResponse;
 import com.bunyaminbanazili.berberrandevusistemi.security.CustomUserDetails;
+import com.bunyaminbanazili.berberrandevusistemi.service.MediaCleanupService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -39,6 +40,8 @@ class CatalogServiceReactivateTest {
     private StaffRepository staffRepository;
     @Mock
     private DtoMapper mapper;
+    @Mock
+    private MediaCleanupService mediaCleanup;
 
     private CatalogService catalogService;
     private CustomUserDetails user;
@@ -47,7 +50,7 @@ class CatalogServiceReactivateTest {
 
     @BeforeEach
     void setUp() {
-        catalogService = new CatalogService(serviceRepository, businessRepository, staffRepository, mapper);
+        catalogService = new CatalogService(serviceRepository, businessRepository, staffRepository, mapper, mediaCleanup);
         user = new CustomUserDetails(1L, 10L, "owner@test.com", "pass", CustomUserDetails.OWNER, true);
         business = new Business();
         business.setId(10L);
@@ -73,11 +76,11 @@ class CatalogServiceReactivateTest {
         when(staffRepository.findByBusinessIdAndActiveTrueOrderBySortOrderAscIdAsc(10L)).thenReturn(List.of(activeStaff));
         when(mapper.toService(any(SaloonService.class))).thenAnswer(inv -> {
             SaloonService s = inv.getArgument(0);
-            ServiceResponse resp = new ServiceResponse(s.getId(), s.getName(), s.getDescription(), s.getPrice(), s.getDurationMinutes(), s.isActive(), s.getSortOrder(), List.of());
+            ServiceResponse resp = new ServiceResponse(s.getId(), s.getName(), s.getDescription(), s.getPrice(), s.getDurationMinutes(), s.isActive(), s.getSortOrder(), List.of(), s.getImageUrl());
             return resp;
         });
 
-        ServiceRequest request = new ServiceRequest("Saç Kesimi", "Yeni açıklama", new BigDecimal("150.00"), 45, 1, null, null);
+        ServiceRequest request = new ServiceRequest("Saç Kesimi", "Yeni açıklama", new BigDecimal("150.00"), 45, 1, null, null, null);
         ServiceResponse response = catalogService.create(user, request);
 
         verify(serviceRepository, never()).save(any(SaloonService.class));
@@ -101,7 +104,7 @@ class CatalogServiceReactivateTest {
         when(businessRepository.findById(10L)).thenReturn(Optional.of(business));
         when(serviceRepository.findByBusinessIdAndNameIgnoreCase(10L, "Saç Kesimi")).thenReturn(Optional.of(activeService));
 
-        ServiceRequest request = new ServiceRequest("Saç Kesimi", "Açıklama", new BigDecimal("100.00"), 30, 0, null, null);
+        ServiceRequest request = new ServiceRequest("Saç Kesimi", "Açıklama", new BigDecimal("100.00"), 30, 0, null, null, null);
 
         assertThatThrownBy(() -> catalogService.create(user, request))
                 .isInstanceOf(ResourceAlreadyExistsException.class);
@@ -126,10 +129,10 @@ class CatalogServiceReactivateTest {
         when(staffRepository.findByBusinessIdAndActiveTrueOrderBySortOrderAscIdAsc(10L)).thenReturn(List.of(activeStaff));
         when(mapper.toService(any(SaloonService.class))).thenAnswer(inv -> {
             SaloonService s = inv.getArgument(0);
-            return new ServiceResponse(s.getId(), s.getName(), s.getDescription(), s.getPrice(), s.getDurationMinutes(), s.isActive(), s.getSortOrder(), List.of());
+            return new ServiceResponse(s.getId(), s.getName(), s.getDescription(), s.getPrice(), s.getDurationMinutes(), s.isActive(), s.getSortOrder(), List.of(), s.getImageUrl());
         });
 
-        ServiceRequest request = new ServiceRequest("Yeni Hizmet", "Açıklama", new BigDecimal("200.00"), 60, 2, null, null);
+        ServiceRequest request = new ServiceRequest("Yeni Hizmet", "Açıklama", new BigDecimal("200.00"), 60, 2, null, null, null);
         ServiceResponse response = catalogService.create(user, request);
 
         ArgumentCaptor<SaloonService> captor = ArgumentCaptor.forClass(SaloonService.class);

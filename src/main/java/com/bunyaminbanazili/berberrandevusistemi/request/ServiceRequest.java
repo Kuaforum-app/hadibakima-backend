@@ -16,6 +16,8 @@ public record ServiceRequest(
         Integer sortOrder,
         Boolean active,
         /** Kombo içindeki hizmetler; null = değiştirme, boş liste = kombo değil. */
-        List<Long> includesServiceIds
+        List<Long> includesServiceIds,
+        /** Hizmet fotoğrafı; null = değiştirme, boş metin = kaldır. */
+        @Size(max = 255) String imageUrl
 ) {
 }

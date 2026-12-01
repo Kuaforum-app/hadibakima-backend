@@ -51,9 +51,55 @@ public class NotificationFeedService {
     @Transactional(readOnly = true)
     public List<FeedItem> day(CustomUserDetails user, LocalDate date) {
         LocalDate d = date != null ? date : LocalDate.now(clock);
+        List<FeedItem> items = build(user, d.atStartOfDay(), d.plusDays(1).atStartOfDay());
+        return items.stream()
+                .sorted(Comparator.comparing((FeedItem i) -> i.state() != State.ACTION)
+                        .thenComparing(FeedItem::createdAt, Comparator.reverseOrder())
+                        .thenComparing(FeedItem::id, Comparator.reverseOrder()))
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<FeedItem> pending(CustomUserDetails user, int days) {
+        int d = clamp(days, 1, 30);
+        LocalDateTime now = LocalDateTime.now(clock);
+        List<FeedItem> items = build(user, now.minusDays(d), now.plusSeconds(1));
+        // Sadece ACTION, aynı appointmentId için en yenisi
+        Map<Long, FeedItem> latestByAppt = items.stream()
+                .filter(i -> i.state() == State.ACTION)
+                .collect(Collectors.toMap(
+                        FeedItem::appointmentId,
+                        Function.identity(),
+                        (a, b) -> {
+                            int cmp = b.createdAt().compareTo(a.createdAt());
+                            if (cmp != 0) return cmp < 0 ? a : b;
+                            return b.id() > a.id() ? b : a;
+                        }
+                ));
+        return latestByAppt.values().stream()
+                .sorted(Comparator.comparing(FeedItem::createdAt, Comparator.reverseOrder())
+                        .thenComparing(FeedItem::id, Comparator.reverseOrder()))
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<FeedItem> history(CustomUserDetails user, int days, LocalDateTime before, int limit) {
+        int d = clamp(days, 1, 90);
+        int l = clamp(limit, 1, 100);
+        LocalDateTime now = LocalDateTime.now(clock);
+        LocalDateTime to = (before != null && before.isBefore(now)) ? before : now.plusSeconds(1);
+        List<FeedItem> items = build(user, now.minusDays(d), to);
+        return items.stream()
+                .filter(i -> i.state() != State.ACTION)
+                .sorted(Comparator.comparing(FeedItem::createdAt, Comparator.reverseOrder())
+                        .thenComparing(FeedItem::id, Comparator.reverseOrder()))
+                .limit(l)
+                .toList();
+    }
+
+    private List<FeedItem> build(CustomUserDetails user, LocalDateTime from, LocalDateTime to) {
         Long staffFilter = user.isOwner() ? null : user.getStaffId();
-        List<NotificationLog> list = logs.findForDay(user.getBusinessId(), staffFilter,
-                d.atStartOfDay(), d.plusDays(1).atStartOfDay());
+        List<NotificationLog> list = logs.findForDay(user.getBusinessId(), staffFilter, from, to);
 
         // Aynı randevunun aynı türdeki tekrar bildirimi (ör. istek + "hâlâ yanıt bekliyor") tek satır olsun: en yenisi kalır.
         Set<String> seen = new HashSet<>();
@@ -76,10 +122,11 @@ public class NotificationFeedService {
                     return new FeedItem(n.getId(), n.getType(), n.getTitle(), n.getBody(), n.getAppointmentId(),
                             n.getStaffId(), n.getCreatedAt(), s.state(), s.label(), a == null ? null : a.getStatus());
                 })
-                .sorted(Comparator.comparing((FeedItem i) -> i.state() != State.ACTION)
-                        .thenComparing(FeedItem::createdAt, Comparator.reverseOrder())
-                        .thenComparing(FeedItem::id, Comparator.reverseOrder()))
                 .toList();
+    }
+
+    private static int clamp(int value, int min, int max) {
+        return Math.max(min, Math.min(max, value));
     }
 
     static Status status(String type, Appointment a, LocalDateTime now) {

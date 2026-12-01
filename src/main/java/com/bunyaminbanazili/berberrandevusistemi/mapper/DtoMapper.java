@@ -34,7 +34,7 @@ public class DtoMapper {
     public ServiceResponse toService(SaloonService s) {
         return new ServiceResponse(s.getId(), s.getName(), s.getDescription(), s.getPrice(),
                 s.getDurationMinutes(), s.isActive(), s.getSortOrder(),
-                s.getIncludedServiceIds().stream().sorted().toList());
+                s.getIncludedServiceIds().stream().sorted().toList(), s.getImageUrl());
     }
 
     private List<Long> activeServiceIds(Staff staff) {

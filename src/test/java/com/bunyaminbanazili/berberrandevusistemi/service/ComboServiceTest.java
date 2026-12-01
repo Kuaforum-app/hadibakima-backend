@@ -11,6 +11,7 @@ import com.bunyaminbanazili.berberrandevusistemi.repository.StaffRepository;
 import com.bunyaminbanazili.berberrandevusistemi.request.ServiceRequest;
 import com.bunyaminbanazili.berberrandevusistemi.response.ServiceResponse;
 import com.bunyaminbanazili.berberrandevusistemi.security.CustomUserDetails;
+import com.bunyaminbanazili.berberrandevusistemi.service.MediaCleanupService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -38,6 +39,8 @@ class ComboServiceTest {
     private StaffRepository staffRepository;
     @Mock
     private DtoMapper mapper;
+    @Mock
+    private MediaCleanupService mediaCleanup;
 
     private CatalogService catalogService;
     private CustomUserDetails user;
@@ -46,7 +49,7 @@ class ComboServiceTest {
 
     @BeforeEach
     void setUp() {
-        catalogService = new CatalogService(serviceRepository, businessRepository, staffRepository, mapper);
+        catalogService = new CatalogService(serviceRepository, businessRepository, staffRepository, mapper, mediaCleanup);
         user = new CustomUserDetails(1L, 10L, "owner@test.com", "pass", CustomUserDetails.OWNER, true);
         business = new Business();
         business.setId(10L);
@@ -74,10 +77,10 @@ class ComboServiceTest {
         ));
         when(mapper.toService(any(SaloonService.class))).thenAnswer(inv -> {
             SaloonService s = inv.getArgument(0);
-            return new ServiceResponse(s.getId(), s.getName(), s.getDescription(), s.getPrice(), s.getDurationMinutes(), s.isActive(), s.getSortOrder(), List.copyOf(s.getIncludedServiceIds()));
+            return new ServiceResponse(s.getId(), s.getName(), s.getDescription(), s.getPrice(), s.getDurationMinutes(), s.isActive(), s.getSortOrder(), List.copyOf(s.getIncludedServiceIds()), s.getImageUrl());
         });
 
-        ServiceRequest request = new ServiceRequest("Kombo", "Açıklama", new BigDecimal("200.00"), 60, 0, true, List.of(1L, 2L));
+        ServiceRequest request = new ServiceRequest("Kombo", "Açıklama", new BigDecimal("200.00"), 60, 0, true, List.of(1L, 2L), null);
         ServiceResponse response = catalogService.update(user, 7L, request);
 
         assertThat(service.getIncludedServiceIds()).containsExactlyInAnyOrder(1L, 2L);
@@ -98,7 +101,7 @@ class ComboServiceTest {
 
         when(serviceRepository.findByIdAndBusinessId(7L, 10L)).thenReturn(Optional.of(service));
 
-        ServiceRequest request = new ServiceRequest("Kombo", "Açıklama", new BigDecimal("200.00"), 60, 0, true, List.of(7L));
+        ServiceRequest request = new ServiceRequest("Kombo", "Açıklama", new BigDecimal("200.00"), 60, 0, true, List.of(7L), null);
 
         assertThatThrownBy(() -> catalogService.update(user, 7L, request))
                 .isInstanceOf(BadRequestException.class)
@@ -120,7 +123,7 @@ class ComboServiceTest {
         when(serviceRepository.findByIdAndBusinessId(7L, 10L)).thenReturn(Optional.of(service));
         when(serviceRepository.findByBusinessIdAndIdIn(eq(10L), any())).thenReturn(List.of(createService(1L)));
 
-        ServiceRequest request = new ServiceRequest("Kombo", "Açıklama", new BigDecimal("200.00"), 60, 0, true, List.of(1L, 99L));
+        ServiceRequest request = new ServiceRequest("Kombo", "Açıklama", new BigDecimal("200.00"), 60, 0, true, List.of(1L, 99L), null);
 
         assertThatThrownBy(() -> catalogService.update(user, 7L, request))
                 .isInstanceOf(BadRequestException.class)

@@ -28,4 +28,7 @@ public interface SaloonServiceRepository extends JpaRepository<SaloonService, Lo
     /** İşletmenin, verilen hizmeti içeren aktif paketleri. */
     @Query("select s from SaloonService s join s.includedServiceIds part where s.business.id = :businessId and s.active = true and part = :partId order by s.sortOrder, s.id")
     List<SaloonService> findActiveCombosIncluding(@Param("businessId") Long businessId, @Param("partId") Long partId);
+
+    @Query("select s.imageUrl from SaloonService s where s.business.id = :businessId and s.imageUrl is not null")
+    List<String> findImageUrlsByBusinessId(@Param("businessId") Long businessId);
 }

@@ -1,6 +1,7 @@
 package com.bunyaminbanazili.berberrandevusistemi.service;
 
 import com.bunyaminbanazili.berberrandevusistemi.entity.Business;
+import com.bunyaminbanazili.berberrandevusistemi.repository.SaloonServiceRepository;
 import com.bunyaminbanazili.berberrandevusistemi.entity.Staff;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionSynchronization;
@@ -17,9 +18,11 @@ import java.util.Set;
 public class MediaCleanupService {
 
     private final FileStorageService files;
+    private final SaloonServiceRepository serviceRepository;
 
-    public MediaCleanupService(FileStorageService files) {
+    public MediaCleanupService(FileStorageService files, SaloonServiceRepository serviceRepository) {
         this.files = files;
+        this.serviceRepository = serviceRepository;
     }
 
     /**
@@ -59,7 +62,15 @@ public class MediaCleanupService {
             }
         }
 
+        // Hizmet fotoğrafları
         Long businessId = business.getId();
+        if (businessId != null) {
+            List<String> serviceImageUrls = serviceRepository.findImageUrlsByBusinessId(businessId);
+            for (String url : serviceImageUrls) {
+                addIfNotNull(used, url);
+            }
+        }
+
         for (String url : candidates) {
             if (url != null && !used.contains(url)) {
                 afterCommit(() -> files.deleteOwnedByUrl(businessId, url));

@@ -45,6 +45,9 @@ public class SaloonService {
     @Column(name = "included_service_id")
     private Set<Long> includedServiceIds = new HashSet<>();
 
+    @Column(name = "image_url", length = 255)
+    private String imageUrl;
+
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
     public Business getBusiness() { return business; }
@@ -63,4 +66,6 @@ public class SaloonService {
     public void setSortOrder(int sortOrder) { this.sortOrder = sortOrder; }
     public Set<Long> getIncludedServiceIds() { return includedServiceIds; }
     public void setIncludedServiceIds(Set<Long> includedServiceIds) { this.includedServiceIds = includedServiceIds; }
+    public String getImageUrl() { return imageUrl; }
+    public void setImageUrl(String imageUrl) { this.imageUrl = imageUrl; }
 }

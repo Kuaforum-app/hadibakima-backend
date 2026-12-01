@@ -11,6 +11,7 @@ public record ServiceResponse(
         Integer durationMinutes,
         boolean active,
         int sortOrder,
-        List<Long> includesServiceIds
+        List<Long> includesServiceIds,
+        String imageUrl
 ) {
 }

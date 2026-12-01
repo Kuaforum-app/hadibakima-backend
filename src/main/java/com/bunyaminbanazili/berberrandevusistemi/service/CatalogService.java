@@ -14,6 +14,7 @@ import com.bunyaminbanazili.berberrandevusistemi.repository.StaffRepository;
 import com.bunyaminbanazili.berberrandevusistemi.request.ServiceRequest;
 import com.bunyaminbanazili.berberrandevusistemi.response.ServiceResponse;
 import com.bunyaminbanazili.berberrandevusistemi.security.CustomUserDetails;
+import com.bunyaminbanazili.berberrandevusistemi.util.MediaUrlPolicy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -30,13 +31,15 @@ public class CatalogService {
     private final BusinessRepository businessRepository;
     private final StaffRepository staffRepository;
     private final DtoMapper mapper;
+    private final MediaCleanupService mediaCleanup;
 
     public CatalogService(SaloonServiceRepository serviceRepository, BusinessRepository businessRepository,
-                          StaffRepository staffRepository, DtoMapper mapper) {
+                          StaffRepository staffRepository, DtoMapper mapper, MediaCleanupService mediaCleanup) {
         this.serviceRepository = serviceRepository;
         this.businessRepository = businessRepository;
         this.staffRepository = staffRepository;
         this.mapper = mapper;
+        this.mediaCleanup = mediaCleanup;
     }
 
     @Transactional(readOnly = true)
@@ -59,16 +62,20 @@ public class CatalogService {
             if (s.isActive()) {
                 throw new ResourceAlreadyExistsException("Bu isimde bir hizmetiniz zaten var");
             }
-            apply(s, r, name, b.getId());
+            String oldImageUrl = s.getImageUrl();
+            String newImageUrl = apply(s, r, name, b.getId());
             s.setActive(true);
             for (Staff staff : staffRepository.findByBusinessIdAndActiveTrueOrderBySortOrderAscIdAsc(b.getId())) {
                 staff.getServices().add(s);
+            }
+            if (oldImageUrl != null && !oldImageUrl.equals(newImageUrl)) {
+                mediaCleanup.deleteIfUnused(b, List.of(oldImageUrl));
             }
             return mapper.toService(s);
         }
         SaloonService s = new SaloonService();
         s.setBusiness(b);
-        apply(s, r, name, b.getId());
+        String newImageUrl = apply(s, r, name, b.getId());
         SaloonService saved = serviceRepository.save(s);
         for (Staff staff : staffRepository.findByBusinessIdAndActiveTrueOrderBySortOrderAscIdAsc(b.getId())) {
             staff.getServices().add(saved);
@@ -84,7 +91,12 @@ public class CatalogService {
                 && serviceRepository.existsByBusinessIdAndNameIgnoreCase(user.getBusinessId(), name)) {
             throw new ResourceAlreadyExistsException("Bu isimde bir hizmetiniz zaten var");
         }
-        apply(s, r, name, user.getBusinessId());
+        String oldImageUrl = s.getImageUrl();
+        String newImageUrl = apply(s, r, name, user.getBusinessId());
+        serviceRepository.flush();
+        if (oldImageUrl != null && !oldImageUrl.equals(newImageUrl)) {
+            mediaCleanup.deleteIfUnused(s.getBusiness(), List.of(oldImageUrl));
+        }
         return mapper.toService(s);
     }
 
@@ -93,10 +105,17 @@ public class CatalogService {
     public void delete(CustomUserDetails user, Long id) {
         SaloonService s = find(user, id);
         ensureNotInActiveCombo(user.getBusinessId(), s);
+        String oldImageUrl = s.getImageUrl();
         s.setActive(false);
+        if (oldImageUrl != null) {
+            s.setImageUrl(null);
+            serviceRepository.flush();
+            mediaCleanup.deleteIfUnused(s.getBusiness(), List.of(oldImageUrl));
+        }
     }
 
-    private void apply(SaloonService s, ServiceRequest r, String name, Long businessId) {
+    /** İsteği hizmete uygular; hizmetin yeni fotoğraf adresini döndürür (null olabilir). */
+    private String apply(SaloonService s, ServiceRequest r, String name, Long businessId) {
         s.setName(name);
         s.setDescription(r.description());
         s.setPrice(r.price());
@@ -120,6 +139,14 @@ public class CatalogService {
             s.getIncludedServiceIds().clear();
             s.getIncludedServiceIds().addAll(ids);
         }
+        // Fotoğraf: null = değiştirme, boş = kaldır, yeni değer yalnız işletmenin kendi dosyası
+        if (r.imageUrl() != null) {
+            String old = s.getImageUrl();
+            String next = MediaUrlPolicy.requireMedia(businessId, r.imageUrl(), old);
+            s.setImageUrl(next);
+            return next;
+        }
+        return s.getImageUrl();
     }
 
     /** Tek hizmet, içinde olduğu aktif paketler dururken silinemez/pasife alınamaz (paket bozulmasın). */
