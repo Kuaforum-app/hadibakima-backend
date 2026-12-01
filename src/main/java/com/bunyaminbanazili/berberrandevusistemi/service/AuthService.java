@@ -62,6 +62,7 @@ public class AuthService {
     private final LoginAttemptGuard loginAttemptGuard;
     private final SocialTokenVerifier socialVerifier;
     private final AdminTotpService adminTotp;
+    private final com.bunyaminbanazili.berberrandevusistemi.security.RefreshTokenGuard refreshGuard;
     private static final SecureRandom RANDOM = new SecureRandom();
 
     public AuthService(AuthenticationManager authenticationManager, JwtTokenProvider jwtTokenProvider,
@@ -72,8 +73,10 @@ public class AuthService {
                        SaloonServiceRepository saloonServiceRepository,
                        LoginAttemptGuard loginAttemptGuard,
                        SocialTokenVerifier socialVerifier,
-                       AdminTotpService adminTotp) {
+                       AdminTotpService adminTotp,
+                       com.bunyaminbanazili.berberrandevusistemi.security.RefreshTokenGuard refreshGuard) {
         this.adminTotp = adminTotp;
+        this.refreshGuard = refreshGuard;
         this.socialVerifier = socialVerifier;
         this.codes = codes;
         this.staffRepository = staffRepository;
@@ -148,6 +151,9 @@ public class AuthService {
     public AuthResponse refresh(String refreshToken) {
         JwtTokenProvider.TokenInfo info = jwtTokenProvider.validateRefreshAndGetInfo(refreshToken)
                 .orElseThrow(() -> new BadRequestException("Yenileme jetonu geçersiz veya süresi dolmuş; tekrar giriş yapın"));
+        // Döndürme (G-03): jti'siz eski jetonlar kabul edilmez, her jeton bir kez kullanılır
+        JwtTokenProvider.RefreshClaims rc = jwtTokenProvider.refreshClaims(refreshToken)
+                .orElseThrow(() -> new BadRequestException("Yenileme jetonu geçersiz veya süresi dolmuş; tekrar giriş yapın"));
 
         CustomUserDetails user;
         try {
@@ -163,10 +169,14 @@ public class AuthService {
                 || JwtTokenProvider.baskaHesabin(info, user)) {
             throw new BadRequestException("Oturumunuz sonlandırılmış; tekrar giriş yapın");
         }
+        // Aynı jeton ikinci kez gelirse çalınmış sayılır: bu cihazın zinciri (aile) tümden iptal edilir
+        if (refreshGuard.consume(rc.jti(), rc.family(), rc.expiresAt()) != com.bunyaminbanazili.berberrandevusistemi.security.RefreshTokenGuard.Result.OK) {
+            throw new BadRequestException("Oturumunuz sonlandırılmış; tekrar giriş yapın");
+        }
 
         String token = jwtTokenProvider.generateToken(user);
         if (user.isAdmin()) {
-            return new AuthResponse(token, jwtTokenProvider.generateRefreshToken(user), "Bearer",
+            return new AuthResponse(token, jwtTokenProvider.generateRefreshToken(user, rc.family()), "Bearer",
                     jwtTokenProvider.getExpirationMs(), jwtTokenProvider.getRefreshExpirationMs(), user.getRole(),
                     null, null, "Platform Yöneticisi", null, null, null, true, false, true, null, null, false);
         }
@@ -174,11 +184,17 @@ public class AuthService {
         // Uygulama açıldıkça oturum yenilenir: "son görülme" buradan güncel kalır
         staff.setLastSeenAt(LocalDateTime.now(clock));
         Business b = staff.getBusiness();
-        return new AuthResponse(token, jwtTokenProvider.generateRefreshToken(user), "Bearer",
+        return new AuthResponse(token, jwtTokenProvider.generateRefreshToken(user, rc.family()), "Bearer",
                 jwtTokenProvider.getExpirationMs(), jwtTokenProvider.getRefreshExpirationMs(), user.getRole(),
                 staff.getId(), b.getId(), staff.getFullName(), b.getName(), b.getSlug(),
                 b.getSubscriptionEndsAt(), b.isOpenForBooking(LocalDate.now(clock)), b.isTrial(),
                 staff.isEmailVerified(), b.isPublished(), computeSetupCompleted(b), b.getProfileHintDismissedAt() != null);
+    }
+
+    /** Çıkış: yenileme jetonunun zinciri iptal edilir. Jeton bozuk/eskiyse sessizce geçilir (çıkış her zaman başarılı). */
+    public void logout(String refreshToken) {
+        jwtTokenProvider.refreshClaims(refreshToken)
+                .ifPresent(rc -> refreshGuard.revoke(rc.jti(), rc.family(), rc.expiresAt()));
     }
 
     /** Mobil uygulamadan "İşletme hesabıyla kaydol": işletme + sahip hesabı açılır, deneme süresi başlar, giriş yapılmış döner. */

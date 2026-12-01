@@ -65,6 +65,13 @@ public class AuthController {
         return authService.refresh(request.refreshToken());
     }
 
+    /** Çıkış: bu cihazın yenileme jetonu zinciri sunucuda iptal edilir. Yanıt her zaman 204. */
+    @PostMapping("/logout")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void logout(@Valid @RequestBody RefreshRequest request) {
+        authService.logout(request.refreshToken());
+    }
+
     /** Mobil uygulamada "İşletme hesabıyla kaydol". Başarılıysa direkt giriş yapılmış token döner. */
     @PostMapping("/register-business")
     @ResponseStatus(HttpStatus.CREATED)

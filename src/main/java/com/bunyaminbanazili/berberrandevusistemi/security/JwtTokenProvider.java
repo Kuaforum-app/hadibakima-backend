@@ -1,5 +1,6 @@
 package com.bunyaminbanazili.berberrandevusistemi.security;
 
+import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.io.Decoders;
@@ -10,6 +11,7 @@ import org.springframework.stereotype.Component;
 import javax.crypto.SecretKey;
 import java.util.Date;
 import java.util.Optional;
+import java.util.UUID;
 
 @Component
 public class JwtTokenProvider {
@@ -18,6 +20,8 @@ public class JwtTokenProvider {
     private static final String TYPE_CLAIM = "typ";
     private static final String TYPE_ACCESS = "access";
     private static final String TYPE_REFRESH = "refresh";
+    /** Yenileme jetonu aile kimliği talebi. */
+    private static final String FAMILY_CLAIM = "fam";
 
     private final SecretKey key;
     private final long expirationMs;
@@ -32,7 +36,7 @@ public class JwtTokenProvider {
     }
 
     public String generateToken(CustomUserDetails user) {
-        return build(user, expirationMs, TYPE_ACCESS);
+        return build(user, expirationMs, TYPE_ACCESS, null, null);
     }
 
     /**
@@ -41,10 +45,18 @@ public class JwtTokenProvider {
      * çalınmış bir yenileme jetonu korumalı uçlarda doğrudan kullanılamaz.
      */
     public String generateRefreshToken(CustomUserDetails user) {
-        return build(user, refreshExpirationMs, TYPE_REFRESH);
+        return generateRefreshToken(user, UUID.randomUUID().toString());
     }
 
-    private String build(CustomUserDetails user, long ttlMs, String type) {
+    /**
+     * Belirli bir aile kimliğiyle yenileme jetonu üretir (token zinciri devam ettirilirken kullanılır).
+     */
+    public String generateRefreshToken(CustomUserDetails user, String family) {
+        String jti = UUID.randomUUID().toString();
+        return build(user, refreshExpirationMs, TYPE_REFRESH, jti, family);
+    }
+
+    private String build(CustomUserDetails user, long ttlMs, String type, String jti, String family) {
         Date now = new Date();
         var builder = Jwts.builder()
                 .subject(user.getUsername())
@@ -52,6 +64,12 @@ public class JwtTokenProvider {
                 .claim(TYPE_CLAIM, type)
                 .issuedAt(now)
                 .expiration(new Date(now.getTime() + ttlMs));
+        if (jti != null) {
+            builder.id(jti);
+        }
+        if (family != null) {
+            builder.claim(FAMILY_CLAIM, family);
+        }
         if (user.getStaffId() != null) builder.claim("staffId", user.getStaffId());
         if (user.getBusinessId() != null) builder.claim("businessId", user.getBusinessId());
         return builder.signWith(key).compact();
@@ -132,5 +150,27 @@ public class JwtTokenProvider {
      */
     public static boolean baskaHesabin(TokenInfo info, CustomUserDetails user) {
         return !java.util.Objects.equals(info.staffId(), user.getStaffId());
+    }
+
+    /**
+     * Yenileme jetonundaki jti, family ve son kullanma anını döner.
+     * İmza doğrulanır, typ refresh değilse veya jti/family boşsa boş döner (eski jetonlar reddedilir).
+     */
+    public Optional<RefreshClaims> refreshClaims(String token) {
+        try {
+            var claims = Jwts.parser().verifyWith(key).build().parseSignedClaims(token).getPayload();
+            if (!TYPE_REFRESH.equals(claims.get(TYPE_CLAIM, String.class))) return Optional.empty();
+            String jti = claims.getId();
+            String family = claims.get(FAMILY_CLAIM, String.class);
+            if (jti == null || jti.isBlank() || family == null || family.isBlank()) return Optional.empty();
+            java.time.Instant expiresAt = claims.getExpiration().toInstant();
+            return Optional.of(new RefreshClaims(jti, family, expiresAt));
+        } catch (JwtException | IllegalArgumentException e) {
+            return Optional.empty();
+        }
+    }
+
+    /** Yenileme jetonu talepleri: jti, family, expiresAt. */
+    public record RefreshClaims(String jti, String family, java.time.Instant expiresAt) {
     }
 }
