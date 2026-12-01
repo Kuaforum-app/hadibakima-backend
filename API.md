@@ -47,7 +47,7 @@ Türkiye cep → `5531804187` (eski `0553…`, `553…`, `+90…` hepsi kabul), 
 Müşteriye SMS gönderilmez; müşteri randevusunun durumunu yönetim linkinden (`/r/{token}`) takip eder.
 
 ### Hız sınırı (`429`)
-IP başına: giriş 5 dakikada 10, kayıt saatte 5, şifre sıfırlama 15 dakikada 5, doğrulama kodu 15 dakikada 10, randevu isteği saatte 60, iptal/öneri yanıtı saatte 60, müşteri sayfası okuma dakikada 300, jeton yenileme (`/api/auth/refresh`) saatte 60, dosya yükleme (tüm yükleme uçları birlikte) saatte 60. İstemci 429'u oturum sonu saymamalı. Ayrıca işletme başına saatte en fazla 30 randevu isteği (`app.max-requests-per-business-hour`); aşılırsa `429` "Bu işletme şu anda çok fazla randevu isteği alıyor…". Şifre değiştirme ve hesap silme IP başına 15 dakikada 5. Aşılırsa `429` + `Retry-After` (saniye) başlığı ve standart hata gövdesi: `{ "code": 429, "message": "Çok fazla deneme yaptınız…" }`. Değerler `app.rate-limit.*` ayarlarındadır.
+IP başına: giriş 5 dakikada 10, kayıt saatte 5, şifre sıfırlama 15 dakikada 5, doğrulama kodu 15 dakikada 10, randevu isteği saatte 60, iptal/öneri yanıtı saatte 60, müşteri sayfası okuma dakikada 300, jeton yenileme (`/api/auth/refresh`) saatte 60, dosya yükleme (tüm yükleme uçları birlikte) saatte 60. İstemci 429'u oturum sonu saymamalı. Ayrıca işletme başına saatte en fazla 30 randevu isteği (`app.max-requests-per-business-hour`); aşılırsa `429` "Bu işletme şu anda çok fazla randevu isteği alıyor…". Şifre değiştirme ve hesap silme IP başına 15 dakikada 5. Aşılırsa `429` + `Retry-After` (saniye) başlığı ve standart hata gövdesi: `{ "code": 429, "message": "Çok fazla deneme yaptınız…" }`. Değerler `app.rate-limit.*` ayarlarındadır. IPv6 adresleri /64 bloğuna göre sayılır (aynı ev/telefon hattı tek IP sayılır).
 
 **Süre kuralları:** online istekler 30 dakikalık aralıklarla alınır (09:00, 09:30, …), ama bir saatin listelenmesi için arkasında **en az 1 saat** boşluk olmalı; bekleyen istek 1 saatlik tutulur (15 Kasım, M8). Randevu süresi en az 30 dk, en fazla 8 saattir ve **berber belirler** (onaylarken veya manuel eklerken). Hizmetlerdeki `durationMinutes` sadece tahmindir, onay ekranında öneri olarak kullanılır.
 
@@ -124,7 +124,7 @@ Hatalar: `409` saat doldu (listeyi yenileyin) / aynı numarayla 3 aktif istek-ra
 **PWA ipucu:** `manageToken`'ı `localStorage`'a kaydedin; "Randevularım" ekranı bunlarla çalışır. Randevu linki olarak `{PUBLIC_BASE_URL}/r/{manageToken}` kullanılabilir (WhatsApp'tan paylaşma vb.).
 
 ### `GET /api/public/appointments/{token}`
-Randevu özeti (yukarıdaki biçim). Müşteri bu sayfayı açıp durumu takip eder: `PENDING` → bekliyor, `CONFIRMED` → kesin saat, `REJECTED` → uygun değil + `rejectReason`.
+Randevu özeti (yukarıdaki biçim). Müşteri bu sayfayı açıp durumu takip eder: `PENDING` → bekliyor, `CONFIRMED` → kesin saat, `REJECTED` → uygun değil + `rejectReason`. **Link süresi:** randevu bitiminden 30 gün sonra bu uç `404` "Randevu bulunamadı" döner (PWA "link süresi dolmuş, işletmeden yeni randevu alın" diyebilir).
 
 **"Başka saat seç" (11 Kasım, T10):** yanıtta `serviceIds` (isteğin hizmetleri), `staffId` (müşteri personel seçtiyse; "fark etmez"de `null`) ve `rebookPath` var. `rebookPath` biçimi `/b/{slug}?s=1,2&p=3`: `s` hizmet kimlikleri (virgülle), `p` personel. `REJECTED` ya da `CANCELED` durumunda "Başka saat seç" düğmesi bu yola gitmeli; PWA `/b/{slug}` sayfasında `s`/`p` varsa hizmetleri ve personeli seçip **doğrudan gün/saat adımını** açmalı. Parametreleri okumayan eski PWA'da yalnız işletme sayfası açılır.
 

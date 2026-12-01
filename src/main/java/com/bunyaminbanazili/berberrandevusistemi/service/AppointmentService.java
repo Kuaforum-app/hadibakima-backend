@@ -505,9 +505,16 @@ public class AppointmentService {
         return a;
     }
 
+    /** Randevu linki, randevu bitiminden bu kadar gün sonra açılmaz (eski WhatsApp/tarayıcı geçmişi). */
+    public static final int MANAGE_LINK_DAYS_AFTER_END = 30;
+
     private Appointment findByToken(String token) {
-        return appointmentRepository.findByManageToken(token)
+        Appointment a = appointmentRepository.findByManageToken(token)
                 .orElseThrow(() -> new ResourceNotFoundException("Randevu bulunamadı"));
+        if (a.getEndTime().plusDays(MANAGE_LINK_DAYS_AFTER_END).isBefore(LocalDateTime.now(clock))) {
+            throw new ResourceNotFoundException("Randevu bulunamadı");
+        }
+        return a;
     }
 
     /** Müşteriye açık işletme: sahibi e-postasını doğrulamamışsa yokmuş gibi davranılır. */

@@ -90,7 +90,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
         for (Bucket b : buckets) {
             if (!b.matches().test(request)) continue;
             // server.forward-headers-strategy=native ile vekil arkasında da gerçek istemci IP'sidir
-            RateLimiter.Decision d = limiter.check(b.name() + "|" + request.getRemoteAddr(), b.rule());
+            RateLimiter.Decision d = limiter.check(b.name() + "|" + clientKey(request.getRemoteAddr()), b.rule());
             if (!d.allowed()) {
                 response.setStatus(429);
                 response.setHeader("Retry-After", String.valueOf(d.retryAfterSeconds()));
@@ -102,5 +102,22 @@ public class RateLimitFilter extends OncePerRequestFilter {
             break; // her istek tek kovaya sayılır (ilk eşleşen)
         }
         chain.doFilter(request, response);
+    }
+
+    /**
+     * IPv4: adresin kendisi. IPv6: ilk 64 bit (/64 blok); tek kullanıcı genelde bütün bloğa sahip
+     * olduğu için adres değiştirerek sınırı aşamasın. Adres zaten sayısal olduğundan DNS sorgusu yapılmaz.
+     */
+    public static String clientKey(String addr) {
+        if (addr == null || addr.indexOf(':') < 0) return addr;
+        try {
+            byte[] b = java.net.InetAddress.getByName(addr).getAddress();
+            if (b.length != 16) return addr;
+            StringBuilder sb = new StringBuilder("v6:");
+            for (int i = 0; i < 8; i++) sb.append(String.format("%02x", b[i]));
+            return sb.toString();
+        } catch (java.net.UnknownHostException e) {
+            return addr;
+        }
     }
 }
