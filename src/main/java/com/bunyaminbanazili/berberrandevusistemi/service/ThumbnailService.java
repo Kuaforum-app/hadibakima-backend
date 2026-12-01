@@ -6,6 +6,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 import javax.imageio.ImageIO;
+import javax.imageio.ImageReadParam;
 import javax.imageio.ImageReader;
 import javax.imageio.stream.ImageInputStream;
 import java.awt.Graphics2D;
@@ -15,6 +16,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.Set;
+import java.util.concurrent.Semaphore;
+import java.util.concurrent.TimeUnit;
 
 /**
  * Yüklenen fotoğrafların küçük kopyalarını üretir (mobil veri tasarrufu).
@@ -44,33 +47,68 @@ public class ThumbnailService {
     private static final int MAX_SIDE = 12_000;
 
     private final Path root;
+    private final Semaphore permits = new Semaphore(2);
 
     public ThumbnailService(AppProperties props) {
         this.root = Paths.get(props.uploadDir()).toAbsolutePath().normalize();
     }
 
-    /** Görselin piksel boyutu sınırlar içinde mi? Yalnız başlık okunur, görsel çözülmez. */
-    private static boolean withinPixelLimit(Path file) {
+    /**
+     * Görselin piksel boyutlarını (genişlik, yükseklik) döner; yalnız başlık okunur, görsel çözülmez.
+     * Sınırlar aşıldığında veya okunamadığında null döner.
+     */
+    private static int[] dimensions(Path file) {
         try (ImageInputStream in = ImageIO.createImageInputStream(file.toFile())) {
-            if (in == null) return false;
+            if (in == null) return null;
             var readers = ImageIO.getImageReaders(in);
-            if (!readers.hasNext()) return false;
+            if (!readers.hasNext()) return null;
             ImageReader reader = readers.next();
             try {
                 reader.setInput(in, true, true);
-                int w = reader.getWidth(0), h = reader.getHeight(0);
-                return w > 0 && h > 0 && w <= MAX_SIDE && h <= MAX_SIDE && (long) w * h <= MAX_PIXELS;
+                int w = reader.getWidth(0);
+                int h = reader.getHeight(0);
+                if (w <= 0 || h <= 0 || w > MAX_SIDE || h > MAX_SIDE || (long) w * h > MAX_PIXELS) {
+                    return null;
+                }
+                return new int[]{w, h};
             } finally {
                 reader.dispose();
             }
         } catch (Exception e) {
-            return false;
+            return null;
         }
     }
 
     /** İstenen genişlik beyaz listede mi? Değilse istek reddedilir (CPU tüketimini sınırlar). */
     public static boolean allowed(int width) {
         return ALLOWED_WIDTHS.contains(width);
+    }
+
+    /**
+     * Hedef genişlik için alt örneklemeli okuma yapar; tam çözünürlükte görsel belleğe yüklenmez.
+     * @param file kaynak dosya
+     * @param targetWidth istenen hedef genişlik
+     * @return alt örneklemeli BufferedImage; okuyucu yoksa null
+     */
+    private static BufferedImage readSubsampled(Path file, int targetWidth) {
+        try (ImageInputStream in = ImageIO.createImageInputStream(file.toFile())) {
+            if (in == null) return null;
+            var readers = ImageIO.getImageReaders(in);
+            if (!readers.hasNext()) return null;
+            ImageReader reader = readers.next();
+            try {
+                reader.setInput(in, true, true);
+                int w = reader.getWidth(0);
+                int step = Math.max(1, w / (targetWidth * 2));
+                ImageReadParam param = reader.getDefaultReadParam();
+                param.setSourceSubsampling(step, step, 0, 0);
+                return reader.read(0, param);
+            } finally {
+                reader.dispose();
+            }
+        } catch (Exception e) {
+            return null;
+        }
     }
 
     /**
@@ -94,17 +132,24 @@ public class ThumbnailService {
         Path target = dir.resolve(base + "-" + width + "." + (ext.equals("png") ? "png" : "jpg"));
         if (Files.isRegularFile(target)) return target;
 
+        boolean acquired = false;
         try {
-            // Boyut, görsel belleğe AÇILMADAN okunur: küçük dosya boyutlu ama dev pikselli bir görsel
-            // sunucunun belleğini tüketemesin (OutOfMemoryError aşağıdaki catch'e de düşmez).
-            if (!withinPixelLimit(original)) {
+            acquired = permits.tryAcquire(3, TimeUnit.SECONDS);
+            if (!acquired) {
+                log.debug("Küçük kopya üretimi bekleme süresi doldu: {}", relativePath);
+                return null;
+            }
+
+            int[] dims = dimensions(original);
+            if (dims == null) {
                 log.warn("Küçük kopya üretilmedi, görsel çok büyük ya da okunamadı: {}", relativePath);
                 return null;
             }
-            BufferedImage src = ImageIO.read(original.toFile());
+            int srcWidth = dims[0];
+            if (srcWidth <= width) return original;
+
+            BufferedImage src = readSubsampled(original, width);
             if (src == null) return null;
-            // Zaten küçükse büyütme: küçük kopya anlamsız olur.
-            if (src.getWidth() <= width) return original;
 
             int h = Math.max(1, (int) Math.round(src.getHeight() * (width / (double) src.getWidth())));
             BufferedImage out = new BufferedImage(width, h, BufferedImage.TYPE_INT_RGB);
@@ -123,10 +168,20 @@ public class ThumbnailService {
             String format = ext.equals("png") ? "png" : "jpg";
             ImageIO.write(out, format, target.toFile());
             return Files.isRegularFile(target) ? target : null;
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return null;
+        } catch (OutOfMemoryError e) {
+            log.warn("Küçük kopya üretimi sırasında bellek yetersiz: {}", relativePath, e);
+            return null;
         } catch (Exception e) {
             // Bozuk/okunamayan görsel veya eklentisiz tür: sessizce özgün dosyaya düşülür.
             log.debug("Küçük kopya üretilemedi ({}): {}", relativePath, e.getMessage());
             return null;
+        } finally {
+            if (acquired) {
+                permits.release();
+            }
         }
     }
 }

@@ -20,4 +20,9 @@ public interface AccountCodeRepository extends JpaRepository<AccountCode, Long> 
     @Modifying
     @Query("update AccountCode c set c.usedAt = :now where c.staff.id = :staffId and c.purpose = :purpose and c.usedAt is null")
     int invalidateAll(@Param("staffId") Long staffId, @Param("purpose") CodePurpose purpose, @Param("now") LocalDateTime now);
+
+    long countByStaffIdAndPurposeAndCreatedAtAfter(Long staffId, CodePurpose purpose, LocalDateTime after);
+
+    @Query("select coalesce(sum(c.attempts), 0) from AccountCode c where c.staff.id = :staffId and c.purpose = :purpose and c.createdAt > :after")
+    long sumAttemptsSince(@Param("staffId") Long staffId, @Param("purpose") CodePurpose purpose, @Param("after") LocalDateTime after);
 }

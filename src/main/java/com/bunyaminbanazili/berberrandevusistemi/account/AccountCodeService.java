@@ -16,7 +16,14 @@ import java.time.LocalDateTime;
 
 /**
  * 6 haneli tek kullanımlık kodlar: üretir, e-postayla gönderir, doğrular.
- * Kurallar: yeni kod eskisini geçersiz kılar; 5 yanlış denemede kod yanar; aynı amaçla en fazla dakikada bir kod.
+ * Kurallar:
+ * <ul>
+ *   <li>Yeni kod eskisini geçersiz kılar.</li>
+ *   <li>5 yanlış denemede kod yanar ({@link #MAX_ATTEMPTS}).</li>
+ *   <li>Aynı amaçla en fazla dakikada bir kod ({@link #RESEND_COOLDOWN}).</li>
+ *   <li>Hesap başına günde en fazla 5 kod ({@link #MAX_CODES_PER_DAY}).</li>
+ *   <li>Hesap başına günde en fazla 10 hatalı deneme ({@link #MAX_WRONG_PER_DAY}); aşıldığında 24 saat kilitlenir.</li>
+ * </ul>
  * Çağıran metodun işlemi (transaction) içinde çalışır.
  */
 @Service
@@ -24,6 +31,8 @@ public class AccountCodeService {
 
     public static final int MAX_ATTEMPTS = 5;
     public static final Duration RESEND_COOLDOWN = Duration.ofSeconds(60);
+    public static final int MAX_CODES_PER_DAY = 5;
+    public static final int MAX_WRONG_PER_DAY = 10;
 
     private static final SecureRandom RANDOM = new SecureRandom();
 
@@ -42,8 +51,13 @@ public class AccountCodeService {
 
     /** Son koddan bu yana bekleme süresi doldu mu (aynı adrese art arda e-posta yağmasın). */
     public boolean canIssue(Staff staff, CodePurpose purpose) {
+        LocalDateTime now = now();
+        // Günlük kod sınırı
+        if (codes.countByStaffIdAndPurposeAndCreatedAtAfter(staff.getId(), purpose, now.minusHours(24)) >= MAX_CODES_PER_DAY) {
+            return false;
+        }
         return codes.findFirstByStaffIdAndPurposeOrderByCreatedAtDesc(staff.getId(), purpose)
-                .map(c -> !c.getCreatedAt().plus(RESEND_COOLDOWN).isAfter(now()))
+                .map(c -> !c.getCreatedAt().plus(RESEND_COOLDOWN).isAfter(now))
                 .orElse(true);
     }
 
@@ -75,10 +89,15 @@ public class AccountCodeService {
      * Yanlış deneme {@link #consume} ile aynı sayaca yazılır; 5 yanlışta kod yanar.
      */
     public AccountCode check(Staff staff, CodePurpose purpose, String code) {
+        LocalDateTime now = now();
+        // Günlük hatalı deneme sınırı - kod aranmadan önce kontrol edilir
+        if (codes.sumAttemptsSince(staff.getId(), purpose, now.minusHours(24)) >= MAX_WRONG_PER_DAY) {
+            throw new BadRequestException("Çok fazla hatalı deneme yapıldı. 24 saat sonra tekrar deneyin.");
+        }
+
         String invalid = "Kod hatalı veya süresi dolmuş. Yeni kod isteyebilirsiniz.";
         AccountCode c = codes.findFirstByStaffIdAndPurposeAndUsedAtIsNullOrderByCreatedAtDesc(staff.getId(), purpose)
                 .orElseThrow(() -> new BadRequestException(invalid));
-        LocalDateTime now = now();
         if (c.getExpiresAt().isBefore(now) || c.getAttempts() >= MAX_ATTEMPTS) {
             c.setUsedAt(now);
             throw new BadRequestException(invalid);

@@ -45,6 +45,7 @@ public class StaffService {
     private final StaffDepartureService departure;
     /** Saat kaynağı enjekte edilir: testte sabitlenebilsin (CredentialsChangedAt hesabı dahil). */
     private final Clock clock;
+    private final MediaCleanupService mediaCleanup;
 
     private static final int MAX_PORTFOLIO = 60;
     private static final int MAX_CERTIFICATES = 20;
@@ -52,7 +53,7 @@ public class StaffService {
     public StaffService(StaffRepository staffRepository, BusinessRepository businessRepository,
                         SaloonServiceRepository serviceRepository, PanelAccess access, DtoMapper mapper,
                         PasswordEncoder passwordEncoder, AppProperties props, FileStorageService fileStorageService,
-                        Clock clock, StaffDepartureService departure) {
+                        Clock clock, StaffDepartureService departure, MediaCleanupService mediaCleanup) {
         this.departure = departure;
         this.fileStorageService = fileStorageService;
         this.clock = clock;
@@ -63,6 +64,7 @@ public class StaffService {
         this.mapper = mapper;
         this.passwordEncoder = passwordEncoder;
         this.props = props;
+        this.mediaCleanup = mediaCleanup;
     }
 
     // ---------- Berberin kendisi ----------
@@ -75,6 +77,10 @@ public class StaffService {
     @Transactional
     public StaffProfileResponse updateMe(CustomUserDetails user, UpdateMyProfileRequest r) {
         Staff s = access.currentStaff(user);
+        List<String> before = new ArrayList<>();
+        before.add(s.getAvatarUrl());
+        before.addAll(s.getPortfolioImages());
+
         if (r.fullName() != null && !r.fullName().isBlank()) s.setFullName(r.fullName().trim());
         if (r.phoneNumber() != null) s.setPhoneNumber(r.phoneNumber().isBlank() ? null : r.phoneNumber().trim());
         if (r.title() != null) s.setTitle(r.title());
@@ -94,6 +100,8 @@ public class StaffService {
         }
         applyHours(s, r.workStartTime(), r.workEndTime(), r.useBusinessHours());
         if (r.offDays() != null) s.setOffDays(BusinessService.validateDays(r.offDays()));
+
+        mediaCleanup.deleteIfUnused(s.getBusiness(), before);
         return mapper.toStaffProfile(s);
     }
 
@@ -127,6 +135,7 @@ public class StaffService {
     public StaffProfileResponse removePortfolio(CustomUserDetails user, String url) {
         Staff s = access.currentStaff(user);
         if (!s.getPortfolioImages().remove(url)) throw new ResourceNotFoundException("Fotoğraf bulunamadı");
+        mediaCleanup.deleteIfUnused(s.getBusiness(), List.of(url));
         return mapper.toStaffProfile(s);
     }
 
@@ -188,7 +197,7 @@ public class StaffService {
     /** Yeni berber hesabı (sahip veya çalışan). E-posta tüm platformda benzersizdir. */
     public Staff newStaff(Business b, String fullName, String email, String password, String phone, StaffRole role) {
         String normalized = email.trim().toLowerCase(Locale.ROOT);
-        if (props.admin().isAdminEmail(normalized) ||staffRepository.existsByEmailIgnoreCase(normalized)) {
+        if (props.admin().isAdminEmail(normalized) || staffRepository.existsByEmailIgnoreCase(normalized)) {
             throw new ResourceAlreadyExistsException("Bu e-posta adresi zaten kullanılıyor");
         }
         Staff s = new Staff();

@@ -40,13 +40,15 @@ public class BusinessService {
     private final Clock clock;
     private final AdminAuditService auditService;
     private final NotificationService notifications;
+    private final MediaCleanupService mediaCleanup;
 
     private static final int MAX_IMAGES = 60;
     private static final int MAX_VIDEOS = 20;
 
     public BusinessService(BusinessRepository businessRepository, DtoMapper mapper, QrCodeService qrCodeService,
                            FileStorageService fileStorageService, Clock clock,
-                           AdminAuditService auditService, NotificationService notifications) {
+                           AdminAuditService auditService, NotificationService notifications,
+                           MediaCleanupService mediaCleanup) {
         this.businessRepository = businessRepository;
         this.mapper = mapper;
         this.qrCodeService = qrCodeService;
@@ -54,6 +56,7 @@ public class BusinessService {
         this.clock = clock;
         this.auditService = auditService;
         this.notifications = notifications;
+        this.mediaCleanup = mediaCleanup;
     }
 
     @Transactional(readOnly = true)
@@ -206,6 +209,12 @@ public class BusinessService {
     // ---------- Private yardımcı metotlar ----------
 
     private void apply(Business b, UpdateBusinessRequest r) {
+        List<String> before = new ArrayList<>();
+        before.add(b.getAvatarUrl());
+        before.add(b.getCoverImageUrl());
+        before.addAll(b.getGalleryImages());
+        before.addAll(b.getVideos());
+
         if (r.name() != null) b.setName(r.name().trim());
         // Kısa ad kalıcıdır: basılı QR kodlar ve paylaşılan linkler bu adrese gider (11 Kasım kararı).
         // Aynı değer gönderilirse sorun yok; farklıysa reddedilir.
@@ -236,6 +245,8 @@ public class BusinessService {
         b.setWorkStartTime(start);
         b.setWorkEndTime(end);
         if (r.closedDays() != null) b.setClosedDays(validateDays(r.closedDays()));
+
+        mediaCleanup.deleteIfUnused(b, before);
     }
 
     private void addFiles(Business b, List<MultipartFile> files) {
@@ -255,12 +266,7 @@ public class BusinessService {
     private void removeFile(Business b, String url) {
         boolean removed = b.getGalleryImages().remove(url) | b.getVideos().remove(url);
         if (!removed) throw new ResourceNotFoundException("Medya bulunamadı");
-        // Dosya diskte kalmasın (yükle-kaldır döngüsüyle disk doldurulmasın). Profil ya da kapak olarak
-        // hâlâ kullanılıyorsa silinmez; silme, kayıt kesinleştikten sonra yapılır.
-        if (!url.equals(b.getAvatarUrl()) && !url.equals(b.getCoverImageUrl())) {
-            Long businessId = b.getId();
-            afterCommit(() -> fileStorageService.deleteOwnedByUrl(businessId, url));
-        }
+        mediaCleanup.deleteIfUnused(b, List.of(url));
     }
 
     public static Set<Integer> validateDays(Set<Integer> days) {
@@ -268,19 +274,6 @@ public class BusinessService {
             if (d == null || d < 1 || d > 7) throw new BadRequestException("Gün değerleri 1 (Pzt) ile 7 (Paz) arasında olmalı");
         }
         return new HashSet<>(days);
-    }
-
-    private static void afterCommit(Runnable task) {
-        if (TransactionSynchronizationManager.isSynchronizationActive()) {
-            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-                @Override
-                public void afterCommit() {
-                    task.run();
-                }
-            });
-        } else {
-            task.run();
-        }
     }
 
     private Business find(CustomUserDetails user) {
