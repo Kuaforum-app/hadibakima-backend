@@ -59,6 +59,7 @@ public class AppointmentService {
     private final AppProperties props;
     private final Clock clock;
     private final NotificationService notifications;
+    private final BookingFloodGuard floodGuard;
 
     public AppointmentService(AppointmentRepository appointmentRepository,
                               BusinessRepository businessRepository,
@@ -69,7 +70,9 @@ public class AppointmentService {
                               DtoMapper mapper,
                               AppProperties props,
                               Clock clock,
-                              NotificationService notifications) {
+                              NotificationService notifications,
+                              BookingFloodGuard floodGuard) {
+        this.floodGuard = floodGuard;
         this.appointmentRepository = appointmentRepository;
         this.businessRepository = businessRepository;
         this.staffRepository = staffRepository;
@@ -146,6 +149,8 @@ public class AppointmentService {
         if (active >= props.maxActiveBookingsPerPhone()) {
             throw new ConflictException("Bu numarayla zaten " + active + " aktif randevunuz var");
         }
+        // İşletmeye saatlik istek üst sınırı: rastgele numaralarla bildirim seli olmasın
+        floodGuard.check(b.getId());
 
         List<SaloonService> services = resolveServices(b, req.serviceIds());
         int minutes = requestMinutes(services);

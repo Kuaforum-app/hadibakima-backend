@@ -62,7 +62,7 @@ public class LoginAttemptGuard {
             long remainingMillis = ipRecord.lockedUntil - now;
             long minutes = (remainingMillis + 59_999L) / 60_000L;
             if (minutes < 1) minutes = 1;
-            throw new TooManyRequestsException("Çok fazla hatalı giriş denemesi. " + minutes + " dakika sonra tekrar dene.");
+            throw new TooManyRequestsException("Çok fazla hatalı giriş denemesi. " + minutes + " dakika sonra tekrar dene ya da \"Şifremi unuttum\" ile şifreni yenileyip hemen gir.");
         }
 
         // Global (sadece e-posta) kilit kontrolü
@@ -72,7 +72,7 @@ public class LoginAttemptGuard {
             long remainingMillis = globalRecord.lockedUntil - now;
             long minutes = (remainingMillis + 59_999L) / 60_000L;
             if (minutes < 1) minutes = 1;
-            throw new TooManyRequestsException("Çok fazla hatalı giriş denemesi. " + minutes + " dakika sonra tekrar dene.");
+            throw new TooManyRequestsException("Çok fazla hatalı giriş denemesi. " + minutes + " dakika sonra tekrar dene ya da \"Şifremi unuttum\" ile şifreni yenileyip hemen gir.");
         }
 
         // Süresi dolmuş kilitleri temizle

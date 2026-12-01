@@ -1,6 +1,7 @@
 package com.bunyaminbanazili.berberrandevusistemi.request;
 
 import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Size;
 
@@ -11,7 +12,7 @@ import java.util.Set;
 /** Berberin kendi profilini güncellemesi. Boş (null) gönderilen alanlar değişmez. */
 public record UpdateMyProfileRequest(
         @Size(max = 80) String fullName,
-        String phoneNumber,
+        @Size(max = 20, message = "Telefon en fazla 20 karakter olabilir") @Pattern(regexp = "^[0-9 +()-]*$", message = "Telefon yalnız rakam, boşluk ve + ( ) - içerebilir") String phoneNumber,
         @Size(max = 80) String title,
         @Size(max = 2000) String bio,
         String avatarUrl,

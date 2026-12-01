@@ -7,6 +7,8 @@ import com.bunyaminbanazili.berberrandevusistemi.exception.TooManyRequestsExcept
 import com.bunyaminbanazili.berberrandevusistemi.repository.SaloonServiceRepository;
 import com.bunyaminbanazili.berberrandevusistemi.repository.StaffRepository;
 import com.bunyaminbanazili.berberrandevusistemi.request.ResetPasswordRequest;
+import com.bunyaminbanazili.berberrandevusistemi.security.AdminTotpService;
+import com.bunyaminbanazili.berberrandevusistemi.exception.TotpRequiredException;
 import com.bunyaminbanazili.berberrandevusistemi.request.VerifyResetCodeRequest;
 import com.bunyaminbanazili.berberrandevusistemi.entity.Staff;
 import com.bunyaminbanazili.berberrandevusistemi.exception.BadRequestException;
@@ -59,6 +61,7 @@ public class AuthService {
     private final SaloonServiceRepository saloonServiceRepository;
     private final LoginAttemptGuard loginAttemptGuard;
     private final SocialTokenVerifier socialVerifier;
+    private final AdminTotpService adminTotp;
     private static final SecureRandom RANDOM = new SecureRandom();
 
     public AuthService(AuthenticationManager authenticationManager, JwtTokenProvider jwtTokenProvider,
@@ -68,7 +71,9 @@ public class AuthService {
                        CustomUserDetailsService userDetailsService,
                        SaloonServiceRepository saloonServiceRepository,
                        LoginAttemptGuard loginAttemptGuard,
-                       SocialTokenVerifier socialVerifier) {
+                       SocialTokenVerifier socialVerifier,
+                       AdminTotpService adminTotp) {
+        this.adminTotp = adminTotp;
         this.socialVerifier = socialVerifier;
         this.codes = codes;
         this.staffRepository = staffRepository;
@@ -102,8 +107,14 @@ public class AuthService {
         try {
             Authentication auth = authenticationManager.authenticate(
                     new UsernamePasswordAuthenticationToken(email, r.password()));
-            loginAttemptGuard.recordSuccess(email, clientIp);
             CustomUserDetails user = (CustomUserDetails) auth.getPrincipal();
+            // Yönetici: ADMIN_TOTP_SECRET verildiyse şifreye ek olarak doğrulama uygulamasındaki 6 haneli kod
+            if (user.isAdmin() && !adminTotp.verify(r.totpCode())) {
+                loginAttemptGuard.recordFailure(email, clientIp);
+                throw new TotpRequiredException(r.totpCode() == null || r.totpCode().isBlank()
+                        ? "Doğrulama uygulamasındaki 6 haneli kodu girin" : "Doğrulama kodu hatalı");
+            }
+            loginAttemptGuard.recordSuccess(email, clientIp);
             String token = jwtTokenProvider.generateToken(user);
 
             if (user.isAdmin()) {

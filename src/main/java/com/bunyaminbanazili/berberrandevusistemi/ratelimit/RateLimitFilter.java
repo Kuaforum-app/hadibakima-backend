@@ -52,6 +52,8 @@ public class RateLimitFilter extends OncePerRequestFilter {
                 r.booking(), "Kısa sürede çok fazla randevu isteği gönderildi. Lütfen daha sonra tekrar deneyin.");
         add("cancel", req -> isPost(req) && req.getRequestURI().matches("/api/public/appointments/[^/]+/(cancel|proposal/(accept|decline))"), r.cancel(), wait);
         add("refresh", post("/api/auth/refresh"), r.upload(), wait);
+        // Çalınmış jetonla mevcut şifre denenmesin: şifre isteyen oturumlu uçlar (sıfırlama ile aynı sınır)
+        add("password", post("/api/auth/change-password").or(post("/api/panel/me/delete-account")), r.passwordReset(), wait);
         // Disk doldurma freni: tüm yükleme uçları (panel tek dosya, portfolyo, sahip ve yönetici medyası)
         add("upload", req -> isPost(req) && (req.getRequestURI().equals("/api/panel/uploads")
                         || req.getRequestURI().equals("/api/panel/me/portfolio")

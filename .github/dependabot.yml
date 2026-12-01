@@ -13,3 +13,9 @@ updates:
     directory: /
     schedule:
       interval: monthly
+  # Sunucu imajlari (eclipse-temurin, postgres, caddy): guvenlik guncellemeleri PR olarak gelsin
+  - package-ecosystem: docker
+    directory: /deploy
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 3

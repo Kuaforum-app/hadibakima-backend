@@ -133,7 +133,7 @@ public class BusinessService {
         }
         if (!Objects.equals(before.phoneNumber(), after.phoneNumber())) {
             labels.add("telefon");
-            details.add("telefon: " + before.phoneNumber() + " → " + after.phoneNumber());
+            details.add("telefon değişti");
         }
         if (!Objects.equals(before.address(), after.address())) {
             labels.add("adres");

@@ -47,7 +47,7 @@ Türkiye cep → `5531804187` (eski `0553…`, `553…`, `+90…` hepsi kabul), 
 Müşteriye SMS gönderilmez; müşteri randevusunun durumunu yönetim linkinden (`/r/{token}`) takip eder.
 
 ### Hız sınırı (`429`)
-IP başına: giriş 5 dakikada 10, kayıt saatte 5, şifre sıfırlama 15 dakikada 5, doğrulama kodu 15 dakikada 10, randevu isteği saatte 60, iptal/öneri yanıtı saatte 60, müşteri sayfası okuma dakikada 300, jeton yenileme (`/api/auth/refresh`) saatte 60, dosya yükleme (tüm yükleme uçları birlikte) saatte 60. İstemci 429'u oturum sonu saymamalı. Aşılırsa `429` + `Retry-After` (saniye) başlığı ve standart hata gövdesi: `{ "code": 429, "message": "Çok fazla deneme yaptınız…" }`. Değerler `app.rate-limit.*` ayarlarındadır.
+IP başına: giriş 5 dakikada 10, kayıt saatte 5, şifre sıfırlama 15 dakikada 5, doğrulama kodu 15 dakikada 10, randevu isteği saatte 60, iptal/öneri yanıtı saatte 60, müşteri sayfası okuma dakikada 300, jeton yenileme (`/api/auth/refresh`) saatte 60, dosya yükleme (tüm yükleme uçları birlikte) saatte 60. İstemci 429'u oturum sonu saymamalı. Ayrıca işletme başına saatte en fazla 30 randevu isteği (`app.max-requests-per-business-hour`); aşılırsa `429` "Bu işletme şu anda çok fazla randevu isteği alıyor…". Şifre değiştirme ve hesap silme IP başına 15 dakikada 5. Aşılırsa `429` + `Retry-After` (saniye) başlığı ve standart hata gövdesi: `{ "code": 429, "message": "Çok fazla deneme yaptınız…" }`. Değerler `app.rate-limit.*` ayarlarındadır.
 
 **Süre kuralları:** online istekler 30 dakikalık aralıklarla alınır (09:00, 09:30, …), ama bir saatin listelenmesi için arkasında **en az 1 saat** boşluk olmalı; bekleyen istek 1 saatlik tutulur (15 Kasım, M8). Randevu süresi en az 30 dk, en fazla 8 saattir ve **berber belirler** (onaylarken veya manuel eklerken). Hizmetlerdeki `durationMinutes` sadece tahmindir, onay ekranında öneri olarak kullanılır.
 
@@ -164,7 +164,9 @@ Her gece 03:30'da, randevu tarihinden `app.retention.customer-data-months` (vars
   "subscriptionEndsAt": "2027-11-04", "subscriptionActive": true, "trial": false,
   "emailVerified": true, "businessPublished": true }
 ```
-`role`: `ADMIN` | `OWNER` | `STAFF`. Uygulama bu alana göre ekran açar. Yanlış şifre `401`, pasif hesap `401`.
+`role`: `ADMIN` | `OWNER` | `STAFF`. Uygulama bu alana göre ekran açar. Yanlış şifre `401`, pasif hesap `401` (pasif bilgisi yalnız şifre doğruysa söylenir; yanlış şifrede her zaman "E-posta veya şifre hatalı").
+
+**Yönetici iki adımlı doğrulama (1 Aralık):** gövdeye isteğe bağlı `"totpCode": "123456"`. Sunucuda `ADMIN_TOTP_SECRET` açıksa yönetici girişinde şifre doğru ama kod yok/yanlışsa `401` + `"errorCode": "TOTP_REQUIRED"` (mesaj "Doğrulama uygulamasındaki 6 haneli kodu girin" / "Doğrulama kodu hatalı"). İstemci bu kodu görünce kod alanını açar, aynı e-posta+şifre+`totpCode` ile tekrar gönderir. Aynı kod iki kez kullanılamaz; yanlış kod hatalı giriş sayılır. İşletme hesaplarını etkilemez.
 `emailVerified: false` ise uygulama "E-postanı doğrula" kartını gösterir; `businessPublished: false` iken müşteri sayfası `404` döner.
 
 **`profileHintDismissed`** (30 Kasım, giriş/refresh/kayıt/sosyal yanıtlarının hepsinde, yönetici için `false`): sahip "profil tamamlama" kartını kapattıysa `true`. Kapatmak: **`POST /api/owner/profile-hint/dismiss`** (yalnız sahip, gövde yok) → `204`; tekrar çağrı zararsız. Bilgi hesapta tutulur, başka cihazda da kart kapalı görünür (uygulama açılışta `refresh` çağırıyor).

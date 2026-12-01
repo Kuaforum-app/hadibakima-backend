@@ -174,6 +174,10 @@ public class StaffService {
         if (r.fullName() != null && !r.fullName().isBlank()) s.setFullName(r.fullName().trim());
         if (r.phoneNumber() != null) s.setPhoneNumber(r.phoneNumber().isBlank() ? null : r.phoneNumber().trim());
         if (r.title() != null) s.setTitle(r.title());
+        if (s.getEmail() != null && s.getEmail().endsWith("@hadibakima.invalid")) {
+            // Hesabını silmiş (anonimleştirilmiş) çalışan yeniden açılamaz ya da düzenlenemez; yeni davet gönderilir
+            throw new BadRequestException("Bu çalışan hesabını sildi; yeniden eklemek için yeni davet gönderin");
+        }
         if (r.active() != null) {
             if (!r.active() && s.isOwner()) throw new BadRequestException("İşletme sahibi pasife alınamaz");
             // Ayrılan çalışanın ileri randevuları sahipsiz kalmasın (M1): onaylı varsa durur, bekleyenler sahibe geçer

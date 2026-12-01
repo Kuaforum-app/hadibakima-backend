@@ -15,7 +15,7 @@ public record UpdateBusinessRequest(
         /** Değiştirilemez: mevcut değerden farklıysa 400 (basılı QR kodlar bozulmasın). */
         @Pattern(regexp = "^[a-z0-9]+(-[a-z0-9]+)*$", message = "Kısa ad sadece küçük harf, rakam ve tire içerebilir")
         @Size(min = 3, max = 60) String slug,
-        String phoneNumber,
+        @Size(max = 20, message = "Telefon en fazla 20 karakter olabilir") @Pattern(regexp = "^[0-9 +()-]*$", message = "Telefon yalnız rakam, boşluk ve + ( ) - içerebilir") String phoneNumber,
         @Size(max = 300) String address,
         @Size(max = 2000) String bio,
         String avatarUrl,

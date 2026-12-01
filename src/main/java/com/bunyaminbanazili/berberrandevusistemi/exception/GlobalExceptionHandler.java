@@ -73,6 +73,12 @@ public class GlobalExceptionHandler {
         return build(HttpStatus.UNAUTHORIZED, "Hesabınız pasif durumda");
     }
 
+    @ExceptionHandler(TotpRequiredException.class)
+    public ResponseEntity<ApiErrorResponse> totpRequired(TotpRequiredException ex) {
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                .body(new ApiErrorResponse(HttpStatus.UNAUTHORIZED.value(), ex.getMessage(), "TOTP_REQUIRED"));
+    }
+
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ApiErrorResponse> validation(MethodArgumentNotValidException ex) {
         Map<String, String> errors = new LinkedHashMap<>();
