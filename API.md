@@ -343,7 +343,8 @@ Yeni bildirim tipleri (push + anlık + `GET /api/panel/notifications`): `PROPOSA
 
 ### Bildirim cihazı (push)
 Uygulama açılınca telefonun Expo push adresini kaydeder; çıkışta siler. Tekrar kaydetmek zararsızdır, aynı telefonla başka hesaba girilirse cihaz yeni hesaba geçer.
-- `POST /api/panel/devices` → `204` `{ "token": "ExponentPushToken[xxxx]", "platform": "android" }`
+- `POST /api/panel/devices` → `204` `{ "token": "ExponentPushToken[xxxx]", "platform": "android", "installationId": "uuid" }`
+  - `installationId` (2 Ara, G-16, en fazla 64): uygulamanın kurulum kimliği (SecureStore'da UUID, çıkışta silinmez). Jeton **başka hesaba** bağlıysa yalnız aynı `installationId` ile taşınır; değilse yine `204` döner ama taşınmaz. Geçiş dönemi: kimliksiz eski kayıtlar hâlâ taşınabilir; alanı göndermeyen eski APK'lar kendi jetonlarını kaydetmeye devam eder.
 - `DELETE /api/panel/devices?token=ExponentPushToken[xxxx]` → `204`
 
 Gönderilen bildirimler (alıcılar: randevunun berberi + işletme sahibi). `data` alanı: `{ "type": "REQUEST" | "CANCELED" | "REMINDER", "appointmentId": "15", "date": "2026-11-05" }`

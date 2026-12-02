@@ -10,7 +10,11 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Clock;
 import java.time.LocalDateTime;
 
-/** Telefonların bildirim adreslerinin kaydı. Aynı telefonla başka hesaba girilirse cihaz yeni hesaba geçer. */
+/**
+ * Telefonların bildirim adreslerinin kaydı.
+ * Jeton başka hesaba bağlıysa, yalnızca aynı installationId ile taşınır.
+ * Eski kayıtlarda installationId null olabilir (geçiş dönemi).
+ */
 @Service
 public class DeviceService {
 
@@ -25,13 +29,55 @@ public class DeviceService {
     }
 
     @Transactional
-    public void register(CustomUserDetails user, String token, String platform) {
-        DeviceToken d = devices.findByToken(token.trim()).orElseGet(DeviceToken::new);
-        d.setToken(token.trim());
-        d.setStaff(staffRepository.getReferenceById(user.getStaffId()));
-        d.setPlatform(platform == null || platform.isBlank() ? null : platform.trim().toLowerCase());
-        d.setUpdatedAt(LocalDateTime.now(clock));
-        devices.save(d);
+    public void register(CustomUserDetails user, String token, String platform, String installationId) {
+        String trimmedToken = token.trim();
+        String trimmedInstallationId = (installationId != null && !installationId.isBlank()) ? installationId.trim() : null;
+        String trimmedPlatform = (platform == null || platform.isBlank()) ? null : platform.trim().toLowerCase();
+
+        DeviceToken d = devices.findByToken(trimmedToken).orElseGet(DeviceToken::new);
+        boolean isNew = d.getId() == null;
+
+        if (isNew) {
+            d.setToken(trimmedToken);
+            d.setStaff(staffRepository.getReferenceById(user.getStaffId()));
+            d.setPlatform(trimmedPlatform);
+            d.setUpdatedAt(LocalDateTime.now(clock));
+            d.setInstallationId(trimmedInstallationId);
+            devices.save(d);
+            return;
+        }
+
+        Long currentStaffId = d.getStaff().getId();
+        Long callerStaffId = user.getStaffId();
+
+        if (currentStaffId.equals(callerStaffId)) {
+            d.setPlatform(trimmedPlatform);
+            d.setUpdatedAt(LocalDateTime.now(clock));
+            if (trimmedInstallationId != null) {
+                d.setInstallationId(trimmedInstallationId);
+            }
+            devices.save(d);
+            return;
+        }
+
+        String existingInstallationId = d.getInstallationId();
+        if (existingInstallationId == null) {
+            d.setStaff(staffRepository.getReferenceById(callerStaffId));
+            d.setPlatform(trimmedPlatform);
+            d.setUpdatedAt(LocalDateTime.now(clock));
+            d.setInstallationId(trimmedInstallationId);
+            devices.save(d);
+            return;
+        }
+
+        if (existingInstallationId.equals(trimmedInstallationId)) {
+            d.setStaff(staffRepository.getReferenceById(callerStaffId));
+            d.setPlatform(trimmedPlatform);
+            d.setUpdatedAt(LocalDateTime.now(clock));
+            d.setInstallationId(trimmedInstallationId);
+            devices.save(d);
+            return;
+        }
     }
 
     /** Çıkış yapılırken: bu telefona artık bildirim gitmesin. */

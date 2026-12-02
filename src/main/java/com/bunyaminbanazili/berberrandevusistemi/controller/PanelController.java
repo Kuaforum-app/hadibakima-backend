@@ -73,7 +73,7 @@ public class PanelController {
     @PostMapping("/devices")
     public ResponseEntity<Void> registerDevice(@AuthenticationPrincipal CustomUserDetails user,
                                                @Valid @RequestBody RegisterDeviceRequest request) {
-        deviceService.register(user, request.token(), request.platform());
+        deviceService.register(user, request.token(), request.platform(), request.installationId());
         return ResponseEntity.noContent().build();
     }
 

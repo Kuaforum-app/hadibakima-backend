@@ -30,6 +30,10 @@ public class DeviceToken {
     @Column(nullable = false)
     private LocalDateTime updatedAt;
 
+    /** Mobil uygulamanın kurulum kimliği; eski kayıtlarda null olabilir. */
+    @Column(name = "installation_id", length = 64)
+    private String installationId;
+
     public Long getId() { return id; }
     public Staff getStaff() { return staff; }
     public void setStaff(Staff staff) { this.staff = staff; }
@@ -39,4 +43,6 @@ public class DeviceToken {
     public void setPlatform(String platform) { this.platform = platform; }
     public LocalDateTime getUpdatedAt() { return updatedAt; }
     public void setUpdatedAt(LocalDateTime updatedAt) { this.updatedAt = updatedAt; }
+    public String getInstallationId() { return installationId; }
+    public void setInstallationId(String installationId) { this.installationId = installationId; }
 }
