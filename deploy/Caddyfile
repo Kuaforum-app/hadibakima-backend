@@ -29,6 +29,12 @@ www.{$DOMAIN} {
 		-Server
 	}
 
+	# Google Search Console site sahipliği doğrulaması (dosyayı silme, doğrulama düşer)
+	handle /google97a130e025270636.html {
+		header Content-Type "text/html; charset=utf-8"
+		respond "google-site-verification: google97a130e025270636.html"
+	}
+
 	# Backend
 	@backend path /api/* /uploads/* /thumbs/*
 	handle @backend {
