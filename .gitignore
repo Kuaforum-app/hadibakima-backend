@@ -61,4 +61,5 @@ tools/web-adres.txt
 .env
 
 # Claude Code kisisel ayarlari (makineye ozel)
-.claude/settings.local.json
+.claude/
+.playwright-mcp/
