@@ -7,7 +7,7 @@
 
 param(
     [string]$Owner = 'owner@demo.com',
-    [string]$WebDir = 'D:\hadibakima-web'
+    [string]$WebDir = 'D:\Projeler\hadibakima\web'
 )
 
 [Console]::OutputEncoding = [Text.Encoding]::UTF8

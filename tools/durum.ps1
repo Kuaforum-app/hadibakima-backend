@@ -17,14 +17,14 @@ foreach ($ad in @('postgres','java','node')) {
 }
 $satirlar += ''
 $satirlar += 'docker: ' + $(if (Get-Command docker -ErrorAction SilentlyContinue) { 'kurulu' } else { 'YOK' })
-$pgctl = 'D:\pgsql17\bin\pg_ctl.exe'
+$pgctl = 'D:\Gelistirme\pgsql17\bin\pg_ctl.exe'
 $satirlar += 'yerel pgsql17: ' + $(if (Test-Path $pgctl) { 'var' } else { 'YOK' })
 
 # --- PostgreSQL teshisi: sunucu baglanti kabul ediyor mu, etmiyorsa neden? ---
 $satirlar += ''
 $satirlar += 'postgresql teshisi:'
-$psql = 'D:\pgsql17\bin\psql.exe'
-$PgData = 'D:\pgdata-hadibakima'
+$psql = 'D:\Gelistirme\pgsql17\bin\psql.exe'
+$PgData = 'D:\Veritabani\pgdata-hadibakima'
 if (Test-Path $psql) {
     $env:PGCONNECT_TIMEOUT = '5'
     $cikti = & $psql -h 127.0.0.1 -p 5432 -U postgres -d postgres -tAc 'select 1' 2>&1

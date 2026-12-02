@@ -12,9 +12,9 @@ param(
     [switch]$Kaldir
 )
 
-$PgBin  = 'D:\pgsql17\bin'
-$PgData = 'D:\pgdata-hadibakima'
-$LogDir = 'D:\pgsql17\log'
+$PgBin  = 'D:\Gelistirme\pgsql17\bin'
+$PgData = 'D:\Veritabani\pgdata-hadibakima'
+$LogDir = 'D:\Gelistirme\pgsql17\log'
 
 function Say($m, $c = 'Gray') { Write-Host $m -ForegroundColor $c }
 

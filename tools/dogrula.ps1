@@ -8,7 +8,7 @@
 # Kapatmak icin pencerede Enter'a basin.
 
 param(
-    [string]$WebDir = 'D:\hadibakima-web'
+    [string]$WebDir = 'D:\Projeler\hadibakima\web'
 )
 
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
@@ -141,7 +141,7 @@ try {
     $dbUp = Port-Open 5432
     if (-not $dbUp) {
         $yerelPg = Join-Path $Tools 'veritabani-baslat.ps1'
-        $pgBin = 'D:\pgsql17\bin\pg_ctl.exe'
+        $pgBin = 'D:\Gelistirme\pgsql17\bin\pg_ctl.exe'
         if ((Test-Path $yerelPg) -and (Test-Path $pgBin)) {
             Say 'PostgreSQL kapali; yerel kurulum baslatiliyor (Docker gerekmez)...' 'Yellow'
             & powershell -NoProfile -ExecutionPolicy Bypass -File $yerelPg | ForEach-Object { Say "  $_" }
@@ -156,7 +156,7 @@ try {
                 if (Port-Open 5432) { $dbUp = $true; break }
             }
         } else {
-            Say 'PostgreSQL baslatilamadi: ne yerel kurulum (D:\pgsql17) ne Docker bulundu.' 'Red'
+            Say 'PostgreSQL baslatilamadi: ne yerel kurulum (D:\Gelistirme\pgsql17) ne Docker bulundu.' 'Red'
         }
     }
     if ($dbUp) {

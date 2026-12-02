@@ -5,8 +5,8 @@ param([switch]$Durdur)
 
 $Tools = $PSScriptRoot
 $Root  = Split-Path $Tools -Parent
-$WebDir = 'D:\hadibakima-web'
-$AppDir = 'D:\hadibakima-app'
+$WebDir = 'D:\Projeler\hadibakima\web'
+$AppDir = 'D:\Projeler\hadibakima\app'
 
 function Say($m, $c = 'Gray') { Write-Host $m -ForegroundColor $c }
 function PortAcik($p) {
