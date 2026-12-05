@@ -1,5 +1,6 @@
 package com.bunyaminbanazili.berberrandevusistemi.controller;
 
+import com.bunyaminbanazili.berberrandevusistemi.request.CustomerRescheduleRequest;
 import com.bunyaminbanazili.berberrandevusistemi.request.PublicBookingRequest;
 import com.bunyaminbanazili.berberrandevusistemi.response.DayAvailabilityResponse;
 import com.bunyaminbanazili.berberrandevusistemi.response.PublicAppointmentResponse;
@@ -89,5 +90,11 @@ public class PublicController {
     @PostMapping("/appointments/{token}/proposal/decline")
     public PublicAppointmentResponse declineProposal(@PathVariable String token) {
         return appointmentService.declineProposal(token);
+    }
+
+    /** Müşteri kendi istediği boş bir saati seçer (işletme oneri yaptiysa). */
+    @PostMapping("/appointments/{token}/reschedule")
+    public PublicAppointmentResponse customerReschedule(@PathVariable String token, @Valid @RequestBody CustomerRescheduleRequest request) {
+        return appointmentService.customerReschedule(token, request.startTime());
     }
 }

@@ -17,6 +17,10 @@ import java.util.*;
 /** Müsaitlik hesabı: çalışma saatleri + kapalı/izinli günler + mevcut randevular + kapatılan saatler. */
 @Service
 public class AvailabilityService {
+    /** Önerilen saati tutan durumlar: saat değişikliği istenen randevu PENDING'e düşer, önerisi yine de saati tutar. */
+    private static final java.util.Set<AppointmentStatus> PROPOSAL_HOLDING =
+            java.util.EnumSet.of(AppointmentStatus.PENDING, AppointmentStatus.CONFIRMED, AppointmentStatus.COMPLETED, AppointmentStatus.NO_SHOW);
+
 
     /** Kapanış 23:59 kaydedilmişse işletme gece yarısına (24:00) kadar açıktır. */
     public static final LocalTime MIDNIGHT = LocalTime.of(23, 59);
@@ -276,7 +280,7 @@ public class AvailabilityService {
         }
 
         // Bekleyen öneriler (proposedStartTime dolu) da dolu sayılır
-        List<Appointment> proposals = appointmentRepository.findProposalsOverlappingForStaff(staffIds, from, to, AppointmentStatus.BLOCKING);
+        List<Appointment> proposals = appointmentRepository.findProposalsOverlappingForStaff(staffIds, from, to, PROPOSAL_HOLDING);
         for (Appointment a : proposals) {
             Long sid = a.getProposedStaff().getId();
             map.computeIfAbsent(sid, k -> new ArrayList<>()).add(new Busy(a.getProposedStartTime(), a.getProposedEndTime()));
@@ -321,7 +325,7 @@ public class AvailabilityService {
             }
         }
         // Bekleyen öneriler de dolu sayılır (excludeAppointmentId'nin önerisi de hariç tutulur)
-        for (Appointment a : appointmentRepository.findProposalsOverlapping(staff.getId(), from, to, AppointmentStatus.BLOCKING)) {
+        for (Appointment a : appointmentRepository.findProposalsOverlapping(staff.getId(), from, to, PROPOSAL_HOLDING)) {
             if (!Objects.equals(a.getId(), excludeAppointmentId)) {
                 busy.add(new Busy(a.getProposedStartTime(), a.getProposedEndTime()));
             }

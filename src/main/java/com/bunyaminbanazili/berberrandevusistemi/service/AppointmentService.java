@@ -263,7 +263,7 @@ public class AppointmentService {
             throw new BadRequestException("Randevu saati gelmeden tamamlandı ya da gelmedi olarak işaretlenemez");
         }
         if (status == AppointmentStatus.CONFIRMED) {
-            // CONFIRMED'a çevirmek takvimde yeni bir taahhüt demektir: abonelik aktif olmalı.
+            // CONFIRMED'a çevirmek takvimde yeni bir randevu taahhüdü doğurur: abonelik aktif olmalı.
             // İptal / COMPLETED / NO_SHOW serbesttir; işletme aboneliği bitse de randevularını kapatabilir.
             access.requireActiveSubscription(a.getStaff().getBusiness());
             /*
@@ -342,6 +342,10 @@ public class AppointmentService {
     @Transactional
     public AppointmentResponse reschedule(CustomUserDetails user, Long id, RescheduleRequest req) {
         Appointment a = findForPanel(user, id);
+        // Müşteriden saat değişikliği yanıtı bekleniyor (PENDING + öneri): önce öneri geri çekilmeli
+        if (a.hasProposal()) {
+            throw ConflictException.slotTaken("Önce mevcut öneriyi iptal edin");
+        }
         if (!a.getStatus().isActive()) {
             throw new BadRequestException("Sadece bekleyen veya onaylı randevular taşınabilir");
         }
@@ -365,6 +369,7 @@ public class AppointmentService {
 
         // ONERI DALI: CONFIRMED ve telefon varsa öneri oluştur, doğrudan taşıma yapma
         if (a.getStatus() == AppointmentStatus.CONFIRMED && a.getCustomerPhone() != null) {
+            // Önce mevcut öneri varsa hata ver (durum kontrolünden ÖNCE)
             if (a.hasProposal()) {
                 throw ConflictException.slotTaken("Önce mevcut öneriyi iptal edin");
             }
@@ -379,6 +384,7 @@ public class AppointmentService {
             a.setProposedAt(now);
             a.setProposalExpiresAt(expires);
             // startTime/endTime/staff DEĞİŞMEZ
+            a.setStatus(AppointmentStatus.PENDING);
             notifications.changed(a);
             return mapper.toAppointment(a);
         }
@@ -436,6 +442,13 @@ public class AppointmentService {
             throw new BadRequestException("Bu randevu için bekleyen öneri yok");
         }
         a.clearProposal();
+        // Eski saat boşsa CONFIRMED'a dön, değilse PENDING kal
+        Staff staff = staffRepository.findByIdForUpdate(a.getStaff().getId()).orElseThrow();
+        if (availability.isFree(staff, a.getStartTime(), a.getEndTime(), a.getId())) {
+            a.setStatus(AppointmentStatus.CONFIRMED);
+        } else {
+            a.setStatus(AppointmentStatus.PENDING);
+        }
         notifications.changed(a);
         return mapper.toAppointment(a);
     }
@@ -448,7 +461,7 @@ public class AppointmentService {
             throw new BadRequestException("Bu randevu için bekleyen öneri yok");
         }
         LocalDateTime now = LocalDateTime.now(clock);
-        if (a.getStatus() != AppointmentStatus.CONFIRMED || a.getProposalExpiresAt() == null || !a.getProposalExpiresAt().isAfter(now)) {
+        if (a.getStatus() != AppointmentStatus.PENDING || a.getProposalExpiresAt() == null || !a.getProposalExpiresAt().isAfter(now)) {
             a.clearProposal();
             throw new BadRequestException("Önerinin süresi doldu");
         }
@@ -464,19 +477,72 @@ public class AppointmentService {
         a.setEndTime(a.getProposedEndTime());
         a.setStaffAssigned(true);
         a.clearProposal();
+        a.setStatus(AppointmentStatus.CONFIRMED);
         notifications.proposalAccepted(a, previousStaffId);
         return mapper.toPublicAppointment(a, isCancellable(a));
     }
 
-    @Transactional
+    @Transactional(noRollbackFor = {ConflictException.class, BadRequestException.class})
     public PublicAppointmentResponse declineProposal(String token) {
         Appointment a = appointmentRepository.findByManageTokenForUpdate(token)
                 .orElseThrow(() -> new ResourceNotFoundException("Randevu bulunamadı"));
         if (!a.hasProposal()) {
             throw new BadRequestException("Bu randevu için bekleyen öneri yok");
         }
+        // Eski saat bilgilerini sakla
+        Staff oldStaff = a.getStaff();
+        LocalDateTime oldStart = a.getStartTime();
+        LocalDateTime oldEnd = a.getEndTime();
+
         a.clearProposal();
-        notifications.proposalDeclined(a);
+
+        // Eski saatin müsaitliğini kilitli kontrol et
+        Staff staff = staffRepository.findByIdForUpdate(oldStaff.getId()).orElseThrow();
+        if (availability.isFree(staff, oldStart, oldEnd, a.getId())) {
+            a.setStatus(AppointmentStatus.CONFIRMED);
+            notifications.proposalDeclined(a);
+        } else {
+            a.setStatus(AppointmentStatus.PENDING);
+            notifications.changed(a);
+            throw ConflictException.slotTaken("Eski saat artık dolu, lütfen yeni bir saat seçin");
+        }
+        return mapper.toPublicAppointment(a, isCancellable(a));
+    }
+
+    @Transactional(noRollbackFor = {ConflictException.class, BadRequestException.class})
+    public PublicAppointmentResponse customerReschedule(String token, LocalDateTime startTime) {
+        Appointment a = appointmentRepository.findByManageTokenForUpdate(token)
+                .orElseThrow(() -> new ResourceNotFoundException("Randevu bulunamadı"));
+
+        // Kosul: status PENDING ve hasProposal()
+        if (a.getStatus() != AppointmentStatus.PENDING || !a.hasProposal()) {
+            throw new BadRequestException("Bu randevu için saat değişikliği istenmedi");
+        }
+
+        LocalDateTime start = startTime.truncatedTo(ChronoUnit.MINUTES);
+        if (!withinBookingWindow(start.toLocalDate())) {
+            throw new BadRequestException("En fazla " + props.bookingWindowDays() + " gün sonrasına randevu alabilirsiniz");
+        }
+        LocalDateTime now = LocalDateTime.now(clock);
+        if (!start.isAfter(now)) {
+            throw new BadRequestException("Geçmiş bir saat seçilemez");
+        }
+
+        int duration = a.getDurationMinutes();
+        LocalDateTime end = start.plusMinutes(duration);
+
+        // Berberi kilitle
+        Staff staff = staffRepository.findByIdForUpdate(a.getStaff().getId()).orElseThrow();
+        if (!availability.isFree(staff, start, end, a.getId())) {
+            throw ConflictException.slotTaken("Seçilen saat artık müsait değil, lütfen başka bir saat seçin");
+        }
+
+        // Basarida: startTime/endTime yazilir, clearProposal(), status PENDING kalir
+        a.setStartTime(start);
+        a.setEndTime(end);
+        a.clearProposal();
+        // status PENDING kalir (isletme yeniden onaylar)
+        notifications.newRequest(a);
         return mapper.toPublicAppointment(a, isCancellable(a));
     }
 
