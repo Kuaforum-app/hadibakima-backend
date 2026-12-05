@@ -169,8 +169,10 @@ public class AuthService {
                 || JwtTokenProvider.baskaHesabin(info, user)) {
             throw new BadRequestException("Oturumunuz sonlandırılmış; tekrar giriş yapın");
         }
-        // Aynı jeton ikinci kez gelirse çalınmış sayılır: bu cihazın zinciri (aile) tümden iptal edilir
-        if (refreshGuard.consume(rc.jti(), rc.family(), rc.expiresAt()) != com.bunyaminbanazili.berberrandevusistemi.security.RefreshTokenGuard.Result.OK) {
+        // Aynı jeton ikinci kez gelirse 60 sn tolerans içinde GRACE, sonra REUSED: bu cihazın zinciri (aile) tümden iptal edilir
+        com.bunyaminbanazili.berberrandevusistemi.security.RefreshTokenGuard.Result consumeResult = refreshGuard.consume(rc.jti(), rc.family(), rc.expiresAt());
+        if (consumeResult != com.bunyaminbanazili.berberrandevusistemi.security.RefreshTokenGuard.Result.OK
+                && consumeResult != com.bunyaminbanazili.berberrandevusistemi.security.RefreshTokenGuard.Result.GRACE) {
             throw new BadRequestException("Oturumunuz sonlandırılmış; tekrar giriş yapın");
         }
 

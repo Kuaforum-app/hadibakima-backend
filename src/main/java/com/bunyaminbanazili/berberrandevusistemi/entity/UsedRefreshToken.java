@@ -25,6 +25,9 @@ public class UsedRefreshToken {
     @Column(name = "revoked", nullable = false)
     private boolean revoked;
 
+    @Column(name = "used_at")
+    private LocalDateTime usedAt;
+
     protected UsedRefreshToken() {
     }
 
@@ -33,6 +36,14 @@ public class UsedRefreshToken {
         this.family = family;
         this.expiresAt = expiresAt;
         this.revoked = revoked;
+    }
+
+    public UsedRefreshToken(String jti, String family, LocalDateTime expiresAt, boolean revoked, LocalDateTime usedAt) {
+        this.jti = jti;
+        this.family = family;
+        this.expiresAt = expiresAt;
+        this.revoked = revoked;
+        this.usedAt = usedAt;
     }
 
     public String getJti() {
@@ -65,5 +76,13 @@ public class UsedRefreshToken {
 
     public void setRevoked(boolean revoked) {
         this.revoked = revoked;
+    }
+
+    public LocalDateTime getUsedAt() {
+        return usedAt;
+    }
+
+    public void setUsedAt(LocalDateTime usedAt) {
+        this.usedAt = usedAt;
     }
 }

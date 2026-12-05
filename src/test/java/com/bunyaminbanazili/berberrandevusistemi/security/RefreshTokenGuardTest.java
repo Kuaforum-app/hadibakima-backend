@@ -1,5 +1,6 @@
 package com.bunyaminbanazili.berberrandevusistemi.security;
 
+import com.bunyaminbanazili.berberrandevusistemi.entity.UsedRefreshToken;
 import com.bunyaminbanazili.berberrandevusistemi.repository.UsedRefreshTokenRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -8,6 +9,8 @@ import org.springframework.test.context.TestPropertySource;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -27,7 +30,7 @@ class RefreshTokenGuardTest {
 
     @Test
     @Transactional
-    void consume_firstTimeOk_secondTimeReused_familyRevoked() {
+    void consume_firstTimeOk_secondTimeGrace_familyNotRevoked() {
         String family = UUID.randomUUID().toString();
         String jti1 = UUID.randomUUID().toString();
         String jti2 = UUID.randomUUID().toString();
@@ -35,7 +38,24 @@ class RefreshTokenGuardTest {
 
         // İlk tüketim OK
         assertThat(guard.consume(jti1, family, exp)).isEqualTo(RefreshTokenGuard.Result.OK);
-        // Aynı jti tekrar REUSED
+        // Aynı jti tekrar GRACE (60 sn tolerans)
+        assertThat(guard.consume(jti1, family, exp)).isEqualTo(RefreshTokenGuard.Result.GRACE);
+        // Aynı aileye ait yeni jti OK (aile iptal edilmedi)
+        assertThat(guard.consume(jti2, family, exp)).isEqualTo(RefreshTokenGuard.Result.OK);
+    }
+
+    @Test
+    void consume_afterGracePeriod_reusedAndFamilyRevoked() {
+        String family = UUID.randomUUID().toString();
+        String jti1 = UUID.randomUUID().toString();
+        String jti2 = UUID.randomUUID().toString();
+        Instant exp = Instant.now().plusSeconds(3600);
+
+        // 61 saniye önce kullanılmış gibi kaydet
+        LocalDateTime usedAt = LocalDateTime.now(ZoneOffset.UTC).minusSeconds(61);
+        repo.saveAndFlush(new UsedRefreshToken(jti1, family, LocalDateTime.ofInstant(exp, ZoneOffset.UTC), false, usedAt));
+
+        // 61 saniye sonra tekrar gelirse REUSED ve aile iptal
         assertThat(guard.consume(jti1, family, exp)).isEqualTo(RefreshTokenGuard.Result.REUSED);
         // Aynı aileye ait yeni jti REVOKED
         assertThat(guard.consume(jti2, family, exp)).isEqualTo(RefreshTokenGuard.Result.REVOKED);

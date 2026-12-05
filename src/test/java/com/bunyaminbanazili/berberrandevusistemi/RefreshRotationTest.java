@@ -1,5 +1,6 @@
 package com.bunyaminbanazili.berberrandevusistemi;
 
+import com.bunyaminbanazili.berberrandevusistemi.repository.UsedRefreshTokenRepository;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
@@ -26,6 +27,8 @@ class RefreshRotationTest {
     MockMvc mvc;
     @Autowired
     ObjectMapper json;
+    @Autowired
+    UsedRefreshTokenRepository usedTokens;
 
     String refresh;
 
@@ -52,16 +55,33 @@ class RefreshRotationTest {
         return json.readTree(resp).get("refreshToken").asText();
     }
 
+    /** Kullanılmış jetonları 60 sn toleransın dışına iter (tekrar kullanım artık çalıntı sayılır). */
+    private void toleransiBitir() {
+        var all = usedTokens.findAll();
+        all.forEach(t -> { if (t.getUsedAt() != null) t.setUsedAt(t.getUsedAt().minusSeconds(120)); });
+        usedTokens.saveAllAndFlush(all);
+    }
+
+    @Test
+    void reuseWithinGrace_works_chainStaysAlive() throws Exception {
+        String next = rotate(refresh);
+        // Telefon yeni jetonu kaydedemeden kapandı: eski jeton 60 sn içinde yine çalışır
+        rotate(refresh);
+        rotate(next);
+    }
+
     @Test
     void eachTokenWorksOnce_newOneWorks() throws Exception {
         String next = rotate(refresh);
         assertThat(next).isNotEqualTo(refresh);
+        toleransiBitir();
         call("/api/auth/refresh", refresh).andExpect(status().isBadRequest());
     }
 
     @Test
     void reuseRevokesWholeChain() throws Exception {
         String next = rotate(refresh);
+        toleransiBitir();
         call("/api/auth/refresh", refresh).andExpect(status().isBadRequest());
         // Çalınmış sayıldı: aynı zincirin yeni jetonu da artık geçmez
         call("/api/auth/refresh", next).andExpect(status().isBadRequest());

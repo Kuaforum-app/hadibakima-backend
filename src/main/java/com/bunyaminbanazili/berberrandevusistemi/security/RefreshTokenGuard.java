@@ -1,5 +1,6 @@
 package com.bunyaminbanazili.berberrandevusistemi.security;
 
+import com.bunyaminbanazili.berberrandevusistemi.entity.UsedRefreshToken;
 import com.bunyaminbanazili.berberrandevusistemi.repository.UsedRefreshTokenRepository;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
@@ -17,17 +18,20 @@ public class RefreshTokenGuard {
     private final UsedRefreshTokenRepository repo;
     private final Clock clock;
 
+    public static final long GRACE_SECONDS = 60;
+
     public RefreshTokenGuard(UsedRefreshTokenRepository repo, Clock clock) {
         this.repo = repo;
         this.clock = clock;
     }
 
     public enum Result {
-        OK, REUSED, REVOKED
+        OK, GRACE, REUSED, REVOKED
     }
 
     /**
-     * Jetonu tüketir: jti daha önce kullanılmışsa aile iptal edilir (REUSED),
+     * Jetonu tüketir: jti daha önce kullanılmışsa ve 60 saniye tolerans süresi dolmamışsa GRACE döner (aile iptal edilmez),
+     * tolerans süresi dolmuşsa aile iptal edilir (REUSED),
      * aile zaten iptal edildiyse REVOKED, aksi halde kaydedilir (OK).
      * REQUIRES_NEW ile çağrıyı yapan işlem geri alınırsa bile iptal kalıcı olur.
      */
@@ -37,10 +41,18 @@ public class RefreshTokenGuard {
             return Result.REVOKED;
         }
         if (repo.existsById(jti)) {
+            UsedRefreshToken existing = repo.findById(jti).orElse(null);
+            if (existing != null && !existing.isRevoked() && existing.getUsedAt() != null) {
+                LocalDateTime nowUtc = LocalDateTime.now(clock.withZone(ZoneOffset.UTC));
+                if (nowUtc.isBefore(existing.getUsedAt().plusSeconds(GRACE_SECONDS))) {
+                    return Result.GRACE;
+                }
+            }
             repo.revokeFamily(family);
             return Result.REUSED;
         }
-        repo.saveAndFlush(new com.bunyaminbanazili.berberrandevusistemi.entity.UsedRefreshToken(jti, family, utc(expiresAt), false));
+        LocalDateTime nowUtc = LocalDateTime.now(clock.withZone(ZoneOffset.UTC));
+        repo.saveAndFlush(new UsedRefreshToken(jti, family, utc(expiresAt), false, nowUtc));
         return Result.OK;
     }
 
@@ -51,7 +63,7 @@ public class RefreshTokenGuard {
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void revoke(String jti, String family, Instant expiresAt) {
         if (!repo.existsById(jti)) {
-            repo.saveAndFlush(new com.bunyaminbanazili.berberrandevusistemi.entity.UsedRefreshToken(jti, family, utc(expiresAt), true));
+            repo.saveAndFlush(new UsedRefreshToken(jti, family, utc(expiresAt), true));
         }
         repo.revokeFamily(family);
     }
