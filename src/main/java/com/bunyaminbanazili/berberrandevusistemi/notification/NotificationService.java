@@ -53,7 +53,7 @@ public class NotificationService {
     public void newRequest(Appointment a) {
         publish(a, "Yeni randevu isteği",
                 a.getCustomerName() + " · " + when(a.getStartTime()) + " · " + services(a)
-                        + (a.isStaffAssigned() ? "" : " · Berber seçilmedi, sen ata"),
+                        + (a.isStaffAssigned() ? "" : " · Personel seçilmedi, sen ata"),
                 "REQUEST");
     }
 

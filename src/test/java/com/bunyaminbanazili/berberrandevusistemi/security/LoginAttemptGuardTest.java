@@ -10,6 +10,8 @@ import java.time.Instant;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.catchThrowableOfType;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -63,24 +65,24 @@ class LoginAttemptGuardTest {
         fail(5, EMAIL);
         assertThatThrownBy(() -> guard.checkAllowed(EMAIL))
                 .isInstanceOf(TooManyRequestsException.class)
-                .hasMessageContaining("15 dakika sonra tekrar dene");
+                .hasMessageContaining("30 saniye sonra tekrar dene");
     }
 
     @Test
-    void kilit15DakikaSonraAcilir() {
+    void kilit30SaniyeSonraAcilir() {
         fail(5, EMAIL);
-        clock.advance(Duration.ofMinutes(14));
+        clock.advance(Duration.ofSeconds(29));
         assertThatThrownBy(() -> guard.checkAllowed(EMAIL))
                 .isInstanceOf(TooManyRequestsException.class)
-                .hasMessageContaining("1 dakika");
-        clock.advance(Duration.ofMinutes(1).plusSeconds(1));
+                .hasMessageContaining("saniye");
+        clock.advance(Duration.ofSeconds(2));
         assertThatCode(() -> guard.checkAllowed(EMAIL)).doesNotThrowAnyException();
     }
 
     @Test
     void kilitAcilincaSayacSifirdanBaslar() {
         fail(5, EMAIL);
-        clock.advance(Duration.ofMinutes(16));
+        clock.advance(Duration.ofSeconds(31));
         fail(4, EMAIL);
         assertThatCode(() -> guard.checkAllowed(EMAIL)).doesNotThrowAnyException();
     }
@@ -229,5 +231,97 @@ class LoginAttemptGuardTest {
 
         // Farklı IP ile girebilmeli
         assertThatCode(() -> guard.checkAllowed(EMAIL, IP_A)).doesNotThrowAnyException();
+    }
+
+    // Kademe testleri
+    @Test
+    void ilkKilit30SaniyeIkinciKilit2Dakika() {
+        // İlk 5 hata -> 30 sn kilit
+        failWithIp(5, EMAIL, IP_A);
+        assertThatThrownBy(() -> guard.checkAllowed(EMAIL, IP_A))
+                .isInstanceOf(TooManyRequestsException.class)
+                .hasMessageContaining("30 saniye");
+
+        clock.advance(Duration.ofSeconds(31));
+        // Kilit açıldı, 5 hata daha -> 2 dk kilit
+        failWithIp(5, EMAIL, IP_A);
+        assertThatThrownBy(() -> guard.checkAllowed(EMAIL, IP_A))
+                .isInstanceOf(TooManyRequestsException.class)
+                .hasMessageContaining("2 dakika");
+
+        clock.advance(Duration.ofSeconds(119));
+        assertThatThrownBy(() -> guard.checkAllowed(EMAIL, IP_A))
+                .isInstanceOf(TooManyRequestsException.class);
+        clock.advance(Duration.ofSeconds(2));
+        assertThatCode(() -> guard.checkAllowed(EMAIL, IP_A)).doesNotThrowAnyException();
+    }
+
+    @Test
+    void ucuncuKilit5DakikaDorduncuKilit15DakikaSonra15DakikaKalir() {
+        // 1. kilit: 30 sn
+        failWithIp(5, EMAIL, IP_A);
+        clock.advance(Duration.ofSeconds(31));
+
+        // 2. kilit: 2 dk
+        failWithIp(5, EMAIL, IP_A);
+        clock.advance(Duration.ofMinutes(2).plusSeconds(1));
+
+        // 3. kilit: 5 dk
+        failWithIp(5, EMAIL, IP_A);
+        assertThatThrownBy(() -> guard.checkAllowed(EMAIL, IP_A))
+                .isInstanceOf(TooManyRequestsException.class)
+                .hasMessageContaining("5 dakika");
+        clock.advance(Duration.ofMinutes(5).plusSeconds(1));
+
+        // 4. kilit: 15 dk
+        failWithIp(5, EMAIL, IP_A);
+        assertThatThrownBy(() -> guard.checkAllowed(EMAIL, IP_A))
+                .isInstanceOf(TooManyRequestsException.class)
+                .hasMessageContaining("15 dakika");
+        clock.advance(Duration.ofMinutes(15).plusSeconds(1));
+
+        // 5. kilit: yine 15 dk (son kademede kalır)
+        failWithIp(5, EMAIL, IP_A);
+        assertThatThrownBy(() -> guard.checkAllowed(EMAIL, IP_A))
+                .isInstanceOf(TooManyRequestsException.class)
+                .hasMessageContaining("15 dakika");
+    }
+
+    @Test
+    void basariliGirisSeviyeyiSifirlarSonrakiKilitYine30Saniye() {
+        // 1. kilit: 30 sn
+        failWithIp(5, EMAIL, IP_A);
+        clock.advance(Duration.ofSeconds(31));
+
+        // Başarılı giriş -> seviye sıfırlanır
+        guard.recordSuccess(EMAIL, IP_A);
+
+        // Tekrar 5 hata -> yine 30 sn (seviye 0'dan başlar)
+        failWithIp(5, EMAIL, IP_A);
+        assertThatThrownBy(() -> guard.checkAllowed(EMAIL, IP_A))
+                .isInstanceOf(TooManyRequestsException.class)
+                .hasMessageContaining("30 saniye");
+    }
+
+    @Test
+    void istisnaninRetryAfterSecondsKalanSaniyeIleEsit() {
+        failWithIp(5, EMAIL, IP_A);
+        TooManyRequestsException ex = catchThrowableOfType(TooManyRequestsException.class,
+                () -> guard.checkAllowed(EMAIL, IP_A));
+        assertThat(ex).isNotNull();
+        assertThat(ex.getRetryAfterSeconds()).isEqualTo(30L);
+    }
+
+    @Test
+    void globalKilit15DakikaVeRetryAfterDakikaCinsinden() {
+        // 6 farklı IP'den 5'er hata = 30 hata -> global kilit
+        for (int i = 0; i < 6; i++) {
+            failWithIp(5, EMAIL, "10.0.0." + i);
+        }
+        TooManyRequestsException ex = catchThrowableOfType(TooManyRequestsException.class,
+                () -> guard.checkAllowed(EMAIL, "10.0.0.100"));
+        assertThat(ex).isNotNull();
+        assertThat(ex.getRetryAfterSeconds()).isEqualTo(900L);
+        assertThat(ex.getMessage()).contains("15 dakika");
     }
 }

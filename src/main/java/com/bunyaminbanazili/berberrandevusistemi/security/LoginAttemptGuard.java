@@ -16,7 +16,8 @@ public class LoginAttemptGuard {
     private static final int MAX_ATTEMPTS_PER_IP = 5;
     private static final int MAX_ATTEMPTS_GLOBAL = 30;
     private static final long WINDOW_MILLIS = 15 * 60 * 1000L; // 15 dakika
-    private static final long LOCK_MILLIS = 15 * 60 * 1000L;   // 15 dakika kilit
+    private static final long[] IP_LOCK_STEPS_MILLIS = {30_000L, 120_000L, 300_000L, 900_000L}; // 30 sn, 2 dk, 5 dk, 15 dk
+    private static final long GLOBAL_LOCK_MILLIS = 15 * 60 * 1000L; // 15 dakika kilit (global için)
     private static final int CLEANUP_INTERVAL = 1000;
     private static final String UNKNOWN_IP = "unknown";
     private static final String IP_KEY_PREFIX = "ip|";
@@ -60,9 +61,16 @@ public class LoginAttemptGuard {
         AttemptRecord ipRecord = attempts.get(ipKey);
         if (ipRecord != null && ipRecord.lockedUntil > now) {
             long remainingMillis = ipRecord.lockedUntil - now;
-            long minutes = (remainingMillis + 59_999L) / 60_000L;
-            if (minutes < 1) minutes = 1;
-            throw new TooManyRequestsException("Çok fazla hatalı giriş denemesi. " + minutes + " dakika sonra tekrar dene ya da \"Şifremi unuttum\" ile şifreni yenileyip hemen gir.");
+            long seconds = (remainingMillis + 999L) / 1000L;
+            if (seconds < 1) seconds = 1;
+            String message;
+            if (seconds < 60) {
+                message = "Çok fazla hatalı giriş denemesi. " + seconds + " saniye sonra tekrar dene ya da \"Şifremi unuttum\" ile şifreni yenileyip hemen gir.";
+            } else {
+                long minutes = (seconds + 59L) / 60L;
+                message = "Çok fazla hatalı giriş denemesi. " + minutes + " dakika sonra tekrar dene ya da \"Şifremi unuttum\" ile şifreni yenileyip hemen gir.";
+            }
+            throw new TooManyRequestsException(message, seconds);
         }
 
         // Global (sadece e-posta) kilit kontrolü
@@ -72,13 +80,11 @@ public class LoginAttemptGuard {
             long remainingMillis = globalRecord.lockedUntil - now;
             long minutes = (remainingMillis + 59_999L) / 60_000L;
             if (minutes < 1) minutes = 1;
-            throw new TooManyRequestsException("Çok fazla hatalı giriş denemesi. " + minutes + " dakika sonra tekrar dene ya da \"Şifremi unuttum\" ile şifreni yenileyip hemen gir.");
+            long seconds = minutes * 60L;
+            throw new TooManyRequestsException("Çok fazla hatalı giriş denemesi. " + minutes + " dakika sonra tekrar dene ya da \"Şifremi unuttum\" ile şifreni yenileyip hemen gir.", seconds);
         }
 
-        // Süresi dolmuş kilitleri temizle
-        if (ipRecord != null && ipRecord.lockedUntil > 0 && ipRecord.lockedUntil <= now) {
-            attempts.remove(ipKey);
-        }
+        // Süresi dolmuş global kilidi sil (IP kilidi SILINMEZ, seviye korunur)
         if (globalRecord != null && globalRecord.lockedUntil > 0 && globalRecord.lockedUntil <= now) {
             attempts.remove(globalKey);
         }
@@ -95,34 +101,44 @@ public class LoginAttemptGuard {
         String ipKey = makeIpKey(normalizedEmail, normalizedIp);
         attempts.compute(ipKey, (k, existing) -> {
             if (existing == null) {
-                return new AttemptRecord(1, 0, now);
+                return new AttemptRecord(1, 0, now, 0);
             }
-            if (now - existing.windowStart >= WINDOW_MILLIS) {
-                return new AttemptRecord(1, 0, now);
+            // Kilit süresi dolmuşsa yeni pencere aç, seviye korunur
+            if (existing.lockedUntil > 0 && existing.lockedUntil <= now) {
+                return new AttemptRecord(1, 0, now, existing.level);
+            }
+            // Pencere dolmuşsa ve kilitli değilse yeni pencere, seviye korunur
+            if (now - existing.windowStart >= WINDOW_MILLIS && existing.lockedUntil == 0) {
+                return new AttemptRecord(1, 0, now, existing.level);
             }
             int newCount = existing.count + 1;
             long lockedUntil = existing.lockedUntil;
+            int level = existing.level;
             if (newCount >= MAX_ATTEMPTS_PER_IP && lockedUntil == 0) {
-                lockedUntil = now + LOCK_MILLIS;
+                int stepIndex = Math.min(level, IP_LOCK_STEPS_MILLIS.length - 1);
+                lockedUntil = now + IP_LOCK_STEPS_MILLIS[stepIndex];
+                level = level + 1;
             }
-            return new AttemptRecord(newCount, lockedUntil, existing.windowStart);
+            return new AttemptRecord(newCount, lockedUntil, existing.windowStart, level);
         });
 
         // Global (sadece e-posta) sayaç
         String globalKey = makeGlobalKey(normalizedEmail);
         attempts.compute(globalKey, (k, existing) -> {
             if (existing == null) {
-                return new AttemptRecord(1, 0, now);
+                return new AttemptRecord(1, 0, now, 0);
             }
             if (now - existing.windowStart >= WINDOW_MILLIS) {
-                return new AttemptRecord(1, 0, now);
+                return new AttemptRecord(1, 0, now, existing.level);
             }
             int newCount = existing.count + 1;
             long lockedUntil = existing.lockedUntil;
+            int level = existing.level;
             if (newCount >= MAX_ATTEMPTS_GLOBAL && lockedUntil == 0) {
-                lockedUntil = now + LOCK_MILLIS;
+                lockedUntil = now + GLOBAL_LOCK_MILLIS;
+                level = level + 1;
             }
-            return new AttemptRecord(newCount, lockedUntil, existing.windowStart);
+            return new AttemptRecord(newCount, lockedUntil, existing.windowStart, level);
         });
 
         maybeCleanup();
@@ -175,7 +191,7 @@ public class LoginAttemptGuard {
             return;
         }
         long now = clock.millis();
-        long maxAge = Math.max(WINDOW_MILLIS, LOCK_MILLIS) * 2;
+        long maxAge = Math.max(WINDOW_MILLIS, GLOBAL_LOCK_MILLIS) * 4;
         attempts.entrySet().removeIf(entry -> {
             AttemptRecord r = entry.getValue();
             long lastActivity = Math.max(r.windowStart, r.lockedUntil);
@@ -187,11 +203,13 @@ public class LoginAttemptGuard {
         final int count;
         final long lockedUntil; // 0 = kilitli değil
         final long windowStart;
+        final int level; // kaç kez kilitlendi; 0'dan başlar
 
-        AttemptRecord(int count, long lockedUntil, long windowStart) {
+        AttemptRecord(int count, long lockedUntil, long windowStart, int level) {
             this.count = count;
             this.lockedUntil = lockedUntil;
             this.windowStart = windowStart;
+            this.level = level;
         }
     }
 }
