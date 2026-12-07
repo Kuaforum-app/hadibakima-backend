@@ -2,12 +2,14 @@ package com.bunyaminbanazili.berberrandevusistemi.service;
 
 import com.bunyaminbanazili.berberrandevusistemi.entity.Business;
 import com.bunyaminbanazili.berberrandevusistemi.entity.Staff;
+import com.bunyaminbanazili.berberrandevusistemi.exception.BadRequestException;
 import com.bunyaminbanazili.berberrandevusistemi.exception.ResourceNotFoundException;
 import com.bunyaminbanazili.berberrandevusistemi.mapper.DtoMapper;
 import com.bunyaminbanazili.berberrandevusistemi.repository.AppointmentRepository;
 import com.bunyaminbanazili.berberrandevusistemi.repository.BusinessPaymentRepository;
 import com.bunyaminbanazili.berberrandevusistemi.repository.BusinessRepository;
 import com.bunyaminbanazili.berberrandevusistemi.request.CreateBusinessRequest;
+import com.bunyaminbanazili.berberrandevusistemi.request.DeleteBusinessRequest;
 import com.bunyaminbanazili.berberrandevusistemi.request.UpdateSubscriptionRequest;
 import com.bunyaminbanazili.berberrandevusistemi.response.AdminBusinessResponse;
 import com.bunyaminbanazili.berberrandevusistemi.response.AdminOverviewResponse;
@@ -37,10 +39,12 @@ public class AdminService {
     private final AppointmentRepository appointments;
     private final AdminAuditService audit;
     private final BusinessPaymentRepository payments;
+    private final AccountDeletionService accountDeletionService;
 
     public AdminService(BusinessRepository businessRepository, OnboardingService onboardingService,
                         DtoMapper mapper, Clock clock, AppointmentRepository appointments,
-                        AdminAuditService audit, BusinessPaymentRepository payments) {
+                        AdminAuditService audit, BusinessPaymentRepository payments,
+                        AccountDeletionService accountDeletionService) {
         this.appointments = appointments;
         this.businessRepository = businessRepository;
         this.onboardingService = onboardingService;
@@ -48,6 +52,7 @@ public class AdminService {
         this.clock = clock;
         this.audit = audit;
         this.payments = payments;
+        this.accountDeletionService = accountDeletionService;
     }
 
     @Transactional(readOnly = true)
@@ -127,6 +132,19 @@ public class AdminService {
             audit.log(actor, b, "ABONELIK_GUNCELLENDI", detail.toString());
         }
         return toResponse(b);
+    }
+
+    @Transactional
+    public void delete(String actor, Long id, DeleteBusinessRequest r) {
+        Business b = findBusiness(id);
+        if (!r.confirmSlug().trim().equals(b.getSlug())) {
+            throw new BadRequestException("Onay için işletmenin adres adını (slug) aynen yaz");
+        }
+        if (b.isActive()) {
+            throw new BadRequestException("Önce işletmeyi durdur, sonra sil");
+        }
+        audit.log(actor, b, "DELETE", "slug=" + b.getSlug());
+        accountDeletionService.deleteBusinessData(b);
     }
 
     private void append(StringBuilder sb, boolean first, String value) {

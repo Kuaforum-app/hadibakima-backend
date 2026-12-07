@@ -62,7 +62,7 @@ public class AccountDeletionService {
         Staff staff = access.currentStaff(user);
         confirm(staff, r);
         if (staff.isOwner()) {
-            deleteBusiness(staff.getBusiness());
+            deleteBusinessData(staff.getBusiness());
         } else {
             // Önce ileri randevular: onaylı randevusu olan çalışan hesabını silemez (sahip taşımalı/iptal etmeli)
             departure.release(staff);
@@ -115,7 +115,8 @@ public class AccountDeletionService {
         log.info("Çalışan hesabı silindi (id={}, işletme={})", id, s.getBusiness().getId());
     }
 
-    private void deleteBusiness(Business b) {
+    @Transactional
+    public void deleteBusinessData(Business b) {
         Long id = b.getId();
         String staffOf = "SELECT id FROM staff WHERE business_id = ?";
         jdbc.update("DELETE FROM appointment_services WHERE appointment_id IN (SELECT id FROM appointments WHERE business_id = ?)", id);

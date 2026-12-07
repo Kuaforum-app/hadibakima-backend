@@ -3,6 +3,7 @@ package com.bunyaminbanazili.berberrandevusistemi.controller;
 import com.bunyaminbanazili.berberrandevusistemi.request.AddNoteRequest;
 import com.bunyaminbanazili.berberrandevusistemi.request.AddPaymentRequest;
 import com.bunyaminbanazili.berberrandevusistemi.request.CreateBusinessRequest;
+import com.bunyaminbanazili.berberrandevusistemi.request.DeleteBusinessRequest;
 import com.bunyaminbanazili.berberrandevusistemi.request.UpdateBusinessRequest;
 import com.bunyaminbanazili.berberrandevusistemi.request.UpdateSubscriptionRequest;
 import com.bunyaminbanazili.berberrandevusistemi.response.AdminBusinessResponse;
@@ -62,6 +63,14 @@ public class AdminController {
                                         @PathVariable Long id,
                                         @Valid @RequestBody UpdateSubscriptionRequest request) {
         return adminService.update(user.getUsername(), id, request);
+    }
+
+    @DeleteMapping("/businesses/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void delete(@AuthenticationPrincipal CustomUserDetails user,
+                       @PathVariable Long id,
+                       @Valid @RequestBody DeleteBusinessRequest request) {
+        adminService.delete(user.getUsername(), id, request);
     }
 
     @GetMapping("/overview")
