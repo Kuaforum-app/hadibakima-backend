@@ -106,7 +106,7 @@ class DeviceTakeoverTest {
     }
 
     @Test
-    void eskiKayitInstallationIdYokBaskaInstileTasinir() throws Exception {
+    void eskiKayitInstallationIdYokBaskaInstileTasinmaz() throws Exception {
         String accessA = registerBusiness("a" + System.nanoTime() + "@test.com", "05391112277");
         String accessB = registerBusiness("b" + System.nanoTime() + "@test.com", "05391112288");
         String token = uniqueToken();
@@ -114,9 +114,23 @@ class DeviceTakeoverTest {
         reg(accessA, token, null);
         reg(accessB, token, "inst-3");
 
-        assertThat(sahip(token)).isEqualTo(getStaffId(accessB));
+        assertThat(sahip(token)).isEqualTo(getStaffId(accessA));
         DeviceToken dt = deviceTokenRepository.findByToken(token).orElseThrow();
-        assertThat(dt.getInstallationId()).isEqualTo("inst-3");
+        assertThat(dt.getInstallationId()).isNull();
+    }
+
+    @Test
+    void aKaydederInstallationIdsizBBInstallationIleTasinmaz() throws Exception {
+        String accessA = registerBusiness("a" + System.nanoTime() + "@test.com", "05391112277");
+        String accessB = registerBusiness("b" + System.nanoTime() + "@test.com", "05391112288");
+        String token = uniqueToken();
+
+        reg(accessA, token, null);
+        reg(accessB, token, "inst-5");
+
+        assertThat(sahip(token)).isEqualTo(getStaffId(accessA));
+        DeviceToken dt = deviceTokenRepository.findByToken(token).orElseThrow();
+        assertThat(dt.getInstallationId()).isNull();
     }
 
     @Test

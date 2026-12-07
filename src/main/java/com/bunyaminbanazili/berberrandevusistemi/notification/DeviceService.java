@@ -13,7 +13,7 @@ import java.time.LocalDateTime;
 /**
  * Telefonların bildirim adreslerinin kaydı.
  * Jeton başka hesaba bağlıysa, yalnızca aynı installationId ile taşınır.
- * Eski kayıtlarda installationId null olabilir (geçiş dönemi).
+ * Kimliksiz (eski) kayıtlar başka hesaba taşınmaz.
  */
 @Service
 public class DeviceService {
@@ -61,16 +61,7 @@ public class DeviceService {
         }
 
         String existingInstallationId = d.getInstallationId();
-        if (existingInstallationId == null) {
-            d.setStaff(staffRepository.getReferenceById(callerStaffId));
-            d.setPlatform(trimmedPlatform);
-            d.setUpdatedAt(LocalDateTime.now(clock));
-            d.setInstallationId(trimmedInstallationId);
-            devices.save(d);
-            return;
-        }
-
-        if (existingInstallationId.equals(trimmedInstallationId)) {
+        if (existingInstallationId != null && existingInstallationId.equals(trimmedInstallationId)) {
             d.setStaff(staffRepository.getReferenceById(callerStaffId));
             d.setPlatform(trimmedPlatform);
             d.setUpdatedAt(LocalDateTime.now(clock));
