@@ -8,6 +8,7 @@ import com.bunyaminbanazili.berberrandevusistemi.security.CustomUserDetails;
 import com.bunyaminbanazili.berberrandevusistemi.social.SocialIdentity;
 import com.bunyaminbanazili.berberrandevusistemi.social.SocialProvider;
 import com.bunyaminbanazili.berberrandevusistemi.social.SocialTokenVerifier;
+import com.bunyaminbanazili.berberrandevusistemi.repository.MediaTagRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -43,10 +44,12 @@ public class AccountDeletionService {
     private final StaffDepartureService departure;
     private final MediaCleanupService mediaCleanup;
     private final SocialTokenVerifier socialVerifier;
+    private final MediaTagRepository mediaTagRepository;
 
     public AccountDeletionService(PanelAccess access, PasswordEncoder passwordEncoder, JdbcTemplate jdbc,
                                   FileStorageService files, StaffDepartureService departure,
-                                  SocialTokenVerifier socialVerifier, MediaCleanupService mediaCleanup) {
+                                  SocialTokenVerifier socialVerifier, MediaCleanupService mediaCleanup,
+                                  MediaTagRepository mediaTagRepository) {
         this.mediaCleanup = mediaCleanup;
         this.departure = departure;
         this.access = access;
@@ -54,6 +57,7 @@ public class AccountDeletionService {
         this.jdbc = jdbc;
         this.files = files;
         this.socialVerifier = socialVerifier;
+        this.mediaTagRepository = mediaTagRepository;
     }
 
     @Transactional
@@ -112,6 +116,10 @@ public class AccountDeletionService {
         jdbc.update("DELETE FROM time_blocks WHERE staff_id = ?", id);
         // Yalnız işletmede (vitrin + diğer personel) hiçbir yerde kullanılmayan dosyalar silinir
         mediaCleanup.deleteIfUnused(s.getBusiness(), media);
+        // Personelin portfolyo etiketlerini de temizle
+        if (!media.isEmpty()) {
+            mediaTagRepository.deleteByBusinessIdAndUrlIn(s.getBusiness().getId(), media);
+        }
         log.info("Çalışan hesabı silindi (id={}, işletme={})", id, s.getBusiness().getId());
     }
 
@@ -130,6 +138,8 @@ public class AccountDeletionService {
         jdbc.update("DELETE FROM staff_services WHERE staff_id IN (" + staffOf + ")", id);
         jdbc.update("DELETE FROM staff_invites WHERE business_id = ?", id);
         jdbc.update("DELETE FROM staff WHERE business_id = ?", id);
+        // Etiketler hizmete bileşik FK ile bağlı: hizmetlerden ÖNCE silinmeli
+        jdbc.update("DELETE FROM media_tags WHERE business_id = ?", id);
         jdbc.update("DELETE FROM saloon_services WHERE business_id = ?", id);
         jdbc.update("DELETE FROM business_gallery WHERE business_id = ?", id);
         jdbc.update("DELETE FROM business_videos WHERE business_id = ?", id);

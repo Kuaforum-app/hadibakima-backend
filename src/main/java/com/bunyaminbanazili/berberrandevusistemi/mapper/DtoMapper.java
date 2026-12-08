@@ -2,6 +2,7 @@ package com.bunyaminbanazili.berberrandevusistemi.mapper;
 
 import com.bunyaminbanazili.berberrandevusistemi.config.AppProperties;
 import com.bunyaminbanazili.berberrandevusistemi.entity.*;
+import com.bunyaminbanazili.berberrandevusistemi.repository.MediaTagRepository;
 import com.bunyaminbanazili.berberrandevusistemi.response.*;
 import org.springframework.stereotype.Component;
 
@@ -10,8 +11,11 @@ import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.function.Predicate;
 
 /** Entity -> cevap nesnesi dönüşümleri. Lazy alanlara eriştiği için transaction içinde çağrılmalı. */
 @Component
@@ -19,10 +23,12 @@ public class DtoMapper {
 
     private final AppProperties props;
     private final Clock clock;
+    private final MediaTagRepository mediaTagRepository;
 
-    public DtoMapper(AppProperties props, Clock clock) {
+    public DtoMapper(AppProperties props, Clock clock, MediaTagRepository mediaTagRepository) {
         this.props = props;
         this.clock = clock;
+        this.mediaTagRepository = mediaTagRepository;
     }
 
     public String publicUrl(String slug) {
@@ -46,36 +52,51 @@ public class DtoMapper {
     }
 
     public StaffPublicResponse toStaffPublic(Staff s) {
+        return toStaffPublic(s, tags(s.getBusiness().getId()));
+    }
+
+    public StaffPublicResponse toStaffPublic(Staff s, Map<String, MediaTag> tags) {
+        List<Long> activeServiceIds = activeServiceIds(s);
         return new StaffPublicResponse(s.getId(), s.getFullName(), s.getTitle(), s.getBio(), s.getAvatarUrl(),
                 s.getExperienceYears(), new ArrayList<>(s.getCertificates()), new ArrayList<>(s.getPortfolioImages()),
-                activeServiceIds(s));
+                items(s.getPortfolioImages(), tags, activeServiceIds::contains),
+                activeServiceIds);
     }
 
     public PublicBusinessResponse toPublicBusiness(Business b, List<SaloonService> services, List<Staff> staff) {
         LocalDate today = LocalDate.now(clock);
+        Map<String, MediaTag> tagMap = tags(b.getId());
+        List<Long> publicServiceIds = services.stream().map(SaloonService::getId).toList();
         return new PublicBusinessResponse(b.getName(), b.getSlug(), b.getPhoneNumber(), b.getAddress(), b.getBio(),
                 b.getAvatarUrl(), b.getCoverImageUrl(), b.getCoverColor(), b.getInstagramUrl(),
                 b.getLatitude(), b.getLongitude(), b.getCategory(), b.getAudience(),
-                new ArrayList<>(b.getGalleryImages()), new ArrayList<>(b.getVideos()),
+                new ArrayList<>(b.getGalleryImages()), items(b.getGalleryImages(), tagMap, publicServiceIds::contains),
+                new ArrayList<>(b.getVideos()), items(b.getVideos(), tagMap, publicServiceIds::contains),
                 b.getWorkStartTime(), b.getWorkEndTime(), new HashSet<>(b.getClosedDays()),
                 b.isOpenForBooking(today),
                 services.stream().map(this::toService).toList(),
-                staff.stream().map(this::toStaffPublic).toList());
+                staff.stream().map(st -> toStaffPublic(st, tagMap)).toList());
     }
 
     public BusinessResponse toBusiness(Business b) {
         LocalDate today = LocalDate.now(clock);
         Long days = b.getSubscriptionEndsAt() == null ? null : ChronoUnit.DAYS.between(today, b.getSubscriptionEndsAt());
+        Map<String, MediaTag> tagMap = tags(b.getId());
         return new BusinessResponse(b.getId(), b.getName(), b.getSlug(), publicUrl(b.getSlug()),
                 b.getPhoneNumber(), b.getAddress(), b.getBio(), b.getAvatarUrl(), b.getCoverImageUrl(),
                 b.getCoverColor(), b.getInstagramUrl(), b.getLatitude(), b.getLongitude(),
                 b.getCategory(), b.getAudience(),
-                new ArrayList<>(b.getGalleryImages()), new ArrayList<>(b.getVideos()),
+                new ArrayList<>(b.getGalleryImages()), items(b.getGalleryImages(), tagMap, id -> true),
+                new ArrayList<>(b.getVideos()), items(b.getVideos(), tagMap, id -> true),
                 b.getWorkStartTime(), b.getWorkEndTime(), new HashSet<>(b.getClosedDays()),
                 b.isActive(), b.getSubscriptionEndsAt(), b.isOpenForBooking(today), b.isTrial(), days, b.isPublished());
     }
 
     public StaffProfileResponse toStaffProfile(Staff s) {
+        return toStaffProfile(s, tags(s.getBusiness().getId()));
+    }
+
+    public StaffProfileResponse toStaffProfile(Staff s, Map<String, MediaTag> tagMap) {
         Business b = s.getBusiness();
         var summary = new StaffProfileResponse.BusinessSummary(b.getId(), b.getName(), b.getSlug(),
                 publicUrl(b.getSlug()), b.getSubscriptionEndsAt(), b.isOpenForBooking(LocalDate.now(clock)),
@@ -83,6 +104,7 @@ public class DtoMapper {
         return new StaffProfileResponse(s.getId(), s.getFullName(), s.getEmail(), s.getPhoneNumber(),
                 s.getRole().name(), s.getTitle(), s.getBio(), s.getAvatarUrl(), s.getExperienceYears(),
                 new ArrayList<>(s.getCertificates()), new ArrayList<>(s.getPortfolioImages()),
+                items(s.getPortfolioImages(), tagMap, id -> true),
                 s.getWorkStartTime(), s.getWorkEndTime(), new HashSet<>(s.getOffDays()),
                 activeServiceIds(s), s.isActive(), s.getSortOrder(), summary);
     }
@@ -144,5 +166,32 @@ public class DtoMapper {
     public TimeBlockResponse toTimeBlock(TimeBlock t, int affectedAppointments) {
         return new TimeBlockResponse(t.getId(), t.getStaff().getId(), t.getStaff().getFullName(),
                 t.getStartTime(), t.getEndTime(), t.getReason(), affectedAppointments);
+    }
+
+    /** İşletmenin tüm medya etiketleri tek sorguda; liste dönüşümlerinde bir kez alınıp paylaşılır. */
+    public Map<String, MediaTag> tags(Long businessId) {
+        List<MediaTag> list = mediaTagRepository.findByBusinessId(businessId);
+        Map<String, MediaTag> map = new HashMap<>(list.size());
+        for (MediaTag tag : list) {
+            map.put(tag.getUrl(), tag);
+        }
+        return map;
+    }
+
+    private List<MediaItemResponse> items(List<String> urls, Map<String, MediaTag> tags, Predicate<Long> serviceVisible) {
+        List<MediaItemResponse> result = new ArrayList<>(urls.size());
+        for (String url : urls) {
+            MediaTag tag = tags.get(url);
+            if (tag == null) {
+                result.add(new MediaItemResponse(url, null, null));
+            } else {
+                Long serviceId = tag.getServiceId();
+                if (serviceId != null && !serviceVisible.test(serviceId)) {
+                    serviceId = null;
+                }
+                result.add(new MediaItemResponse(url, serviceId, tag.getCaption()));
+            }
+        }
+        return result;
     }
 }

@@ -18,6 +18,7 @@ public record StaffProfileResponse(
         Integer experienceYears,
         List<String> certificates,
         List<String> portfolioImages,
+        List<MediaItemResponse> portfolioItems,
         /** Boşsa işletme saatleri geçerli. */
         LocalTime workStartTime,
         LocalTime workEndTime,

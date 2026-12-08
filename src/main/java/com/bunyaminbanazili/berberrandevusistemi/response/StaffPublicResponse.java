@@ -12,6 +12,7 @@ public record StaffPublicResponse(
         Integer experienceYears,
         List<String> certificates,
         List<String> portfolioImages,
+        List<MediaItemResponse> portfolioItems,
         List<Long> serviceIds
 ) {
 }

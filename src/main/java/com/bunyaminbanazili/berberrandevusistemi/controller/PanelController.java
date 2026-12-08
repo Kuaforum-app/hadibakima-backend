@@ -37,12 +37,14 @@ public class PanelController {
     private final DeviceService deviceService;
     private final BusinessService businessService;
     private final AccountDeletionService accountDeletionService;
+    private final MediaTagService mediaTagService;
 
     public PanelController(StaffService staffService, AppointmentService appointmentService,
                            TimeBlockService timeBlockService, DashboardService dashboardService,
                            CatalogService catalogService, FileStorageService fileStorageService,
                            DeviceService deviceService, BusinessService businessService,
-                           AccountDeletionService accountDeletionService, StatsService statsService) {
+                           AccountDeletionService accountDeletionService, StatsService statsService,
+                           MediaTagService mediaTagService) {
         this.businessService = businessService;
         this.accountDeletionService = accountDeletionService;
         this.staffService = staffService;
@@ -53,6 +55,7 @@ public class PanelController {
         this.catalogService = catalogService;
         this.fileStorageService = fileStorageService;
         this.deviceService = deviceService;
+        this.mediaTagService = mediaTagService;
     }
 
     // ---------- QR ----------
@@ -130,6 +133,13 @@ public class PanelController {
     public StaffProfileResponse removePortfolio(@AuthenticationPrincipal CustomUserDetails user,
                                                 @RequestParam String url) {
         return staffService.removePortfolio(user, url);
+    }
+
+    /** Portfolyo fotoğrafına hizmet etiketi ve başlık ekler/günceller/siler. */
+    @PutMapping("/me/portfolio/tag")
+    public StaffProfileResponse tagPortfolio(@AuthenticationPrincipal CustomUserDetails user,
+                                             @Valid @RequestBody MediaTagRequest r) {
+        return mediaTagService.tagMyPortfolio(user, r);
     }
 
     // ---------- Yönetim tablosu ----------

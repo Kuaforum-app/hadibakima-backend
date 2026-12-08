@@ -2,6 +2,7 @@ package com.bunyaminbanazili.berberrandevusistemi.controller;
 
 import com.bunyaminbanazili.berberrandevusistemi.request.CreateInviteRequest;
 import com.bunyaminbanazili.berberrandevusistemi.request.CreateStaffRequest;
+import com.bunyaminbanazili.berberrandevusistemi.request.MediaTagRequest;
 import com.bunyaminbanazili.berberrandevusistemi.request.ServiceRequest;
 import com.bunyaminbanazili.berberrandevusistemi.request.UpdateBusinessRequest;
 import com.bunyaminbanazili.berberrandevusistemi.request.UpdateStaffRequest;
@@ -15,6 +16,7 @@ import com.bunyaminbanazili.berberrandevusistemi.service.BusinessService;
 import com.bunyaminbanazili.berberrandevusistemi.service.CatalogService;
 import com.bunyaminbanazili.berberrandevusistemi.service.DashboardService;
 import com.bunyaminbanazili.berberrandevusistemi.service.InviteService;
+import com.bunyaminbanazili.berberrandevusistemi.service.MediaTagService;
 import com.bunyaminbanazili.berberrandevusistemi.service.StaffService;
 import jakarta.validation.Valid;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -39,15 +41,17 @@ public class OwnerController {
     private final StaffService staffService;
     private final DashboardService dashboardService;
     private final InviteService inviteService;
+    private final MediaTagService mediaTagService;
 
     public OwnerController(BusinessService businessService, CatalogService catalogService,
                            StaffService staffService, DashboardService dashboardService,
-                           InviteService inviteService) {
+                           InviteService inviteService, MediaTagService mediaTagService) {
         this.inviteService = inviteService;
         this.businessService = businessService;
         this.catalogService = catalogService;
         this.staffService = staffService;
         this.dashboardService = dashboardService;
+        this.mediaTagService = mediaTagService;
     }
 
     // ---------- İşletme ----------
@@ -80,6 +84,13 @@ public class OwnerController {
     @DeleteMapping("/business/media")
     public BusinessResponse removeMedia(@AuthenticationPrincipal CustomUserDetails user, @RequestParam String url) {
         return businessService.removeMedia(user, url);
+    }
+
+    /** Galerideki veya videolardaki bir medyaya hizmet etiketi ve başlık ekler/günceller/siler. */
+    @PutMapping("/business/media/tag")
+    public BusinessResponse tagMedia(@AuthenticationPrincipal CustomUserDetails user,
+                                     @Valid @RequestBody MediaTagRequest r) {
+        return mediaTagService.tagBusinessMedia(user, r);
     }
 
     /** Dükkana asılacak / Instagram'a konacak QR kod (PNG). */

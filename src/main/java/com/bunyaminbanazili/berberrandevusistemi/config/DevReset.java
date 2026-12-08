@@ -55,7 +55,7 @@ public class DevReset implements CommandLineRunner {
             // Önce bağlı kayıtlar, sonra ana tablolar (yabancı anahtar sırası)
             for (String table : List.of("appointment_services", "appointments", "time_blocks", "device_tokens",
                     "account_codes", "staff_invites", "staff_services", "staff_certificates", "staff_portfolio",
-                    "staff_off_days")) {
+                    "staff_off_days", "media_tags")) {
                 int n = jdbc.update("DELETE FROM " + table);
                 if (n > 0) log.info("[SIFIRLA] {}: {} kayıt silindi", table, n);
             }

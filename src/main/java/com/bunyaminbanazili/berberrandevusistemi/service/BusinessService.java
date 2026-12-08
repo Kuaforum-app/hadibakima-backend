@@ -14,6 +14,7 @@ import com.bunyaminbanazili.berberrandevusistemi.security.CustomUserDetails;
 import com.bunyaminbanazili.berberrandevusistemi.service.AdminAuditService;
 import com.bunyaminbanazili.berberrandevusistemi.util.MediaUrlPolicy;
 import com.bunyaminbanazili.berberrandevusistemi.util.SlugUtil;
+import com.bunyaminbanazili.berberrandevusistemi.repository.MediaTagRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
@@ -41,6 +42,7 @@ public class BusinessService {
     private final AdminAuditService auditService;
     private final NotificationService notifications;
     private final MediaCleanupService mediaCleanup;
+    private final MediaTagRepository mediaTagRepository;
 
     private static final int MAX_IMAGES = 60;
     private static final int MAX_VIDEOS = 20;
@@ -48,7 +50,7 @@ public class BusinessService {
     public BusinessService(BusinessRepository businessRepository, DtoMapper mapper, QrCodeService qrCodeService,
                            FileStorageService fileStorageService, Clock clock,
                            AdminAuditService auditService, NotificationService notifications,
-                           MediaCleanupService mediaCleanup) {
+                           MediaCleanupService mediaCleanup, MediaTagRepository mediaTagRepository) {
         this.businessRepository = businessRepository;
         this.mapper = mapper;
         this.qrCodeService = qrCodeService;
@@ -57,6 +59,7 @@ public class BusinessService {
         this.auditService = auditService;
         this.notifications = notifications;
         this.mediaCleanup = mediaCleanup;
+        this.mediaTagRepository = mediaTagRepository;
     }
 
     @Transactional(readOnly = true)
@@ -234,10 +237,22 @@ public class BusinessService {
         if (r.category() != null) b.setCategory(r.category());
         if (r.audience() != null) b.setAudience(r.audience());
         if (r.galleryImages() != null) {
+            Set<String> oldUrls = new HashSet<>(b.getGalleryImages());
             b.setGalleryImages(MediaUrlPolicy.requireMediaList(b.getId(), r.galleryImages(), b.getGalleryImages(), MAX_IMAGES, "Fotoğraf sayısı"));
+            Set<String> newUrls = new HashSet<>(b.getGalleryImages());
+            oldUrls.removeAll(newUrls);
+            if (!oldUrls.isEmpty()) {
+                mediaTagRepository.deleteByBusinessIdAndUrlIn(b.getId(), oldUrls);
+            }
         }
         if (r.videos() != null) {
+            Set<String> oldUrls = new HashSet<>(b.getVideos());
             b.setVideos(MediaUrlPolicy.requireMediaList(b.getId(), r.videos(), b.getVideos(), MAX_VIDEOS, "Video sayısı"));
+            Set<String> newUrls = new HashSet<>(b.getVideos());
+            oldUrls.removeAll(newUrls);
+            if (!oldUrls.isEmpty()) {
+                mediaTagRepository.deleteByBusinessIdAndUrlIn(b.getId(), oldUrls);
+            }
         }
         LocalTime start = r.workStartTime() != null ? r.workStartTime() : b.getWorkStartTime();
         LocalTime end = r.workEndTime() != null ? r.workEndTime() : b.getWorkEndTime();
@@ -266,6 +281,7 @@ public class BusinessService {
     private void removeFile(Business b, String url) {
         boolean removed = b.getGalleryImages().remove(url) | b.getVideos().remove(url);
         if (!removed) throw new ResourceNotFoundException("Medya bulunamadı");
+        mediaTagRepository.deleteByBusinessIdAndUrlIn(b.getId(), List.of(url));
         mediaCleanup.deleteIfUnused(b, List.of(url));
     }
 

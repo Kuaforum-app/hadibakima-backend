@@ -74,12 +74,12 @@ QR kod şu adresi açar: `{PUBLIC_BASE_URL}/b/{slug}` → PWA bu slug ile aşağ
   "name": "Usta Berber", "slug": "usta-berber", "phoneNumber": "0216 123 45 67",
   "address": "...", "bio": "...", "avatarUrl": "...", "coverImageUrl": null, "coverColor": "#1F2937",
   "instagramUrl": "...", "latitude": 40.99, "longitude": 29.02,
-  "galleryImages": ["..."], "videos": [],
+  "galleryImages": ["..."], "galleryItems": [{"url": "...", "serviceId": 3, "caption": "Skin Fade"}], "videos": [], "videoItems": [],
   "workStartTime": "09:00:00", "workEndTime": "20:00:00", "closedDays": [7],
   "bookingOpen": true,
   "services": [{ "id": 1, "name": "Saç Kesimi", "description": "...", "price": 300.00, "durationMinutes": 30, "active": true, "sortOrder": 0, "includesServiceIds": [], "imageUrl": null }],
   "staff": [{ "id": 1, "fullName": "Ahmet Usta", "title": "Usta Berber", "bio": null, "avatarUrl": null,
-              "experienceYears": 12, "certificates": ["..."], "portfolioImages": ["..."], "serviceIds": [1,2,3,4,5] }]
+              "experienceYears": 12, "certificates": ["..."], "portfolioImages": ["..."], "portfolioItems": [{"url": "...", "serviceId": 3, "caption": null}], "serviceIds": [1,2,3,4,5] }]
 }
 ```
 `bookingOpen=false` ise (abonelik bitti) "Şu an online randevu alınamıyor" gösterin. Berber seçim ekranında sadece seçilen hizmetlerin hepsini `serviceIds` içinde barındıran berberleri gösterin.
@@ -340,12 +340,16 @@ Yeni bildirim tipleri (push + anlık + `GET /api/panel/notifications`): `PROPOSA
 - `PUT /api/panel/me` — boş bırakılan alanlar değişmez:
   ```json
   { "fullName": "Mehmet Kaya", "title": "Fade Uzmanı", "bio": "…", "avatarUrl": "/uploads/1/a.jpg",
-    "experienceYears": 6, "certificates": ["…"], "portfolioImages": ["/uploads/1/b.jpg"],
+    "experienceYears": 6, "certificates": ["…"], "portfolioImages": ["/uploads/1/b.jpg"], "portfolioItems": [{"url": "/uploads/1/b.jpg", "serviceId": null, "caption": null}],
     "workStartTime": "10:00:00", "workEndTime": "18:00:00", "offDays": [1], "useBusinessHours": false }
   Çalışma saati **işletme saatinin içinde** olmalı; dışına taşarsa `400`. İşletme saati sonradan daraltılırsa çalışanın taşan kısmı müsaitlikte kendiliğinden kırpılır (`PUT /api/owner/staff/{id}` için de aynı kural).
   ```
 - `PUT /api/panel/me/services` — `{ "serviceIds": [1, 2, 3] }` (yaptığı hizmetler)
 - `POST /api/panel/me/portfolio` (multipart, alan adı `files`, birden fazla) — yaptığı işlerin fotoğraflarını yükleyip portfolyoya ekler, güncel profili döner. `DELETE /api/panel/me/portfolio?url=/uploads/…` çıkarır.
+- `PUT /api/panel/me/portfolio/tag` `{ "url": "/uploads/…", "serviceId": 3, "caption": "Skin Fade" }` — portföy fotoğrafını etiketler; güncel profili döner. `serviceId` yalnız personelin verdiği **aktif** hizmetlerden biri olabilir (değilse 400); portföyde olmayan url 404; ikisi de boşsa etiket kaldırılır.
+
+**Medya etiketi (V19, 8 Ara):** galeri fotoğrafı, işletme videosu ve personel portföy fotoğrafına isteğe bağlı hizmet (`serviceId`) ve kısa başlık (`caption`, ≤80) bağlanır. Eski `galleryImages` / `videos` / `portfolioImages` (`string[]`) aynen kalır; yanında aynı sırayla `galleryItems` / `videoItems` / `portfolioItems` (`[{url, serviceId, caption}]`) döner. Etiket adrese bağlıdır: liste yeniden sıralanır ya da eski istemci düz listeyi aynen gönderirse etiket korunur; medya listeden çıkınca etiketi silinir. Herkese açık yanıtta pasif (ya da o personelin vermediği) hizmetin `serviceId`'si `null` döner; panelde etiket olduğu gibi görünür. Fiyat/ad için `serviceId`'yi hizmet listesiyle eşleştirin.
+
 - `POST /api/panel/me/delete-account` → `204` — `{ "password": "..." }` (yanlış şifre `400`) YA DA Google/Apple hesabında `{ "provider": "GOOGLE"|"APPLE", "idToken": "..." }` (sağlayıcıdan o an alınmış kimlik jetonu; hesaba bağlı sağlayıcı hesabı değilse `400` "Bu hesap o Google/Apple hesabına bağlı değil"). Çalışan: hesabı kapanır, kişisel bilgileri silinir; onaylı ileri randevusu varsa `409`. Sahip: işletme randevularıyla birlikte bütünüyle silinir (müşteriye bildirim gitmez). Yönetici hesabı silinemez (`400`).
 - `POST /api/panel/uploads` (multipart, alan adı `file`) → `{ "url": "/uploads/1/uuid.jpg", "type": "IMAGE" }`. Dönen `url`'yi profil/galeri listesine ekleyip `PUT` ile kaydedin. İzinli: jpg, jpeg, png, webp, heic (≤10 MB), mp4, mov, webm (≤100 MB). İşletme başına toplam 2 GB (`app.upload-quota-mb`); dolarsa `400` "İşletmenin depolama alanı doldu…".
 
@@ -401,6 +405,7 @@ Ortak alanlar: `appointmentId`, `date` (`2026-11-05`). Uygulama kapalıyken bu b
 - `PUT /api/owner/business` — profil, saatler, kapalı günler, galeri sırası, `slug` **değiştirilemez**: mevcut değerden farklı gönderilirse `400` (basılı QR kodlar ve paylaşılan linkler bozulmasın; alan gönderilmeyebilir). Cevapta `trial` ve `daysUntilExpiry` var: denemedeyken "Deneme sürenizin bitmesine X gün kaldı" gösterin.
 - `POST /api/owner/business/media` (multipart, alan adı `files`, birden fazla) — fotoğraflar galeriye, videolar videolara eklenir; güncel işletmeyi döner. İzinli: jpg, png, webp, heic (≤10 MB), mp4, mov, webm (≤100 MB). En fazla 60 fotoğraf, 20 video.
 - `DELETE /api/owner/business/media?url=/uploads/…` — galeriden/videolardan çıkarır.
+- `PUT /api/owner/business/media/tag` `{ "url": "/uploads/…", "serviceId": 3, "caption": "Skin Fade" }` — galeri fotoğrafını ya da videoyu etiketler; güncel işletmeyi döner. `serviceId` işletmenin **aktif** hizmeti olmalı (değilse 400; başka işletmenin hizmeti veritabanı düzeyinde de reddedilir); galeride/videolarda olmayan url 404; `caption` >80 → 400; ikisi de boşsa etiket kaldırılır.
 - `GET /api/owner/qr?size=1024` — QR kod PNG (dükkana asılır, Instagram'a konur)
 - `GET /api/owner/dashboard?date=` — işletme geneli tablo; `staffSummaries` berber bazında: `{ staffId, fullName, avatarUrl, todayCount, completedToday, todayRevenue, occupancyPercent }`
 - Hizmetler: `GET /api/owner/services` (pasifler dahil) · `POST` → `201` `{ "name": "Saç Kesimi", "description": null, "price": 300, "durationMinutes": 30, "sortOrder": 0 }` (`durationMinutes` isteğe bağlı tahmin) · `PUT /{id}` · `DELETE /{id}` (pasife alır, geçmiş randevular bozulmaz). Yeni hizmet tüm aktif berberlere otomatik atanır. Aynı adlı pasif (silinmiş) hizmet varsa yeni kayıt açılmaz, o hizmet yeni bilgilerle geri açılır (yanıttaki `id` eski hizmetin `id`si; geçmiş randevular aynı hizmete bağlı kalır). Aynı adlı aktif hizmet `409`. **Kombo hizmet (28 Kasım):** istekte isteğe bağlı `includesServiceIds` (ör. "Saç + Sakal" → `[1, 2]`); gönderilmezse değişmez, `[]` kombo olmaktan çıkarır. Kendini ya da başka işletmenin hizmetini içeremez (`400`). Yanıtta her hizmette `includesServiceIds` vardır. Müşteri ya da manuel randevuda kombo ile içindeki hizmet birlikte seçilirse `400` (saatler, gün şeridi, istek, manuel ekleme). **Paket kuralları (30 Kasım):** paketin içeriği `PUT` ile istenildiği zaman değişir (hizmet eklenir/çıkarılır); parçalar en az 2, aktif ve kendisi paket olmayan hizmetler olmalı (`400`: "Paket en az 2 hizmetten oluşmalı" / "Pasif bir hizmet pakete eklenemez" / "Bir paket başka bir paketin içine eklenemez"). Var olan tek hizmet `PUT` ile pakete çevrilebilir. Aktif bir paketin parçası `DELETE` ya da `PUT active:false` ile silinemez → `409` `message`: "Bu hizmet şu paketlerde: Saç + sakal. Önce paketi silin ya da hizmeti paketten çıkarın." Paketin kendisi serbestçe silinir, parçalar kalır. **Hizmet fotoğrafı (2 Aralık):** istekte isteğe bağlı `imageUrl`: gönderilmez ya da `null` → değişmez; `""` → kaldırır; yeni değer yalnız işletmenin kendi `/uploads/{businessId}/…` dosyası olabilir (başka işletmenin ya da dış adres `400` "Geçersiz medya adresi"). Yükleme `POST /api/panel/uploads` ile; küçük resim galeriyle aynı `/thumbs/{businessId}/{dosya}?w=240|480` yolundan. Yanıtta her hizmette `imageUrl` (yoksa `null`); `GET /api/public/businesses/{slug}` içindeki `services[]` de dahil. Fotoğraf değişince, kaldırılınca ya da hizmet silinince eski dosya başka yerde kullanılmıyorsa diskten silinir.

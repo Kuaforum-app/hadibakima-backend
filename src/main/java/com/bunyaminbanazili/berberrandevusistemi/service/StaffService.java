@@ -9,6 +9,7 @@ import com.bunyaminbanazili.berberrandevusistemi.exception.BadRequestException;
 import com.bunyaminbanazili.berberrandevusistemi.exception.ResourceAlreadyExistsException;
 import com.bunyaminbanazili.berberrandevusistemi.exception.ResourceNotFoundException;
 import com.bunyaminbanazili.berberrandevusistemi.mapper.DtoMapper;
+import com.bunyaminbanazili.berberrandevusistemi.repository.MediaTagRepository;
 import com.bunyaminbanazili.berberrandevusistemi.repository.BusinessRepository;
 import com.bunyaminbanazili.berberrandevusistemi.repository.SaloonServiceRepository;
 import com.bunyaminbanazili.berberrandevusistemi.repository.StaffRepository;
@@ -46,6 +47,7 @@ public class StaffService {
     /** Saat kaynağı enjekte edilir: testte sabitlenebilsin (CredentialsChangedAt hesabı dahil). */
     private final Clock clock;
     private final MediaCleanupService mediaCleanup;
+    private final MediaTagRepository mediaTagRepository;
 
     private static final int MAX_PORTFOLIO = 60;
     private static final int MAX_CERTIFICATES = 20;
@@ -53,7 +55,8 @@ public class StaffService {
     public StaffService(StaffRepository staffRepository, BusinessRepository businessRepository,
                         SaloonServiceRepository serviceRepository, PanelAccess access, DtoMapper mapper,
                         PasswordEncoder passwordEncoder, AppProperties props, FileStorageService fileStorageService,
-                        Clock clock, StaffDepartureService departure, MediaCleanupService mediaCleanup) {
+                        Clock clock, StaffDepartureService departure, MediaCleanupService mediaCleanup,
+                        MediaTagRepository mediaTagRepository) {
         this.departure = departure;
         this.fileStorageService = fileStorageService;
         this.clock = clock;
@@ -65,6 +68,7 @@ public class StaffService {
         this.passwordEncoder = passwordEncoder;
         this.props = props;
         this.mediaCleanup = mediaCleanup;
+        this.mediaTagRepository = mediaTagRepository;
     }
 
     // ---------- Berberin kendisi ----------
@@ -96,7 +100,13 @@ public class StaffService {
             s.setCertificates(new ArrayList<>(r.certificates()));
         }
         if (r.portfolioImages() != null) {
+            Set<String> oldUrls = new HashSet<>(s.getPortfolioImages());
             s.setPortfolioImages(MediaUrlPolicy.requireMediaList(businessId, r.portfolioImages(), s.getPortfolioImages(), MAX_PORTFOLIO, "Portfolyo fotoğrafı"));
+            Set<String> newUrls = new HashSet<>(s.getPortfolioImages());
+            oldUrls.removeAll(newUrls);
+            if (!oldUrls.isEmpty()) {
+                mediaTagRepository.deleteByBusinessIdAndUrlIn(businessId, oldUrls);
+            }
         }
         applyHours(s, r.workStartTime(), r.workEndTime(), r.useBusinessHours());
         if (r.offDays() != null) s.setOffDays(BusinessService.validateDays(r.offDays()));
@@ -135,6 +145,7 @@ public class StaffService {
     public StaffProfileResponse removePortfolio(CustomUserDetails user, String url) {
         Staff s = access.currentStaff(user);
         if (!s.getPortfolioImages().remove(url)) throw new ResourceNotFoundException("Fotoğraf bulunamadı");
+        mediaTagRepository.deleteByBusinessIdAndUrlIn(s.getBusiness().getId(), List.of(url));
         mediaCleanup.deleteIfUnused(s.getBusiness(), List.of(url));
         return mapper.toStaffProfile(s);
     }
@@ -142,16 +153,18 @@ public class StaffService {
     /** Müşteri tarafında gösterilen berber kartları (panelde atama listesi için de kullanılır). */
     @Transactional(readOnly = true)
     public List<StaffPublicResponse> listBrief(CustomUserDetails user) {
+        var tags = mapper.tags(user.getBusinessId());
         return staffRepository.findByBusinessIdAndActiveTrueOrderBySortOrderAscIdAsc(user.getBusinessId())
-                .stream().map(mapper::toStaffPublic).toList();
+                .stream().map(st -> mapper.toStaffPublic(st, tags)).toList();
     }
 
     // ---------- İşletme sahibi ----------
 
     @Transactional(readOnly = true)
     public List<StaffProfileResponse> listAll(CustomUserDetails user) {
+        var tags = mapper.tags(user.getBusinessId());
         return staffRepository.findByBusinessIdOrderBySortOrderAscIdAsc(user.getBusinessId())
-                .stream().map(mapper::toStaffProfile).toList();
+                .stream().map(st -> mapper.toStaffProfile(st, tags)).toList();
     }
 
     @Transactional
