@@ -2,11 +2,13 @@ package com.bunyaminbanazili.berberrandevusistemi.config;
 
 import com.bunyaminbanazili.berberrandevusistemi.entity.Appointment;
 import com.bunyaminbanazili.berberrandevusistemi.entity.Business;
+import com.bunyaminbanazili.berberrandevusistemi.entity.MediaTag;
 import com.bunyaminbanazili.berberrandevusistemi.entity.SaloonService;
 import com.bunyaminbanazili.berberrandevusistemi.entity.Staff;
 import com.bunyaminbanazili.berberrandevusistemi.enums.AppointmentSource;
 import com.bunyaminbanazili.berberrandevusistemi.enums.AppointmentStatus;
 import com.bunyaminbanazili.berberrandevusistemi.enums.StaffRole;
+import com.bunyaminbanazili.berberrandevusistemi.repository.MediaTagRepository;
 import com.bunyaminbanazili.berberrandevusistemi.repository.AppointmentRepository;
 import com.bunyaminbanazili.berberrandevusistemi.repository.BusinessRepository;
 import com.bunyaminbanazili.berberrandevusistemi.repository.SaloonServiceRepository;
@@ -48,10 +50,12 @@ public class DataSeeder implements CommandLineRunner {
     private final PasswordEncoder passwordEncoder;
     private final Clock clock;
     private final Environment env;
+    private final MediaTagRepository mediaTagRepository;
 
     public DataSeeder(AppProperties props, BusinessRepository businessRepository, StaffRepository staffRepository,
                       SaloonServiceRepository serviceRepository, AppointmentRepository appointmentRepository,
-                      PasswordEncoder passwordEncoder, Clock clock, Environment env) {
+                      PasswordEncoder passwordEncoder, Clock clock, Environment env,
+                      MediaTagRepository mediaTagRepository) {
         this.props = props;
         this.businessRepository = businessRepository;
         this.staffRepository = staffRepository;
@@ -60,6 +64,7 @@ public class DataSeeder implements CommandLineRunner {
         this.passwordEncoder = passwordEncoder;
         this.clock = clock;
         this.env = env;
+        this.mediaTagRepository = mediaTagRepository;
     }
 
     @Override
@@ -82,7 +87,9 @@ public class DataSeeder implements CommandLineRunner {
         b.setAudience(com.bunyaminbanazili.berberrandevusistemi.enums.BusinessAudience.ERKEK);
         b.setGalleryImages(new ArrayList<>(List.of(
                 "https://images.unsplash.com/photo-1503951914875-452162b0f3f1?w=800",
-                "https://images.unsplash.com/photo-1605497788044-5a32c7078486?w=800")));
+                "https://images.unsplash.com/photo-1605497788044-5a32c7078486?w=800",
+                "https://images.unsplash.com/photo-1621605815971-fbc98d665033?w=800",
+                "https://images.unsplash.com/photo-1599351431202-1e0f0137899a?w=800")));
         b.setWorkStartTime(LocalTime.of(9, 0));
         b.setWorkEndTime(LocalTime.of(20, 0));
         b.setClosedDays(new HashSet<>(Set.of(7)));
@@ -111,7 +118,23 @@ public class DataSeeder implements CommandLineRunner {
         mehmet.setServices(new HashSet<>(services.subList(0, 3)));
         mehmet.getServices().add(services.get(4));
         mehmet.setOffDays(new HashSet<>(Set.of(1)));
+        owner.setPortfolioImages(new ArrayList<>(List.of(
+                "https://images.unsplash.com/photo-1622286342621-4bd786c2447c?w=800",
+                "https://images.unsplash.com/photo-1567894340315-735d7c361db0?w=800")));
+        mehmet.setPortfolioImages(new ArrayList<>(List.of(
+                "https://images.unsplash.com/photo-1593702275687-f8b402bf1fb5?w=800")));
         staffRepository.saveAll(List.of(owner, mehmet));
+
+        // Örnek medya etiketleri (hizmet + başlık); son galeri fotoğrafı bilerek etiketsiz
+        LocalDateTime now = LocalDateTime.now(clock);
+        List<String> g = b.getGalleryImages();
+        mediaTagRepository.saveAll(List.of(
+                new MediaTag(b.getId(), g.get(0), services.get(0).getId(), "Skin Fade", now),
+                new MediaTag(b.getId(), g.get(1), services.get(1).getId(), "Sıcak havlu ile sakal tıraşı", now),
+                new MediaTag(b.getId(), g.get(2), services.get(2).getId(), null, now),
+                new MediaTag(b.getId(), owner.getPortfolioImages().get(0), services.get(3).getId(), "Balayage", now),
+                new MediaTag(b.getId(), owner.getPortfolioImages().get(1), null, "Düğün öncesi bakım", now),
+                new MediaTag(b.getId(), mehmet.getPortfolioImages().get(0), services.get(2).getId(), "Skin Fade & Sakal Çizimi", now)));
 
         if (env.acceptsProfiles(Profiles.of("dev")) && appointmentRepository.count() == 0) {
             int n = new DemoAppointments(b, owner, mehmet).seed();
