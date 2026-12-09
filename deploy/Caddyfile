@@ -27,6 +27,9 @@ www.{$DOMAIN} {
 		# Harita (Leaflet + OpenStreetMap karoları) ve Google Fonts izinli. Leaflet satır içi stil kullanır.
 		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https://*.tile.openstreetmap.org; connect-src 'self' wss://{$DOMAIN}; media-src 'self' blob:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'"
 		-Server
+		# Test aşaması: site arama motorlarında listelenmesin, yalnız linki bilen girsin.
+		# Yayına çıkınca bu satırı sil (robots.txt taramaya açık kalmalı ki Google bu etiketi görsün).
+		X-Robots-Tag "noindex, nofollow"
 	}
 
 	# Google Search Console site sahipliği doğrulaması (dosyayı silme, doğrulama düşer)
