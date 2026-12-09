@@ -1,6 +1,7 @@
 package com.bunyaminbanazili.berberrandevusistemi.service;
 
 import com.bunyaminbanazili.berberrandevusistemi.entity.Business;
+import com.bunyaminbanazili.berberrandevusistemi.repository.MediaTagRepository;
 import com.bunyaminbanazili.berberrandevusistemi.repository.SaloonServiceRepository;
 import com.bunyaminbanazili.berberrandevusistemi.entity.Staff;
 import org.springframework.stereotype.Service;
@@ -19,10 +20,13 @@ public class MediaCleanupService {
 
     private final FileStorageService files;
     private final SaloonServiceRepository serviceRepository;
+    private final MediaTagRepository mediaTagRepository;
 
-    public MediaCleanupService(FileStorageService files, SaloonServiceRepository serviceRepository) {
+    public MediaCleanupService(FileStorageService files, SaloonServiceRepository serviceRepository,
+                               MediaTagRepository mediaTagRepository) {
         this.files = files;
         this.serviceRepository = serviceRepository;
+        this.mediaTagRepository = mediaTagRepository;
     }
 
     /**
@@ -71,10 +75,19 @@ public class MediaCleanupService {
             }
         }
 
+        List<String> unused = new ArrayList<>();
         for (String url : candidates) {
             if (url != null && !used.contains(url)) {
-                afterCommit(() -> files.deleteOwnedByUrl(businessId, url));
+                unused.add(url);
             }
+        }
+
+        if (!unused.isEmpty() && businessId != null) {
+            mediaTagRepository.deleteByBusinessIdAndUrlIn(businessId, unused);
+        }
+
+        for (String url : unused) {
+            afterCommit(() -> files.deleteOwnedByUrl(businessId, url));
         }
     }
 

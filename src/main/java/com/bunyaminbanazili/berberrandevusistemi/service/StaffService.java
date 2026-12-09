@@ -9,7 +9,6 @@ import com.bunyaminbanazili.berberrandevusistemi.exception.BadRequestException;
 import com.bunyaminbanazili.berberrandevusistemi.exception.ResourceAlreadyExistsException;
 import com.bunyaminbanazili.berberrandevusistemi.exception.ResourceNotFoundException;
 import com.bunyaminbanazili.berberrandevusistemi.mapper.DtoMapper;
-import com.bunyaminbanazili.berberrandevusistemi.repository.MediaTagRepository;
 import com.bunyaminbanazili.berberrandevusistemi.repository.BusinessRepository;
 import com.bunyaminbanazili.berberrandevusistemi.repository.SaloonServiceRepository;
 import com.bunyaminbanazili.berberrandevusistemi.repository.StaffRepository;
@@ -47,16 +46,16 @@ public class StaffService {
     /** Saat kaynağı enjekte edilir: testte sabitlenebilsin (CredentialsChangedAt hesabı dahil). */
     private final Clock clock;
     private final MediaCleanupService mediaCleanup;
-    private final MediaTagRepository mediaTagRepository;
 
     private static final int MAX_PORTFOLIO = 60;
+    private static final int MAX_PORTFOLIO_VIDEOS = 10;
+    private static final long MAX_PORTFOLIO_VIDEO_BYTES = 30L * 1024 * 1024;
     private static final int MAX_CERTIFICATES = 20;
 
     public StaffService(StaffRepository staffRepository, BusinessRepository businessRepository,
                         SaloonServiceRepository serviceRepository, PanelAccess access, DtoMapper mapper,
                         PasswordEncoder passwordEncoder, AppProperties props, FileStorageService fileStorageService,
-                        Clock clock, StaffDepartureService departure, MediaCleanupService mediaCleanup,
-                        MediaTagRepository mediaTagRepository) {
+                        Clock clock, StaffDepartureService departure, MediaCleanupService mediaCleanup) {
         this.departure = departure;
         this.fileStorageService = fileStorageService;
         this.clock = clock;
@@ -68,7 +67,6 @@ public class StaffService {
         this.passwordEncoder = passwordEncoder;
         this.props = props;
         this.mediaCleanup = mediaCleanup;
-        this.mediaTagRepository = mediaTagRepository;
     }
 
     // ---------- Berberin kendisi ----------
@@ -100,13 +98,7 @@ public class StaffService {
             s.setCertificates(new ArrayList<>(r.certificates()));
         }
         if (r.portfolioImages() != null) {
-            Set<String> oldUrls = new HashSet<>(s.getPortfolioImages());
             s.setPortfolioImages(MediaUrlPolicy.requireMediaList(businessId, r.portfolioImages(), s.getPortfolioImages(), MAX_PORTFOLIO, "Portfolyo fotoğrafı"));
-            Set<String> newUrls = new HashSet<>(s.getPortfolioImages());
-            oldUrls.removeAll(newUrls);
-            if (!oldUrls.isEmpty()) {
-                mediaTagRepository.deleteByBusinessIdAndUrlIn(businessId, oldUrls);
-            }
         }
         applyHours(s, r.workStartTime(), r.workEndTime(), r.useBusinessHours());
         if (r.offDays() != null) s.setOffDays(BusinessService.validateDays(r.offDays()));
@@ -123,18 +115,27 @@ public class StaffService {
         return mapper.toStaffProfile(s);
     }
 
-    /** Portfolyoya fotoğraf yükle ve ekle. */
+    /** Portfolyoya fotoğraf/video yükle ve ekle (video <=30 MB, en fazla 10). */
     @Transactional
     public StaffProfileResponse addPortfolio(CustomUserDetails user, List<MultipartFile> files) {
         Staff s = access.currentStaff(user);
         if (files == null || files.isEmpty()) throw new BadRequestException("En az bir dosya seçmelisiniz");
         if (s.getPortfolioImages().size() + files.size() > MAX_PORTFOLIO) {
-            throw new BadRequestException("Portfolyoda en fazla " + MAX_PORTFOLIO + " fotoğraf olabilir");
+            throw new BadRequestException("Portfolyoda en fazla " + MAX_PORTFOLIO + " öğe olabilir");
         }
+        Long businessId = s.getBusiness().getId();
         for (MultipartFile f : files) {
-            UploadResponse up = fileStorageService.store(s.getBusiness().getId(), f);
-            if (!"IMAGE".equals(up.type())) {
-                throw new BadRequestException("Portfolyoya sadece fotoğraf eklenebilir; videolar işletme profiline yüklenir");
+            String ext = extensionOf(f);
+            if (isVideoExtension(ext) && f.getSize() > MAX_PORTFOLIO_VIDEO_BYTES) {
+                throw new BadRequestException("Portfolyo videosu en fazla 30 MB olabilir");
+            }
+            UploadResponse up = fileStorageService.store(businessId, f);
+            if ("VIDEO".equals(up.type())) {
+                long videoCount = s.getPortfolioImages().stream().filter(StaffService::isVideoUrl).count();
+                if (videoCount >= MAX_PORTFOLIO_VIDEOS) {
+                    fileStorageService.deleteOwnedByUrl(businessId, up.url());
+                    throw new BadRequestException("Portfolyoda en fazla 10 video olabilir");
+                }
             }
             s.getPortfolioImages().add(up.url());
         }
@@ -144,8 +145,7 @@ public class StaffService {
     @Transactional
     public StaffProfileResponse removePortfolio(CustomUserDetails user, String url) {
         Staff s = access.currentStaff(user);
-        if (!s.getPortfolioImages().remove(url)) throw new ResourceNotFoundException("Fotoğraf bulunamadı");
-        mediaTagRepository.deleteByBusinessIdAndUrlIn(s.getBusiness().getId(), List.of(url));
+        if (!s.getPortfolioImages().remove(url)) throw new ResourceNotFoundException("Medya bulunamadı");
         mediaCleanup.deleteIfUnused(s.getBusiness(), List.of(url));
         return mapper.toStaffProfile(s);
     }
@@ -254,5 +254,21 @@ public class StaffService {
         List<SaloonService> found = serviceRepository.findByBusinessIdAndIdIn(businessId, unique);
         if (found.size() != unique.size()) throw new BadRequestException("Seçilen hizmetlerden biri bulunamadı");
         return new HashSet<>(found);
+    }
+
+    private static String extensionOf(MultipartFile f) {
+        String original = f.getOriginalFilename() == null ? "" : f.getOriginalFilename();
+        int dot = original.lastIndexOf('.');
+        return dot >= 0 ? original.substring(dot + 1).toLowerCase(Locale.ROOT) : "";
+    }
+
+    private static boolean isVideoExtension(String ext) {
+        return "mp4".equals(ext) || "mov".equals(ext) || "webm".equals(ext) || "m4v".equals(ext);
+    }
+
+    private static boolean isVideoUrl(String url) {
+        if (url == null) return false;
+        String lower = url.toLowerCase(Locale.ROOT);
+        return lower.endsWith(".mp4") || lower.endsWith(".mov") || lower.endsWith(".webm") || lower.endsWith(".m4v");
     }
 }
