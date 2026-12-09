@@ -6,6 +6,7 @@ import com.bunyaminbanazili.berberrandevusistemi.enums.StaffRole;
 import com.bunyaminbanazili.berberrandevusistemi.exception.ResourceAlreadyExistsException;
 import com.bunyaminbanazili.berberrandevusistemi.repository.BusinessRepository;
 import com.bunyaminbanazili.berberrandevusistemi.repository.StaffRepository;
+import com.bunyaminbanazili.berberrandevusistemi.util.StaffTitles;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -62,7 +63,7 @@ public class OnboardingService {
 
         // E-posta kontrolü burada; kullanılıyorsa istisna tüm işlemi geri alır (işletme de kaydedilmez)
         Staff owner = staffService.newStaff(b, ownerFullName, ownerEmail, ownerPassword, ownerPhone, StaffRole.OWNER);
-        owner.setTitle("İşletme Sahibi");
+        owner.setTitle(StaffTitles.OWNER_TITLE);
         if (!trial) owner.setEmailVerifiedAt(java.time.LocalDateTime.now());
         staffRepository.save(owner);
         b.getStaff().add(owner);

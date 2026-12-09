@@ -83,14 +83,14 @@ class StaffProfileValidationTest {
     void gecerliGuncelleme_adUnvanDeneyimYili_200VeYeniDegerlerDoner() throws Exception {
         Map<String, Object> body = new HashMap<>();
         body.put("fullName", "Yeni Ad Soyad");
-        body.put("title", "Usta Berber");
+        body.put("title", "Usta");
         body.put("experienceYears", 15);
 
         putMe(ownerToken, body).andExpect(status().isOk());
 
         JsonNode me = getMe(ownerToken);
         assertThat(me.get("fullName").asText()).isEqualTo("Yeni Ad Soyad");
-        assertThat(me.get("title").asText()).isEqualTo("Usta Berber");
+        assertThat(me.get("title").asText()).isEqualTo("Usta");
         assertThat(me.get("experienceYears").asInt()).isEqualTo(15);
     }
 

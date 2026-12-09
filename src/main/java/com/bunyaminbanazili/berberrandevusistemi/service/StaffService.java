@@ -21,6 +21,7 @@ import com.bunyaminbanazili.berberrandevusistemi.response.UploadResponse;
 import org.springframework.web.multipart.MultipartFile;
 import com.bunyaminbanazili.berberrandevusistemi.security.CustomUserDetails;
 import com.bunyaminbanazili.berberrandevusistemi.util.MediaUrlPolicy;
+import com.bunyaminbanazili.berberrandevusistemi.util.StaffTitles;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -85,7 +86,7 @@ public class StaffService {
 
         if (r.fullName() != null && !r.fullName().isBlank()) s.setFullName(r.fullName().trim());
         if (r.phoneNumber() != null) s.setPhoneNumber(r.phoneNumber().isBlank() ? null : r.phoneNumber().trim());
-        if (r.title() != null) s.setTitle(r.title());
+        if (r.title() != null) setTitle(s, r.title());
         if (r.bio() != null) s.setBio(r.bio());
         Long businessId = s.getBusiness().getId();
         if (r.avatarUrl() != null) s.setAvatarUrl(MediaUrlPolicy.requireMedia(businessId, r.avatarUrl(), s.getAvatarUrl()));
@@ -172,7 +173,8 @@ public class StaffService {
         Business b = businessRepository.findById(user.getBusinessId())
                 .orElseThrow(() -> new ResourceNotFoundException("İşletme bulunamadı"));
         Staff s = newStaff(b, r.fullName(), r.email(), r.password(), r.phoneNumber(), StaffRole.STAFF);
-        s.setTitle(r.title());
+        String t = StaffTitles.normalize(r.title(), false);
+        s.setTitle(t == null || t.isEmpty() ? null : t);
         s.setSortOrder((int) staffRepository.countByBusinessId(b.getId()));
         s.setServices(r.serviceIds() == null || r.serviceIds().isEmpty()
                 ? new HashSet<>(serviceRepository.findByBusinessIdAndActiveTrueOrderBySortOrderAscIdAsc(b.getId()))
@@ -186,7 +188,7 @@ public class StaffService {
                 .orElseThrow(() -> new ResourceNotFoundException("Berber bulunamadı"));
         if (r.fullName() != null && !r.fullName().isBlank()) s.setFullName(r.fullName().trim());
         if (r.phoneNumber() != null) s.setPhoneNumber(r.phoneNumber().isBlank() ? null : r.phoneNumber().trim());
-        if (r.title() != null) s.setTitle(r.title());
+        if (r.title() != null) setTitle(s, r.title());
         if (s.getEmail() != null && s.getEmail().endsWith("@hadibakima.invalid")) {
             // Hesabını silmiş (anonimleştirilmiş) çalışan yeniden açılamaz ya da düzenlenemez; yeni davet gönderilir
             throw new BadRequestException("Bu çalışan hesabını sildi; yeniden eklemek için yeni davet gönderin");
@@ -270,5 +272,12 @@ public class StaffService {
         if (url == null) return false;
         String lower = url.toLowerCase(Locale.ROOT);
         return lower.endsWith(".mp4") || lower.endsWith(".mov") || lower.endsWith(".webm") || lower.endsWith(".m4v");
+    }
+
+    /** Listeden ünvan; listede olmayan eski ünvan aynen geri gelirse dokunulmaz (eski kayıtlar düzenlenebilsin). */
+    private static void setTitle(Staff s, String title) {
+        if (title.trim().equals(s.getTitle())) return;
+        String t = StaffTitles.normalize(title, s.isOwner());
+        s.setTitle(t.isEmpty() ? null : t);
     }
 }
