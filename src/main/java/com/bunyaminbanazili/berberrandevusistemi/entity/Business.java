@@ -82,7 +82,7 @@ public class Business {
     /** Abonelik paketi (personel/video/istatistik sınırları). */
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
-    private SubscriptionPlan plan = SubscriptionPlan.PREMIUM;
+    private SubscriptionPlan plan = SubscriptionPlan.PRO;
 
     /** Platform yöneticisi işletmeyi tamamen durdurabilir. */
     @Column(nullable = false)

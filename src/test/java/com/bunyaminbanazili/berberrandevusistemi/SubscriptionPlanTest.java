@@ -140,7 +140,7 @@ class SubscriptionPlanTest {
     void yeniKayit_proPaketiVeSinirlar() throws Exception {
         JsonNode biz = getOwnerBusiness();
         assertThat(biz.get("plan").asText()).isEqualTo("PRO");
-        assertThat(biz.get("maxStaff").asInt()).isEqualTo(5);
+        assertThat(biz.get("maxStaff").isNull()).isTrue();
         assertThat(biz.get("videoAllowed").asBoolean()).isTrue();
         assertThat(biz.get("statsAllowed").asBoolean()).isTrue();
     }
@@ -183,28 +183,14 @@ class SubscriptionPlanTest {
     }
 
     @Test
-    void proPaketi_personelSiniriSonraPremium() throws Exception {
-        // PRO: max 5 personel (sahip dahil)
-        // 4 personel oluştur -> hepsi 2xx (toplam 5)
-        for (int i = 0; i < 4; i++) {
+    void proPaketi_personelSinirsiz() throws Exception {
+        // PRO: personel sınırı yok; 6 personel (sahiple 7) eklenebilir
+        for (int i = 0; i < 6; i++) {
             JsonNode resp = createStaff(staffBody("staffpro" + i + "-" + System.nanoTime() + "@test.com", "Usta"));
             assertThat(resp.get("id")).isNotNull();
         }
-        // 5. personel -> 403
-        mvc.perform(post("/api/owner/staff")
-                        .header("Authorization", "Bearer " + accessToken)
-                        .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(staffBody("staffpro5-" + System.nanoTime() + "@test.com", "Kalfa"))))
-                .andExpect(status().isForbidden());
-
-        // PREMIUM'a çek
-        changePlan(SubscriptionPlan.PREMIUM);
-        // Aynı istek artık 2xx
-        JsonNode resp = createStaff(staffBody("staffprem-" + System.nanoTime() + "@test.com", "Usta"));
-        assertThat(resp.get("id")).isNotNull();
-
-        // GET /api/owner/business -> maxStaff null
         JsonNode biz = getOwnerBusiness();
-        assertThat(biz.get("plan").asText()).isEqualTo("PREMIUM");
+        assertThat(biz.get("plan").asText()).isEqualTo("PRO");
         assertThat(biz.get("maxStaff").isNull()).isTrue();
     }
 

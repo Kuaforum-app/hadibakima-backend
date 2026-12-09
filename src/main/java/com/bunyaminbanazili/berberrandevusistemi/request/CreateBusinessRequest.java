@@ -16,7 +16,7 @@ public record CreateBusinessRequest(
         String ownerPhone,
         /** Boşsa 1 yıl. */
         @Min(1) @Max(10) Integer subscriptionYears,
-        /** Boşsa PREMIUM kalır. */
+        /** Boşsa PRO kalır. */
         SubscriptionPlan plan
 ) {
 }

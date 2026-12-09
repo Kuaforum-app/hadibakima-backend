@@ -501,10 +501,9 @@ Uygulama açılırken `StartupSafetyCheck` denetler: geliştirme JWT anahtarı, 
 | Paket (`plan`) | Aktif personel (sahip dahil) | Video (işletme + portföy) | İstatistik (`GET /api/panel/stats`) |
 |---|---|---|---|
 | `BASLANGIC` | 2 | yok | yok |
-| `PRO` | 5 | var | var |
-| `PREMIUM` | sınırsız | var | var |
+| `PRO` | sınırsız | var | var |
 
-- Uygulamadan kaydolan (deneme) işletme `PRO`; V21 öncesi işletmeler ve yöneticinin açtığı işletmeler (plan verilmezse) `PREMIUM`.
+- İki paket var (V22, 9 Ara: PREMIUM kaldırıldı, olanlar PRO'ya geçti). Yeni işletme (deneme ya da yöneticinin açtığı, plan verilmezse) `PRO`.
 - `GET /api/owner/business` ve `GET /api/panel/me` → `business`: `plan`, `maxStaff` (`null` = sınırsız), `videoAllowed`, `statsAllowed`. Arayüz kilitli özellikleri bununla gösterir.
 - Sınır aşılırsa **403** ve Türkçe mesaj: yeni personel (`POST /api/owner/staff`, davetle katılma, pasif personeli yeniden aktifleştirme), video yükleme ya da video listesine yeni url, istatistik.
 - Paket düşürülünce hiçbir şey silinmez ya da gizlenmez; yalnız sınırın üstüne yeni ekleme engellenir.

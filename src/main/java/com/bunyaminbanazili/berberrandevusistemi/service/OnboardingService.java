@@ -58,7 +58,7 @@ public class OnboardingService {
         b.setClosedDays(new HashSet<>(Set.of(7)));
         b.setSubscriptionEndsAt(subscriptionEndsAt);
         b.setTrial(trial);
-        b.setPlan(trial ? SubscriptionPlan.PRO : SubscriptionPlan.PREMIUM);
+        b.setPlan(SubscriptionPlan.PRO);
         // Yöneticinin açtığı işletme direkt yayında; uygulamadan kaydolan, sahibi e-postasını doğrulayınca yayına girer
         b.setPublished(!trial);
         businessRepository.save(b);
