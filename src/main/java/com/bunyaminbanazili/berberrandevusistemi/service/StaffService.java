@@ -47,6 +47,7 @@ public class StaffService {
     /** Saat kaynağı enjekte edilir: testte sabitlenebilsin (CredentialsChangedAt hesabı dahil). */
     private final Clock clock;
     private final MediaCleanupService mediaCleanup;
+    private final PlanGuard planGuard;
 
     private static final int MAX_PORTFOLIO = 60;
     private static final int MAX_PORTFOLIO_VIDEOS = 10;
@@ -56,7 +57,8 @@ public class StaffService {
     public StaffService(StaffRepository staffRepository, BusinessRepository businessRepository,
                         SaloonServiceRepository serviceRepository, PanelAccess access, DtoMapper mapper,
                         PasswordEncoder passwordEncoder, AppProperties props, FileStorageService fileStorageService,
-                        Clock clock, StaffDepartureService departure, MediaCleanupService mediaCleanup) {
+                        Clock clock, StaffDepartureService departure, MediaCleanupService mediaCleanup,
+                        PlanGuard planGuard) {
         this.departure = departure;
         this.fileStorageService = fileStorageService;
         this.clock = clock;
@@ -68,6 +70,7 @@ public class StaffService {
         this.passwordEncoder = passwordEncoder;
         this.props = props;
         this.mediaCleanup = mediaCleanup;
+        this.planGuard = planGuard;
     }
 
     // ---------- Berberin kendisi ----------
@@ -99,6 +102,9 @@ public class StaffService {
             s.setCertificates(new ArrayList<>(r.certificates()));
         }
         if (r.portfolioImages() != null) {
+            boolean hasNewVideo = r.portfolioImages().stream()
+                    .anyMatch(url -> !s.getPortfolioImages().contains(url) && PlanGuard.isVideoUrl(url));
+            if (hasNewVideo) planGuard.requireVideo(s.getBusiness());
             s.setPortfolioImages(MediaUrlPolicy.requireMediaList(businessId, r.portfolioImages(), s.getPortfolioImages(), MAX_PORTFOLIO, "Portfolyo fotoğrafı"));
         }
         applyHours(s, r.workStartTime(), r.workEndTime(), r.useBusinessHours());
@@ -127,8 +133,11 @@ public class StaffService {
         Long businessId = s.getBusiness().getId();
         for (MultipartFile f : files) {
             String ext = extensionOf(f);
-            if (isVideoExtension(ext) && f.getSize() > MAX_PORTFOLIO_VIDEO_BYTES) {
-                throw new BadRequestException("Portfolyo videosu en fazla 30 MB olabilir");
+            if (isVideoExtension(ext)) {
+                planGuard.requireVideo(s.getBusiness());
+                if (f.getSize() > MAX_PORTFOLIO_VIDEO_BYTES) {
+                    throw new BadRequestException("Portfolyo videosu en fazla 30 MB olabilir");
+                }
             }
             UploadResponse up = fileStorageService.store(businessId, f);
             if ("VIDEO".equals(up.type())) {
@@ -172,6 +181,7 @@ public class StaffService {
     public StaffProfileResponse create(CustomUserDetails user, CreateStaffRequest r) {
         Business b = businessRepository.findById(user.getBusinessId())
                 .orElseThrow(() -> new ResourceNotFoundException("İşletme bulunamadı"));
+        planGuard.requireStaffSlot(b);
         Staff s = newStaff(b, r.fullName(), r.email(), r.password(), r.phoneNumber(), StaffRole.STAFF);
         String t = StaffTitles.normalize(r.title(), false);
         s.setTitle(t == null || t.isEmpty() ? null : t);
@@ -197,6 +207,7 @@ public class StaffService {
             if (!r.active() && s.isOwner()) throw new BadRequestException("İşletme sahibi pasife alınamaz");
             // Ayrılan çalışanın ileri randevuları sahipsiz kalmasın (M1): onaylı varsa durur, bekleyenler sahibe geçer
             if (!r.active() && s.isActive()) departure.release(s);
+            if (r.active() && !s.isActive()) planGuard.requireStaffSlot(s.getBusiness());
             s.setActive(r.active());
         }
         applyHours(s, r.workStartTime(), r.workEndTime(), r.useBusinessHours());

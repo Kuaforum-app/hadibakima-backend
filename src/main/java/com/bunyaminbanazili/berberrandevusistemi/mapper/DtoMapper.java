@@ -2,6 +2,7 @@ package com.bunyaminbanazili.berberrandevusistemi.mapper;
 
 import com.bunyaminbanazili.berberrandevusistemi.config.AppProperties;
 import com.bunyaminbanazili.berberrandevusistemi.entity.*;
+import com.bunyaminbanazili.berberrandevusistemi.enums.SubscriptionPlan;
 import com.bunyaminbanazili.berberrandevusistemi.repository.MediaTagRepository;
 import com.bunyaminbanazili.berberrandevusistemi.response.*;
 import org.springframework.stereotype.Component;
@@ -82,6 +83,7 @@ public class DtoMapper {
         LocalDate today = LocalDate.now(clock);
         Long days = b.getSubscriptionEndsAt() == null ? null : ChronoUnit.DAYS.between(today, b.getSubscriptionEndsAt());
         Map<String, MediaTag> tagMap = tags(b.getId());
+        SubscriptionPlan plan = b.getPlan();
         return new BusinessResponse(b.getId(), b.getName(), b.getSlug(), publicUrl(b.getSlug()),
                 b.getPhoneNumber(), b.getAddress(), b.getBio(), b.getAvatarUrl(), b.getCoverImageUrl(),
                 b.getCoverColor(), b.getInstagramUrl(), b.getLatitude(), b.getLongitude(),
@@ -89,7 +91,9 @@ public class DtoMapper {
                 new ArrayList<>(b.getGalleryImages()), items(b.getGalleryImages(), tagMap, id -> true),
                 new ArrayList<>(b.getVideos()), items(b.getVideos(), tagMap, id -> true),
                 b.getWorkStartTime(), b.getWorkEndTime(), new HashSet<>(b.getClosedDays()),
-                b.isActive(), b.getSubscriptionEndsAt(), b.isOpenForBooking(today), b.isTrial(), days, b.isPublished());
+                b.isActive(), b.getSubscriptionEndsAt(), b.isOpenForBooking(today), b.isTrial(),
+                plan, plan.getMaxStaff(), plan.isVideoAllowed(), plan.isStatsAllowed(),
+                days, b.isPublished());
     }
 
     public StaffProfileResponse toStaffProfile(Staff s) {
@@ -98,9 +102,11 @@ public class DtoMapper {
 
     public StaffProfileResponse toStaffProfile(Staff s, Map<String, MediaTag> tagMap) {
         Business b = s.getBusiness();
+        SubscriptionPlan plan = b.getPlan();
         var summary = new StaffProfileResponse.BusinessSummary(b.getId(), b.getName(), b.getSlug(),
                 publicUrl(b.getSlug()), b.getSubscriptionEndsAt(), b.isOpenForBooking(LocalDate.now(clock)),
-                b.getWorkStartTime(), b.getWorkEndTime());
+                b.getWorkStartTime(), b.getWorkEndTime(),
+                plan, plan.getMaxStaff(), plan.isVideoAllowed(), plan.isStatsAllowed());
         return new StaffProfileResponse(s.getId(), s.getFullName(), s.getEmail(), s.getPhoneNumber(),
                 s.getRole().name(), s.getTitle(), s.getBio(), s.getAvatarUrl(), s.getExperienceYears(),
                 new ArrayList<>(s.getCertificates()), new ArrayList<>(s.getPortfolioImages()),

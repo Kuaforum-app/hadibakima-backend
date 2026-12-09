@@ -1,5 +1,6 @@
 package com.bunyaminbanazili.berberrandevusistemi.request;
 
+import com.bunyaminbanazili.berberrandevusistemi.enums.SubscriptionPlan;
 import com.bunyaminbanazili.berberrandevusistemi.validation.StrongPassword;
 import jakarta.validation.constraints.*;
 
@@ -14,6 +15,8 @@ public record CreateBusinessRequest(
         @NotBlank(message = "Şifre boş bırakılamaz") @StrongPassword String ownerPassword,
         String ownerPhone,
         /** Boşsa 1 yıl. */
-        @Min(1) @Max(10) Integer subscriptionYears
+        @Min(1) @Max(10) Integer subscriptionYears,
+        /** Boşsa PREMIUM kalır. */
+        SubscriptionPlan plan
 ) {
 }

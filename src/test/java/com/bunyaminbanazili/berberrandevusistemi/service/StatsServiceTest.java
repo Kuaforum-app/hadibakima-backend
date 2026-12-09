@@ -44,6 +44,8 @@ class StatsServiceTest {
     private PanelAccess panelAccess;
     @Mock
     private Clock clock;
+    @Mock
+    private com.bunyaminbanazili.berberrandevusistemi.repository.BusinessRepository businessRepository;
 
     private StatsService service;
 
@@ -64,10 +66,10 @@ class StatsServiceTest {
         when(clock.instant()).thenReturn(FIXED_INSTANT);
         when(clock.getZone()).thenReturn(ZoneId.systemDefault());
 
-        service = new StatsService(appointmentRepository, panelAccess, clock);
-
         business = new Business();
         business.setId(1L);
+        when(businessRepository.findById(any())).thenReturn(java.util.Optional.of(business));
+        service = new StatsService(appointmentRepository, panelAccess, clock, businessRepository, new PlanGuard(null));
 
         staff1 = new Staff();
         staff1.setId(10L);

@@ -1,9 +1,12 @@
 package com.bunyaminbanazili.berberrandevusistemi.service;
 
 import com.bunyaminbanazili.berberrandevusistemi.entity.Appointment;
+import com.bunyaminbanazili.berberrandevusistemi.entity.Business;
 import com.bunyaminbanazili.berberrandevusistemi.enums.AppointmentStatus;
 import com.bunyaminbanazili.berberrandevusistemi.exception.BadRequestException;
+import com.bunyaminbanazili.berberrandevusistemi.exception.ResourceNotFoundException;
 import com.bunyaminbanazili.berberrandevusistemi.repository.AppointmentRepository;
+import com.bunyaminbanazili.berberrandevusistemi.repository.BusinessRepository;
 import com.bunyaminbanazili.berberrandevusistemi.response.StatsResponse;
 import com.bunyaminbanazili.berberrandevusistemi.security.CustomUserDetails;
 import org.springframework.stereotype.Service;
@@ -27,15 +30,24 @@ public class StatsService {
     private final AppointmentRepository appointmentRepository;
     private final PanelAccess access;
     private final Clock clock;
+    private final BusinessRepository businessRepository;
+    private final PlanGuard planGuard;
 
-    public StatsService(AppointmentRepository appointmentRepository, PanelAccess access, Clock clock) {
+    public StatsService(AppointmentRepository appointmentRepository, PanelAccess access, Clock clock,
+                        BusinessRepository businessRepository, PlanGuard planGuard) {
         this.appointmentRepository = appointmentRepository;
         this.access = access;
         this.clock = clock;
+        this.businessRepository = businessRepository;
+        this.planGuard = planGuard;
     }
 
     @Transactional(readOnly = true)
     public StatsResponse stats(CustomUserDetails user, LocalDate from, LocalDate to, Long staffId) {
+        Business b = businessRepository.findById(user.getBusinessId())
+                .orElseThrow(() -> new ResourceNotFoundException("İşletme bulunamadı"));
+        planGuard.requireStats(b);
+
         LocalDate today = LocalDate.now(clock);
         LocalDateTime now = LocalDateTime.now(clock);
 

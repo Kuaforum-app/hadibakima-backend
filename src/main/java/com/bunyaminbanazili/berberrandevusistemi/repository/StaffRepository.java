@@ -28,6 +28,8 @@ public interface StaffRepository extends JpaRepository<Staff, Long> {
 
     long countByBusinessId(Long businessId);
 
+    long countByBusinessIdAndActiveTrue(Long businessId);
+
     /** Aynı berbere aynı anda iki randevu yazılmasını engellemek için satır kilidi. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select s from Staff s where s.id = :id")

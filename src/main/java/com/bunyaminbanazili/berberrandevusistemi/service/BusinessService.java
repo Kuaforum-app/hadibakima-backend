@@ -41,6 +41,7 @@ public class BusinessService {
     private final AdminAuditService auditService;
     private final NotificationService notifications;
     private final MediaCleanupService mediaCleanup;
+    private final PlanGuard planGuard;
 
     private static final int MAX_IMAGES = 60;
     private static final int MAX_VIDEOS = 20;
@@ -48,7 +49,7 @@ public class BusinessService {
     public BusinessService(BusinessRepository businessRepository, DtoMapper mapper, QrCodeService qrCodeService,
                            FileStorageService fileStorageService, Clock clock,
                            AdminAuditService auditService, NotificationService notifications,
-                           MediaCleanupService mediaCleanup) {
+                           MediaCleanupService mediaCleanup, PlanGuard planGuard) {
         this.businessRepository = businessRepository;
         this.mapper = mapper;
         this.qrCodeService = qrCodeService;
@@ -57,6 +58,7 @@ public class BusinessService {
         this.auditService = auditService;
         this.notifications = notifications;
         this.mediaCleanup = mediaCleanup;
+        this.planGuard = planGuard;
     }
 
     @Transactional(readOnly = true)
@@ -237,6 +239,8 @@ public class BusinessService {
             b.setGalleryImages(MediaUrlPolicy.requireMediaList(b.getId(), r.galleryImages(), b.getGalleryImages(), MAX_IMAGES, "Fotoğraf sayısı"));
         }
         if (r.videos() != null) {
+            boolean hasNewVideo = r.videos().stream().anyMatch(url -> !b.getVideos().contains(url));
+            if (hasNewVideo) planGuard.requireVideo(b);
             b.setVideos(MediaUrlPolicy.requireMediaList(b.getId(), r.videos(), b.getVideos(), MAX_VIDEOS, "Video sayısı"));
         }
         LocalTime start = r.workStartTime() != null ? r.workStartTime() : b.getWorkStartTime();
@@ -251,6 +255,8 @@ public class BusinessService {
 
     private void addFiles(Business b, List<MultipartFile> files) {
         if (files == null || files.isEmpty()) throw new BadRequestException("En az bir dosya seçmelisiniz");
+        boolean hasVideo = files.stream().anyMatch(f -> PlanGuard.isVideoUrl(f.getOriginalFilename()));
+        if (hasVideo) planGuard.requireVideo(b);
         for (MultipartFile f : files) {
             UploadResponse up = fileStorageService.store(b.getId(), f);
             if ("VIDEO".equals(up.type())) {

@@ -57,12 +57,13 @@ public class InviteService {
     private final AppProperties props;
     private final Clock clock;
     private final InviteCodeCipher cipher;
+    private final PlanGuard planGuard;
 
     public InviteService(StaffInviteRepository invites, BusinessRepository businessRepository,
                          StaffRepository staffRepository, SaloonServiceRepository serviceRepository,
                          StaffService staffService, AuthService authService, AccountCodeService codes,
                          NotificationService notifications, AppProperties props, Clock clock,
-                         InviteCodeCipher cipher) {
+                         InviteCodeCipher cipher, PlanGuard planGuard) {
         this.invites = invites;
         this.businessRepository = businessRepository;
         this.staffRepository = staffRepository;
@@ -74,6 +75,7 @@ public class InviteService {
         this.props = props;
         this.clock = clock;
         this.cipher = cipher;
+        this.planGuard = planGuard;
     }
 
     // ------------------------------------------------------------------ sahip
@@ -126,6 +128,7 @@ public class InviteService {
     public AuthResponse join(JoinWithInviteRequest r) {
         StaffInvite i = usable(r.code(), true);
         Business b = i.getBusiness();
+        planGuard.requireStaffSlot(b);
         Staff s = staffService.newStaff(b, r.fullName(), r.email(), r.password(), r.phoneNumber(), StaffRole.STAFF);
         s.setTitle("Berber");
         s.setSortOrder((int) staffRepository.countByBusinessId(b.getId()));

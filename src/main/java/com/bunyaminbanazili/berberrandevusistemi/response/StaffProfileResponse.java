@@ -1,5 +1,7 @@
 package com.bunyaminbanazili.berberrandevusistemi.response;
 
+import com.bunyaminbanazili.berberrandevusistemi.enums.SubscriptionPlan;
+
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.List;
@@ -31,6 +33,9 @@ public record StaffProfileResponse(
     /** workStartTime/workEndTime: işletme saati; çalışan kendi saatini bu aralığın içinde seçer (M9). */
     public record BusinessSummary(Long id, String name, String slug, String publicUrl,
                                   LocalDate subscriptionEndsAt, boolean subscriptionActive,
-                                  LocalTime workStartTime, LocalTime workEndTime) {
+                                  LocalTime workStartTime, LocalTime workEndTime,
+                                  /** Paket ve sınırları; maxStaff null = sınırsız. */
+                                  SubscriptionPlan plan, Integer maxStaff,
+                                  boolean videoAllowed, boolean statsAllowed) {
     }
 }

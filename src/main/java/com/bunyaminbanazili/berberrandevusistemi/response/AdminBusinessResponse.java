@@ -1,5 +1,7 @@
 package com.bunyaminbanazili.berberrandevusistemi.response;
 
+import com.bunyaminbanazili.berberrandevusistemi.enums.SubscriptionPlan;
+
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 
@@ -15,6 +17,7 @@ public record AdminBusinessResponse(
         LocalDate subscriptionEndsAt,
         boolean subscriptionActive,
         boolean trial,
+        SubscriptionPlan plan,
         LocalDateTime createdAt,
         boolean published,
         /** Sahibin telefonu (satış/destek için arama) */

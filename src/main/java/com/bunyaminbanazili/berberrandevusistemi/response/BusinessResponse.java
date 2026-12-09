@@ -2,6 +2,7 @@ package com.bunyaminbanazili.berberrandevusistemi.response;
 
 import com.bunyaminbanazili.berberrandevusistemi.enums.BusinessAudience;
 import com.bunyaminbanazili.berberrandevusistemi.enums.BusinessCategory;
+import com.bunyaminbanazili.berberrandevusistemi.enums.SubscriptionPlan;
 
 import java.time.LocalDate;
 import java.time.LocalTime;
@@ -37,6 +38,11 @@ public record BusinessResponse(
         boolean subscriptionActive,
         /** Deneme sürümünde mi (Flutter: "Deneme süreniz X gün sonra bitiyor" uyarısı). */
         boolean trial,
+        /** Paket ve sınırları; maxStaff null = sınırsız. */
+        SubscriptionPlan plan,
+        Integer maxStaff,
+        boolean videoAllowed,
+        boolean statsAllowed,
         /** Aboneliğin bitmesine kalan gün (geçtiyse negatif). Flutter'da yenileme uyarısı için. */
         Long daysUntilExpiry,
         /** Müşteri sayfası yayında mı (sahip e-postasını doğrulayınca açılır). */

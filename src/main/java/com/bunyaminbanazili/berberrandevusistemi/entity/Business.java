@@ -2,6 +2,7 @@ package com.bunyaminbanazili.berberrandevusistemi.entity;
 
 import com.bunyaminbanazili.berberrandevusistemi.enums.BusinessAudience;
 import com.bunyaminbanazili.berberrandevusistemi.enums.BusinessCategory;
+import com.bunyaminbanazili.berberrandevusistemi.enums.SubscriptionPlan;
 import jakarta.persistence.*;
 
 import java.time.LocalDate;
@@ -78,6 +79,11 @@ public class Business {
     @Column(nullable = false)
     private boolean trial = false;
 
+    /** Abonelik paketi (personel/video/istatistik sınırları). */
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    private SubscriptionPlan plan = SubscriptionPlan.PREMIUM;
+
     /** Platform yöneticisi işletmeyi tamamen durdurabilir. */
     @Column(nullable = false)
     private boolean active = true;
@@ -152,6 +158,8 @@ public class Business {
     public void setClosedDays(Set<Integer> closedDays) { this.closedDays = closedDays; }
     public boolean isTrial() { return trial; }
     public void setTrial(boolean trial) { this.trial = trial; }
+    public SubscriptionPlan getPlan() { return plan; }
+    public void setPlan(SubscriptionPlan plan) { this.plan = plan; }
     public boolean isActive() { return active; }
     public void setActive(boolean active) { this.active = active; }
     public LocalDate getSubscriptionEndsAt() { return subscriptionEndsAt; }

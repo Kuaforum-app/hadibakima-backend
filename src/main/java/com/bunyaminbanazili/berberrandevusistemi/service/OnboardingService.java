@@ -3,6 +3,7 @@ package com.bunyaminbanazili.berberrandevusistemi.service;
 import com.bunyaminbanazili.berberrandevusistemi.entity.Business;
 import com.bunyaminbanazili.berberrandevusistemi.entity.Staff;
 import com.bunyaminbanazili.berberrandevusistemi.enums.StaffRole;
+import com.bunyaminbanazili.berberrandevusistemi.enums.SubscriptionPlan;
 import com.bunyaminbanazili.berberrandevusistemi.exception.ResourceAlreadyExistsException;
 import com.bunyaminbanazili.berberrandevusistemi.repository.BusinessRepository;
 import com.bunyaminbanazili.berberrandevusistemi.repository.StaffRepository;
@@ -57,6 +58,7 @@ public class OnboardingService {
         b.setClosedDays(new HashSet<>(Set.of(7)));
         b.setSubscriptionEndsAt(subscriptionEndsAt);
         b.setTrial(trial);
+        b.setPlan(trial ? SubscriptionPlan.PRO : SubscriptionPlan.PREMIUM);
         // Yöneticinin açtığı işletme direkt yayında; uygulamadan kaydolan, sahibi e-postasını doğrulayınca yayına girer
         b.setPublished(!trial);
         businessRepository.save(b);

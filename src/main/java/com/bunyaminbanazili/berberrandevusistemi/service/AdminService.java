@@ -76,6 +76,7 @@ public class AdminService {
         int years = r.subscriptionYears() != null ? r.subscriptionYears() : 1;
         Business b = onboardingService.createBusiness(r.businessName(), r.slug(), r.ownerFullName(), r.ownerEmail(),
                 r.ownerPassword(), r.ownerPhone(), LocalDate.now(clock).plusYears(years), false);
+        if (r.plan() != null) b.setPlan(r.plan());
         audit.log(actor, b, "ISLETME_ACILDI", years + " yil");
         return toResponse(b);
     }
@@ -115,6 +116,11 @@ public class AdminService {
         if (r.published() != null) {
             b.setPublished(r.published());
             append(detail, first, "published=" + r.published());
+            first = false;
+        }
+        if (r.plan() != null) {
+            b.setPlan(r.plan());
+            append(detail, first, "plan=" + r.plan());
             first = false;
         }
         if (r.followUpOn() != null) {
@@ -168,7 +174,7 @@ public class AdminService {
         return new AdminBusinessResponse(b.getId(), b.getName(), b.getSlug(), mapper.publicUrl(b.getSlug()),
                 owner != null ? owner.getFullName() : null, owner != null ? owner.getEmail() : null,
                 b.getStaff().size(), b.isActive(), b.getSubscriptionEndsAt(),
-                b.isOpenForBooking(LocalDate.now(clock)), b.isTrial(), b.getCreatedAt(), b.isPublished(),
+                b.isOpenForBooking(LocalDate.now(clock)), b.isTrial(), b.getPlan(), b.getCreatedAt(), b.isPublished(),
                 owner != null ? owner.getPhoneNumber() : null, recent,
                 b.getFollowUpOn(), lastSeenAt);
     }

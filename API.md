@@ -495,3 +495,18 @@ Uygulama açılırken `StartupSafetyCheck` denetler: geliştirme JWT anahtarı, 
 - Müşteriye WhatsApp bildirimi (SMS 15 Kasım'da kaldırıldı; berbere push bildirimi var)
 - Birden fazla sunucuya çıkılırsa hız sınırı sayaçlarının Redis'e taşınması (`RateLimiter`)
 - Dosyaların S3 / Cloudinary'e taşınması (sadece `FileStorageService` değişir)
+
+## Abonelik paketi (V21, 9 Ara)
+
+| Paket (`plan`) | Aktif personel (sahip dahil) | Video (işletme + portföy) | İstatistik (`GET /api/panel/stats`) |
+|---|---|---|---|
+| `BASLANGIC` | 2 | yok | yok |
+| `PRO` | 5 | var | var |
+| `PREMIUM` | sınırsız | var | var |
+
+- Uygulamadan kaydolan (deneme) işletme `PRO`; V21 öncesi işletmeler ve yöneticinin açtığı işletmeler (plan verilmezse) `PREMIUM`.
+- `GET /api/owner/business` ve `GET /api/panel/me` → `business`: `plan`, `maxStaff` (`null` = sınırsız), `videoAllowed`, `statsAllowed`. Arayüz kilitli özellikleri bununla gösterir.
+- Sınır aşılırsa **403** ve Türkçe mesaj: yeni personel (`POST /api/owner/staff`, davetle katılma, pasif personeli yeniden aktifleştirme), video yükleme ya da video listesine yeni url, istatistik.
+- Paket düşürülünce hiçbir şey silinmez ya da gizlenmez; yalnız sınırın üstüne yeni ekleme engellenir.
+- Yönetici: `PUT /api/admin/businesses/{id}` gövdesinde `"plan": "PRO"`; `POST` (işletme açma) gövdesinde isteğe bağlı `plan`. Yönetici listesi yanıtında `plan`. Fiyat backend'de tutulmaz.
+

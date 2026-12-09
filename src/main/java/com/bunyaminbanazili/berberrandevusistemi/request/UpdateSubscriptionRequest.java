@@ -1,5 +1,6 @@
 package com.bunyaminbanazili.berberrandevusistemi.request;
 
+import com.bunyaminbanazili.berberrandevusistemi.enums.SubscriptionPlan;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 
@@ -10,6 +11,7 @@ import java.time.LocalDate;
  * extendYears: mevcut bitişten (geçmişse bugünden) itibaren uzatır; endsAt: tarihi direkt ayarlar;
  * active: işletmeyi durdurur / açar; trial: deneme işaretini elle ayarlar (extendYears verilince otomatik false olur).
  * followUpOn: tekrar ara tarihi; clearFollowUp=true tarihi siler.
+ * plan: paketi değiştirir.
  */
 public record UpdateSubscriptionRequest(
         @Min(1) @Max(10) Integer extendYears,
@@ -18,6 +20,7 @@ public record UpdateSubscriptionRequest(
         Boolean trial,
         Boolean published,
         LocalDate followUpOn,
-        Boolean clearFollowUp
+        Boolean clearFollowUp,
+        SubscriptionPlan plan
 ) {
 }
