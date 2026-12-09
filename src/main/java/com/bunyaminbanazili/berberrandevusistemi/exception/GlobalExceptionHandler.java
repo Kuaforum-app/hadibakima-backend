@@ -126,6 +126,13 @@ public class GlobalExceptionHandler {
         return build(HttpStatus.PAYLOAD_TOO_LARGE, "Dosya çok büyük");
     }
 
+    /** İstemci bağlantıyı kesti (ör. video izlenirken ileri sarma, sayfadan çıkma): hata değil, yanıt yazılamaz. */
+    @ExceptionHandler({org.apache.catalina.connector.ClientAbortException.class,
+            org.springframework.web.context.request.async.AsyncRequestNotUsableException.class})
+    public void clientAborted(Exception ex) {
+        log.debug("İstemci bağlantıyı kesti: {}", ex.getMessage());
+    }
+
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ApiErrorResponse> unexpected(Exception ex) {
         log.error("Beklenmeyen hata", ex);
