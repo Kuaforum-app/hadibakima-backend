@@ -43,6 +43,7 @@ public record BusinessResponse(
         Integer maxStaff,
         boolean videoAllowed,
         boolean statsAllowed,
+        boolean voiceAllowed,
         /** Aboneliğin bitmesine kalan gün (geçtiyse negatif). Flutter'da yenileme uyarısı için. */
         Long daysUntilExpiry,
         /** Müşteri sayfası yayında mı (sahip e-postasını doğrulayınca açılır). */

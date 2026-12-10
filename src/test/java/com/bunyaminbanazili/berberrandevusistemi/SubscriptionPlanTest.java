@@ -143,6 +143,7 @@ class SubscriptionPlanTest {
         assertThat(biz.get("maxStaff").isNull()).isTrue();
         assertThat(biz.get("videoAllowed").asBoolean()).isTrue();
         assertThat(biz.get("statsAllowed").asBoolean()).isTrue();
+        assertThat(biz.get("voiceAllowed").asBoolean()).isTrue();
     }
 
     @Test
@@ -153,6 +154,7 @@ class SubscriptionPlanTest {
         assertThat(biz.get("maxStaff").asInt()).isEqualTo(2);
         assertThat(biz.get("videoAllowed").asBoolean()).isFalse();
         assertThat(biz.get("statsAllowed").asBoolean()).isFalse();
+        assertThat(biz.get("voiceAllowed").asBoolean()).isFalse();
 
         // 1. personel (sahip + 1 = 2) -> 2xx
         JsonNode resp1 = createStaff(staffBody("staff1-" + System.nanoTime() + "@test.com", "Usta"));

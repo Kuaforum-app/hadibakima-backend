@@ -36,6 +36,6 @@ public record StaffProfileResponse(
                                   LocalTime workStartTime, LocalTime workEndTime,
                                   /** Paket ve sınırları; maxStaff null = sınırsız. */
                                   SubscriptionPlan plan, Integer maxStaff,
-                                  boolean videoAllowed, boolean statsAllowed) {
+                                  boolean videoAllowed, boolean statsAllowed, boolean voiceAllowed) {
     }
 }

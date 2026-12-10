@@ -92,7 +92,7 @@ public class DtoMapper {
                 new ArrayList<>(b.getVideos()), items(b.getVideos(), tagMap, id -> true),
                 b.getWorkStartTime(), b.getWorkEndTime(), new HashSet<>(b.getClosedDays()),
                 b.isActive(), b.getSubscriptionEndsAt(), b.isOpenForBooking(today), b.isTrial(),
-                plan, plan.getMaxStaff(), plan.isVideoAllowed(), plan.isStatsAllowed(),
+                plan, plan.getMaxStaff(), plan.isVideoAllowed(), plan.isStatsAllowed(), plan.isVoiceAllowed(),
                 days, b.isPublished());
     }
 
@@ -106,7 +106,7 @@ public class DtoMapper {
         var summary = new StaffProfileResponse.BusinessSummary(b.getId(), b.getName(), b.getSlug(),
                 publicUrl(b.getSlug()), b.getSubscriptionEndsAt(), b.isOpenForBooking(LocalDate.now(clock)),
                 b.getWorkStartTime(), b.getWorkEndTime(),
-                plan, plan.getMaxStaff(), plan.isVideoAllowed(), plan.isStatsAllowed());
+                plan, plan.getMaxStaff(), plan.isVideoAllowed(), plan.isStatsAllowed(), plan.isVoiceAllowed());
         return new StaffProfileResponse(s.getId(), s.getFullName(), s.getEmail(), s.getPhoneNumber(),
                 s.getRole().name(), s.getTitle(), s.getBio(), s.getAvatarUrl(), s.getExperienceYears(),
                 new ArrayList<>(s.getCertificates()), new ArrayList<>(s.getPortfolioImages()),
