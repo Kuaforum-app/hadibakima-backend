@@ -38,13 +38,15 @@ public class PanelController {
     private final BusinessService businessService;
     private final AccountDeletionService accountDeletionService;
     private final MediaTagService mediaTagService;
+    private final DeletionPreviewService deletionPreviewService;
 
     public PanelController(StaffService staffService, AppointmentService appointmentService,
                            TimeBlockService timeBlockService, DashboardService dashboardService,
                            CatalogService catalogService, FileStorageService fileStorageService,
                            DeviceService deviceService, BusinessService businessService,
                            AccountDeletionService accountDeletionService, StatsService statsService,
-                           MediaTagService mediaTagService) {
+                           MediaTagService mediaTagService, DeletionPreviewService deletionPreviewService) {
+        this.deletionPreviewService = deletionPreviewService;
         this.businessService = businessService;
         this.accountDeletionService = accountDeletionService;
         this.staffService = staffService;
@@ -99,6 +101,12 @@ public class PanelController {
     public StaffProfileResponse updateMe(@AuthenticationPrincipal CustomUserDetails user,
                                          @Valid @RequestBody UpdateMyProfileRequest request) {
         return staffService.updateMe(user, request);
+    }
+
+    /** Hesap silme ekranı için ön bilgi: silinince müşteriye haber gitmeyen ileri randevu sayısı. */
+    @GetMapping("/me/delete-account")
+    public DeletionPreviewResponse deletionPreview(@AuthenticationPrincipal CustomUserDetails user) {
+        return deletionPreviewService.preview(user);
     }
 
     /** Hesabı sil (şifreyle onaylanır). Sahipse işletme bütünüyle silinir. */

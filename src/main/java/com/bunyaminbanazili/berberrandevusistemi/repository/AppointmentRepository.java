@@ -199,4 +199,9 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
               and a.proposalExpiresAt <= :now
             """)
     List<Appointment> findExpiredProposals(@Param("now") LocalDateTime now);
+
+    /** İleri tarihli randevu sayısı (hesap silme uyarısı): işletmenin tümü. */
+    long countByBusiness_IdAndStatusInAndStartTimeAfter(Long businessId, Collection<AppointmentStatus> statuses, LocalDateTime after);
+    /** İleri tarihli randevu sayısı: tek personel. */
+    long countByStaff_IdAndStatusInAndStartTimeAfter(Long staffId, Collection<AppointmentStatus> statuses, LocalDateTime after);
 }
