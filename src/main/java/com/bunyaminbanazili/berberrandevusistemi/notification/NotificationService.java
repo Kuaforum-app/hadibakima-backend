@@ -191,4 +191,33 @@ public class NotificationService {
         List<String> tokens = devices.findRecipientTokens(ownerId, b.getId(), StaffRole.OWNER);
         if (!tokens.isEmpty()) events.publishEvent(new PushMessage(tokens, title, body, Map.of("type", "ADMIN_PROFILE_EDIT")));
     }
+
+    /** Paketin bitmesine daysLeft gün kaldı (7, 1) ya da dün bitti (-1): sahibe haber ver. */
+    public void subscriptionReminder(Business b, long daysLeft) {
+        String what = b.isTrial() ? "Deneme süren" : "Paketin";
+        String title;
+        String body;
+        if (daysLeft < 0) {
+            title = what + " sona erdi";
+            body = "Müşterilerin artık randevu alamıyor. Yenilemek için Menü > Paketim.";
+        } else if (daysLeft == 1) {
+            title = what + " yarın bitiyor";
+            body = "Yarından sonra müşterilerin randevu alamaz. Yenilemek için Menü > Paketim.";
+        } else {
+            title = what + " " + daysLeft + " gün sonra bitiyor";
+            body = "Son gün " + b.getSubscriptionEndsAt().format(DateTimeFormatter.ofPattern("d MMMM", TR))
+                    + ". Kesinti olmasın diye Menü > Paketim'den yenileyebilirsin.";
+        }
+        toOwner(b, "SUBSCRIPTION", title, body);
+    }
+
+    private void toOwner(Business b, String type, String title, String body) {
+        events.publishEvent(new LiveEvent(b.getId(), Set.of(), type, title, body, null, null));
+        record(b.getId(), null, null, type, title, body);
+        Long ownerId = b.getStaff().stream()
+                .filter(x -> x.getRole() == StaffRole.OWNER).map(x -> x.getId()).findFirst().orElse(null);
+        if (ownerId == null) return;
+        List<String> tokens = devices.findRecipientTokens(ownerId, b.getId(), StaffRole.OWNER);
+        if (!tokens.isEmpty()) events.publishEvent(new PushMessage(tokens, title, body, Map.of("type", type)));
+    }
 }

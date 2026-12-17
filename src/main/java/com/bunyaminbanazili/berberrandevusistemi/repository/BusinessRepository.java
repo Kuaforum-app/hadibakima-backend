@@ -7,6 +7,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.time.LocalDate;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -18,6 +19,9 @@ public interface BusinessRepository extends JpaRepository<Business, Long> {
     java.util.List<Business> findByActiveTrueAndPublishedTrueOrderByIdAsc();
 
     boolean existsBySlug(String slug);
+
+    /** Paket bitiş günü verilen günlerden biri olan aktif işletmeler (paket bitiş uyarısı). */
+    List<Business> findByActiveTrueAndSubscriptionEndsAtIn(Collection<LocalDate> days);
 
     @Query("""
             select new com.bunyaminbanazili.berberrandevusistemi.response.PublicBusinessListItem(
