@@ -146,7 +146,7 @@ Randevuya 2 saatten fazla varsa iptal eder (`cancellable` alanı bunu söyler). 
 - `proposal/accept` → önerilen saat, randevu doğrudan `CONFIRMED`.
 - **`POST /api/public/appointments/{token}/reschedule`** `{ "startTime": "2026-12-10T14:00:00" }` → müşteri istediği boş saati seçer (aynı personel, aynı süre; boş saatler için `GET /api/public/businesses/{slug}/availability`). Randevu `PENDING` kalır, öneri silinir, işletmeye yeni istek bildirimi gider, işletme yeniden onaylar. Dolu saat `409` (öneri durur, tekrar seçilebilir), geçmiş saat / rezervasyon penceresi dışı `400`, öneri yoksa `400` "Bu randevu için saat değişikliği istenmedi".
 - `proposal/decline` = "eski saatte kalayım": eski saat hâlâ boşsa `CONFIRMED` döner; dolduysa öneri silinir, randevu `PENDING` kalır, `409` "Eski saat artık dolu, lütfen yeni bir saat seçin".
-- Öneri süresi dolarsa öneri silinir, randevu `PENDING` istek olarak kalır.
+- **17 Ara:** Öneri süresi dolarsa (müşteri yanıt vermedi) randevu **`CANCELED`** olur, `rejectReason` = "Saat değişikliği isteğine yanıt verilmedi", işletmeye `PROPOSAL_EXPIRED` ("… randevusu iptal edildi. Gerekirse müşteriyi ara."). Süresi geçmiş öneriye `accept` ya da `reschedule` gelirse de aynı iptal + `400` "Önerinin süresi doldu". Önerilen personel bu arada ayrıldıysa `accept` → `409` "Bu saat artık uygun değil", öneri silinir, randevu öneri yok `PENDING` (işletmenin İstekler listesi). Öneri bekleyen randevuya işletmeye "yanıt bekleyen istek" hatırlatması gitmez ve saatinde "işletme yanıt vermedi" diye düşürülmez.
 
 ---
 

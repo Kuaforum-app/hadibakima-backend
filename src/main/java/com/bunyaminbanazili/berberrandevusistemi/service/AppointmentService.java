@@ -462,8 +462,20 @@ public class AppointmentService {
         }
         LocalDateTime now = LocalDateTime.now(clock);
         if (a.getStatus() != AppointmentStatus.PENDING || a.getProposalExpiresAt() == null || !a.getProposalExpiresAt().isAfter(now)) {
+            boolean wasHeld = a.getStatus() == AppointmentStatus.PENDING;
             a.clearProposal();
+            // Süresi dolan istek: randevu iptal (RequestJobs.expireProposals ile aynı kural)
+            if (wasHeld) {
+                a.setStatus(AppointmentStatus.CANCELED);
+                a.setRejectReason(com.bunyaminbanazili.berberrandevusistemi.notification.RequestJobs.PROPOSAL_EXPIRED_REASON);
+            }
             throw new BadRequestException("Önerinin süresi doldu");
+        }
+        // Önerilen personel ayrıldıysa öneri düşer; istek işletmenin İstekler listesine döner
+        if (!a.getProposedStaff().isActive()) {
+            a.clearProposal();
+            notifications.changed(a);
+            throw ConflictException.slotTaken("Bu saat artık uygun değil");
         }
         Staff staff = staffRepository.findByIdForUpdate(a.getProposedStaff().getId()).orElseThrow();
         if (!availability.isFree(staff, a.getProposedStartTime(), a.getProposedEndTime(), a.getId())) {
@@ -517,6 +529,12 @@ public class AppointmentService {
         // Kosul: status PENDING ve hasProposal()
         if (a.getStatus() != AppointmentStatus.PENDING || !a.hasProposal()) {
             throw new BadRequestException("Bu randevu için saat değişikliği istenmedi");
+        }
+        if (a.getProposalExpiresAt() == null || !a.getProposalExpiresAt().isAfter(LocalDateTime.now(clock))) {
+            a.clearProposal();
+            a.setStatus(AppointmentStatus.CANCELED);
+            a.setRejectReason(com.bunyaminbanazili.berberrandevusistemi.notification.RequestJobs.PROPOSAL_EXPIRED_REASON);
+            throw new BadRequestException("Önerinin süresi doldu");
         }
 
         LocalDateTime start = startTime.truncatedTo(ChronoUnit.MINUTES);

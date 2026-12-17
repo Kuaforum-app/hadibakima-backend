@@ -19,12 +19,14 @@ import java.util.List;
  * 1) Saati yaklaşan ve hâlâ yanıtlanmayan istek için berbere bir kez hatırlatma gönderir.
  * 2) Saati gelmiş/geçmiş bekleyen isteği düşürür; müşteri randevu linkinde nedenini görür.
  * 3) Onaylı randevudan 2 saat önce personele hatırlatma gönderir (müşteriye WhatsApp'tan hatırlatsın diye).
- * 4) Müşterinin yanıt vermediği saat önerisini düşürür.
+ * 4) Müşterinin yanıt vermediği saat değişikliği isteğinde randevuyu iptal eder (eski saat zaten başkasına açılmıştı).
  */
 @Component
 public class RequestJobs {
 
     public static final String EXPIRED_REASON = "İşletme isteğe zamanında yanıt veremedi";
+    /** Müşteri saat değişikliği isteğine süresinde yanıt vermedi (kullanıcı kararı 17 Ara: randevu iptal olur). */
+    public static final String PROPOSAL_EXPIRED_REASON = "Saat değişikliği isteğine yanıt verilmedi";
 
     /** Onaylı randevudan kaç dakika önce personele hatırlatma gider. */
     public static final int STAFF_REMINDER_MINUTES = 120;
@@ -57,8 +59,8 @@ public class RequestJobs {
         // Aynı sınıf içinden çağrıda @Transactional devreye girmez (Spring proxy'si atlanır);
         // her adım kendi işleminde çalışsın ki değişiklikler kaydedilsin ve biri hata verirse diğerleri etkilenmesin.
         tx.executeWithoutResult(s -> remindPending(now));
-        tx.executeWithoutResult(s -> expireOverdue(now));
         tx.executeWithoutResult(s -> expireProposals(now));
+        tx.executeWithoutResult(s -> expireOverdue(now));
         tx.executeWithoutResult(s -> remindUpcoming(now));
     }
 
@@ -103,7 +105,13 @@ public class RequestJobs {
     public int expireProposals(LocalDateTime now) {
         List<Appointment> list = appointments.findExpiredProposals(now);
         for (Appointment a : list) {
+            boolean wasHeld = a.getStatus() == AppointmentStatus.PENDING;
             a.clearProposal();
+            // Eski saat öneriyle birlikte başkasına açıldı; cevap gelmediyse randevu iptal olur (kullanıcı kararı 17 Ara).
+            if (wasHeld) {
+                a.setStatus(AppointmentStatus.CANCELED);
+                a.setRejectReason(PROPOSAL_EXPIRED_REASON);
+            }
             notifications.proposalExpired(a);
         }
         return list.size();

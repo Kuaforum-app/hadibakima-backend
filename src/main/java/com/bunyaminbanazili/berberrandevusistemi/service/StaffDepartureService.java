@@ -58,15 +58,15 @@ public class StaffDepartureService {
             );
         }
 
-        // Bu personele yönelik bekleyen önerileri temizle (randevu eski saatinde ve eski personelinde kalır).
+        // Bu personele yönelik bekleyen önerileri temizle; randevu işletmenin İstekler listesine düşer, işletme yeni saat verir.
         List<Appointment> proposals = appointmentRepository.findProposalsOverlapping(
-                staff.getId(), now, now.plusYears(5), AppointmentStatus.BLOCKING);
+                staff.getId(), now, now.plusYears(5), EnumSet.of(AppointmentStatus.PENDING));
         for (Appointment a : proposals) {
             a.clearProposal();
         }
 
         List<Appointment> pendingAppointments = futureAppointments.stream()
-                .filter(a -> a.getStatus() == AppointmentStatus.PENDING)
+                .filter(a -> a.getStatus() == AppointmentStatus.PENDING && !a.hasProposal())
                 .toList();
 
         if (pendingAppointments.isEmpty()) {

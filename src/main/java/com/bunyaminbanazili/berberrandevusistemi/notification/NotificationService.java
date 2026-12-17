@@ -175,7 +175,7 @@ public class NotificationService {
     /** Müşteri öneriye yanıt vermedi, süre doldu. */
     public void proposalExpired(Appointment a) {
         publish(a, shortName(a.getCustomerName()) + " yanıt vermedi",
-                "Öneri süresi doldu, " + when(a.getStartTime()) + " geçerli.",
+                "Saat değişikliğine yanıt gelmedi, " + when(a.getStartTime()) + " randevusu iptal edildi. Gerekirse müşteriyi ara.",
                 "PROPOSAL_EXPIRED");
     }
 

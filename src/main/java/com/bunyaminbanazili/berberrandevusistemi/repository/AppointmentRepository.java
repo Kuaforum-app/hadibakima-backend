@@ -119,6 +119,7 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
     @Query("""
             select a from Appointment a
             where a.status = com.bunyaminbanazili.berberrandevusistemi.enums.AppointmentStatus.PENDING
+              and a.proposedStartTime is null
               and a.startTime <= :now
             """)
     List<Appointment> findOverduePending(@Param("now") LocalDateTime now);
@@ -129,6 +130,7 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
             join fetch a.staff
             join fetch a.business
             where a.status = com.bunyaminbanazili.berberrandevusistemi.enums.AppointmentStatus.PENDING
+              and a.proposedStartTime is null
               and a.reminderSentAt is null
               and a.startTime > :now and a.startTime <= :until
             """)
@@ -188,6 +190,7 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
                                                        @Param("from") LocalDateTime from,
                                                        @Param("to") LocalDateTime to,
                                                        @Param("statuses") Collection<AppointmentStatus> statuses);
+
 
     /** Süresi dolmuş önerileri bulur (temizleme/uyarı için). */
     @Query("""
