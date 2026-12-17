@@ -1,0 +1,59 @@
+package com.bunyaminbanazili.berberrandevusistemi.entity;
+
+import jakarta.persistence.*;
+
+import java.time.LocalDateTime;
+
+/** Müşteriye giden bir WhatsApp mesajının kaydı; aynı randevuya aynı tür mesajın tekrarını önler ve Meta teslim/okundu bilgisini saklar. */
+@Entity
+@Table(name = "customer_messages")
+public class CustomerMessage {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @Column(name = "business_id", nullable = false)
+    private Long businessId;
+
+    @Column(name = "appointment_id")
+    private Long appointmentId;
+
+    /** Mesaj türü: CONFIRMATION, REMINDER_DAY, REMINDER_2H, REPLY. */
+    @Column(nullable = false, length = 30)
+    private String type;
+
+    @Column(name = "wa_message_id", length = 128)
+    private String waMessageId;
+
+    /** Mesaj durumu: SENT, DELIVERED, READ, FAILED, SKIPPED. */
+    @Column(nullable = false, length = 20)
+    private String status;
+
+    @Column(length = 300)
+    private String error;
+
+    @Column(name = "created_at", nullable = false, updatable = false)
+    private LocalDateTime createdAt;
+
+    @Column(name = "updated_at", nullable = false)
+    private LocalDateTime updatedAt;
+
+    public Long getId() { return id; }
+    public Long getBusinessId() { return businessId; }
+    public void setBusinessId(Long businessId) { this.businessId = businessId; }
+    public Long getAppointmentId() { return appointmentId; }
+    public void setAppointmentId(Long appointmentId) { this.appointmentId = appointmentId; }
+    public String getType() { return type; }
+    public void setType(String type) { this.type = type; }
+    public String getWaMessageId() { return waMessageId; }
+    public void setWaMessageId(String waMessageId) { this.waMessageId = waMessageId; }
+    public String getStatus() { return status; }
+    public void setStatus(String status) { this.status = status; }
+    public String getError() { return error; }
+    public void setError(String error) { this.error = error; }
+    public LocalDateTime getCreatedAt() { return createdAt; }
+    public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
+    public LocalDateTime getUpdatedAt() { return updatedAt; }
+    public void setUpdatedAt(LocalDateTime updatedAt) { this.updatedAt = updatedAt; }
+}
