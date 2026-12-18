@@ -2,6 +2,7 @@ package com.bunyaminbanazili.berberrandevusistemi.privacy;
 
 import com.bunyaminbanazili.berberrandevusistemi.config.AppProperties;
 import com.bunyaminbanazili.berberrandevusistemi.repository.AppointmentRepository;
+import com.bunyaminbanazili.berberrandevusistemi.repository.CustomerMessageRepository;
 import com.bunyaminbanazili.berberrandevusistemi.repository.NotificationLogRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -18,25 +19,29 @@ import java.time.LocalDateTime;
  * KVKK m.7: kişisel veri, işlenme amacı için gereken süreden uzun tutulmaz.
  * Her gece, saklama süresini (varsayılan 24 ay) aşan randevulardaki müşteri bilgileri anonimleştirilir;
  * bildirim kaydı (müşteri adı içerir) {@value #NOTIFICATION_LOG_DAYS} günden eskiyse silinir.
+ * WhatsApp mesaj kaydı (yalnız kimlikler) {@value #CUSTOMER_MESSAGE_DAYS} günden eskiyse silinir.
  */
 @Component
 public class DataRetentionJob {
 
     public static final String ANONYMOUS = "Silinmiş müşteri";
     public static final int NOTIFICATION_LOG_DAYS = 90;
+    public static final int CUSTOMER_MESSAGE_DAYS = 90;
     private static final Logger log = LoggerFactory.getLogger(DataRetentionJob.class);
 
     private final AppointmentRepository appointments;
     private final NotificationLogRepository notificationLogs;
+    private final CustomerMessageRepository customerMessages;
     private final AppProperties props;
     private final Clock clock;
     private final TransactionTemplate tx;
 
     public DataRetentionJob(AppointmentRepository appointments, NotificationLogRepository notificationLogs,
-                            AppProperties props, Clock clock, PlatformTransactionManager transactionManager) {
+                            CustomerMessageRepository customerMessages, AppProperties props, Clock clock, PlatformTransactionManager transactionManager) {
         this.tx = new TransactionTemplate(transactionManager);
         this.appointments = appointments;
         this.notificationLogs = notificationLogs;
+        this.customerMessages = customerMessages;
         this.props = props;
         this.clock = clock;
     }
@@ -46,6 +51,7 @@ public class DataRetentionJob {
         if (!props.requestJobsEnabled()) return;
         // this.anonymize(...) proxy'yi atlar, @Transactional çalışmaz; işlemi burada açıyoruz.
         tx.execute(s -> notificationLogs.deleteOlderThan(LocalDateTime.now(clock).minusDays(NOTIFICATION_LOG_DAYS)));
+        tx.execute(s -> customerMessages.deleteOlderThan(LocalDateTime.now(clock).minusDays(CUSTOMER_MESSAGE_DAYS)));
         Integer n = tx.execute(s -> anonymize(LocalDateTime.now(clock)));
         if (n == null) return;
         if (n > 0) log.info("Saklama süresi dolan {} randevunun müşteri bilgisi anonimleştirildi", n);

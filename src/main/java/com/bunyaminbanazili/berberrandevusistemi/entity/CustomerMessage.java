@@ -23,6 +23,10 @@ public class CustomerMessage {
     @Column(nullable = false, length = 30)
     private String type;
 
+    /** Mesajın gönderildiği andaki randevu başlangıcı (randevu taşınınca yeni saat için tekrar gönderilebilsin). */
+    @Column(name = "appointment_start")
+    private LocalDateTime appointmentStart;
+
     @Column(name = "wa_message_id", length = 128)
     private String waMessageId;
 
@@ -46,6 +50,8 @@ public class CustomerMessage {
     public void setAppointmentId(Long appointmentId) { this.appointmentId = appointmentId; }
     public String getType() { return type; }
     public void setType(String type) { this.type = type; }
+    public LocalDateTime getAppointmentStart() { return appointmentStart; }
+    public void setAppointmentStart(LocalDateTime appointmentStart) { this.appointmentStart = appointmentStart; }
     public String getWaMessageId() { return waMessageId; }
     public void setWaMessageId(String waMessageId) { this.waMessageId = waMessageId; }
     public String getStatus() { return status; }

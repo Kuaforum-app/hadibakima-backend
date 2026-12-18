@@ -1,0 +1,142 @@
+package com.bunyaminbanazili.berberrandevusistemi.notification.whatsapp;
+
+import com.bunyaminbanazili.berberrandevusistemi.entity.Appointment;
+import com.bunyaminbanazili.berberrandevusistemi.entity.CustomerMessage;
+import com.bunyaminbanazili.berberrandevusistemi.entity.SaloonService;
+import com.bunyaminbanazili.berberrandevusistemi.repository.CustomerMessageRepository;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Clock;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.List;
+import java.util.Locale;
+import java.util.Optional;
+import java.util.stream.Collectors;
+
+/**
+ * Müşteriye tek WhatsApp şablon mesajı gönderir ve customer_messages tablosuna kaydeder.
+ *
+ * Meta onayına gidecek şablon metinleri:
+ * <ul>
+ *   <li>randevu_onay: "Merhaba {{1}}, {{2}} randevun onaylandı: {{3}} · {{4}}. Randevunu görmek ya da iptal etmek için aşağıdaki düğmeye dokun."</li>
+ *   <li>randevu_hatirlatma: "Merhaba {{1}}, {{2}} randevun {{3}}. Gelebilecek misin?"</li>
+ * </ul>
+ */
+@Service
+public class CustomerMessageSender {
+
+    public static final String TEMPLATE_CONFIRMATION = "randevu_onay";
+    public static final String TEMPLATE_REMINDER = "randevu_hatirlatma";
+
+    private static final Locale TR = Locale.forLanguageTag("tr-TR");
+    private static final DateTimeFormatter TIME_FORMAT = DateTimeFormatter.ofPattern("HH:mm", TR);
+    private static final DateTimeFormatter FULL_FORMAT = DateTimeFormatter.ofPattern("d MMMM EEEE HH:mm", TR);
+
+    private final WhatsAppGateway gateway;
+    private final WhatsAppProperties props;
+    private final CustomerMessageRepository messages;
+    private final Clock clock;
+
+    public CustomerMessageSender(WhatsAppGateway gateway, WhatsAppProperties props,
+                                 CustomerMessageRepository messages, Clock clock) {
+        this.gateway = gateway;
+        this.props = props;
+        this.messages = messages;
+        this.clock = clock;
+    }
+
+    /** Tek mesaj gönderir ve kaydeder; döndürdüğü değer kaydın durumu (SENT, FAILED, SKIPPED). */
+    @Transactional
+    public String send(Appointment a, String type) {
+        LocalDateTime now = LocalDateTime.now(clock);
+        CustomerMessage m = new CustomerMessage();
+        m.setBusinessId(a.getBusiness().getId());
+        m.setAppointmentId(a.getId());
+        m.setType(type);
+        m.setAppointmentStart(a.getStartTime());
+        m.setCreatedAt(now);
+        m.setUpdatedAt(now);
+
+        if (!props.active()) {
+            m.setStatus("SKIPPED");
+            messages.save(m);
+            return "SKIPPED";
+        }
+
+        WhatsAppTemplate t;
+        if ("CONFIRMATION".equals(type)) {
+            t = new WhatsAppTemplate(
+                    a.getCustomerPhone(),
+                    TEMPLATE_CONFIRMATION,
+                    List.of(firstName(a), a.getBusiness().getName(), when(a.getStartTime(), now), services(a)),
+                    List.of(),
+                    a.getManageToken());
+        } else {
+            List<String> payloads;
+            try {
+                payloads = List.of(
+                        ReplyPayload.create(props.appSecret(), a.getId(), ReplyPayload.Action.GELIYORUM, a.getStartTime()),
+                        ReplyPayload.create(props.appSecret(), a.getId(), ReplyPayload.Action.GELEMIYORUM, a.getStartTime()),
+                        ReplyPayload.create(props.appSecret(), a.getId(), ReplyPayload.Action.BASKA_GUN, a.getStartTime()));
+            } catch (IllegalStateException e) {
+                m.setStatus("FAILED");
+                m.setError("WHATSAPP_APP_SECRET bos");
+                messages.save(m);
+                return "FAILED";
+            }
+            t = new WhatsAppTemplate(
+                    a.getCustomerPhone(),
+                    TEMPLATE_REMINDER,
+                    List.of(firstName(a), a.getBusiness().getName(), when(a.getStartTime(), now)),
+                    payloads,
+                    null);
+        }
+
+        Optional<String> id = gateway.send(t);
+        if (id.isPresent()) {
+            m.setStatus("SENT");
+            m.setWaMessageId(id.get());
+        } else {
+            m.setStatus("FAILED");
+            m.setError("gönderilemedi");
+        }
+        messages.save(m);
+        return m.getStatus();
+    }
+
+    static String firstName(Appointment a) {
+        String name = a.getCustomerName();
+        if (name == null || name.isBlank()) {
+            return "değerli müşterimiz";
+        }
+        String trimmed = name.trim();
+        int space = trimmed.indexOf(' ');
+        return space > 0 ? trimmed.substring(0, space) : trimmed;
+    }
+
+    static String when(LocalDateTime t, LocalDateTime now) {
+        LocalDate date = t.toLocalDate();
+        LocalDate today = now.toLocalDate();
+        if (date.equals(today)) {
+            return "bugün " + t.format(TIME_FORMAT);
+        }
+        if (date.equals(today.plusDays(1))) {
+            return "yarın " + t.format(TIME_FORMAT);
+        }
+        return t.format(FULL_FORMAT);
+    }
+
+    static String services(Appointment a) {
+        if (a.getServices() == null || a.getServices().isEmpty()) {
+            return "randevu";
+        }
+        String joined = a.getServices().stream()
+                .map(SaloonService::getName)
+                .filter(n -> n != null && !n.isBlank())
+                .collect(Collectors.joining(", "));
+        return joined.isEmpty() ? "randevu" : joined;
+    }
+}
