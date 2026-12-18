@@ -36,6 +36,8 @@ public record StaffProfileResponse(
                                   LocalTime workStartTime, LocalTime workEndTime,
                                   /** Paket ve sınırları; maxStaff null = sınırsız. */
                                   SubscriptionPlan plan, Integer maxStaff,
-                                  boolean videoAllowed, boolean statsAllowed, boolean voiceAllowed) {
+                                  boolean videoAllowed, boolean statsAllowed, boolean voiceAllowed,
+                                  /** Paket otomatik WhatsApp içeriyor mu (yalnız PRO) ve HadiBakıma hattı açık mı (18 Ara). */
+                                  boolean whatsappAllowed, boolean whatsappAvailable) {
     }
 }

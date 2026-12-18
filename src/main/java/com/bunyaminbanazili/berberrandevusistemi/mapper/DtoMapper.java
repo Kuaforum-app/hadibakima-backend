@@ -80,7 +80,7 @@ public class DtoMapper {
                 b.isOpenForBooking(today),
                 services.stream().map(this::toService).toList(),
                 staff.stream().map(st -> toStaffPublic(st, tagMap)).toList(),
-                whatsapp.active() && b.isWhatsappEnabled());
+                whatsapp.active() && b.isWhatsappEnabled() && b.getPlan().isWhatsappAllowed());
     }
 
     public BusinessResponse toBusiness(Business b) {
@@ -97,7 +97,7 @@ public class DtoMapper {
                 b.getWorkStartTime(), b.getWorkEndTime(), new HashSet<>(b.getClosedDays()),
                 b.isActive(), b.getSubscriptionEndsAt(), b.isOpenForBooking(today), b.isTrial(),
                 plan, plan.getMaxStaff(), plan.isVideoAllowed(), plan.isStatsAllowed(), plan.isVoiceAllowed(),
-                days, b.isPublished(), b.isWhatsappEnabled(), whatsapp.active());
+                days, b.isPublished(), b.isWhatsappEnabled(), whatsapp.active(), plan.isWhatsappAllowed());
     }
 
     public StaffProfileResponse toStaffProfile(Staff s) {
@@ -110,7 +110,8 @@ public class DtoMapper {
         var summary = new StaffProfileResponse.BusinessSummary(b.getId(), b.getName(), b.getSlug(),
                 publicUrl(b.getSlug()), b.getSubscriptionEndsAt(), b.isOpenForBooking(LocalDate.now(clock)),
                 b.getWorkStartTime(), b.getWorkEndTime(),
-                plan, plan.getMaxStaff(), plan.isVideoAllowed(), plan.isStatsAllowed(), plan.isVoiceAllowed());
+                plan, plan.getMaxStaff(), plan.isVideoAllowed(), plan.isStatsAllowed(), plan.isVoiceAllowed(),
+                plan.isWhatsappAllowed(), whatsapp.active());
         return new StaffProfileResponse(s.getId(), s.getFullName(), s.getEmail(), s.getPhoneNumber(),
                 s.getRole().name(), s.getTitle(), s.getBio(), s.getAvatarUrl(), s.getExperienceYears(),
                 new ArrayList<>(s.getCertificates()), new ArrayList<>(s.getPortfolioImages()),

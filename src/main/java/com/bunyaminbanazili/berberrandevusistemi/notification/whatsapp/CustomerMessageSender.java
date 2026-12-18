@@ -52,6 +52,18 @@ public class CustomerMessageSender {
         this.optOuts = optOuts;
     }
 
+    /**
+     * Bu randevunun müşteri hatırlatmasını otomatik WhatsApp üstleniyor mu: hat açık ve anahtar dolu, telefon var,
+     * gönderimi engelleyen bir sebep yok (paket, işletme ayarı, müşteri isteği) ve bu saat için başarısız gönderim yok.
+     * true ise personele "müşteriye hatırlat" bildirimi gitmez; false ise eski yol (personel bildirimi) çalışır.
+     */
+    public boolean handlesReminder(Appointment a) {
+        if (!props.active() || props.appSecret() == null || props.appSecret().isBlank()) return false;
+        if (a.getCustomerPhone() == null || a.getCustomerPhone().isBlank()) return false;
+        if (skipReason(a) != null) return false;
+        return !messages.existsByAppointmentIdAndAppointmentStartAndStatus(a.getId(), a.getStartTime(), "FAILED");
+    }
+
     /** Tek mesaj gönderir ve kaydeder; döndürdüğü değer kaydın durumu (SENT, FAILED, SKIPPED). */
     @Transactional
     public String send(Appointment a, String type) {
@@ -121,6 +133,9 @@ public class CustomerMessageSender {
     }
 
     private String skipReason(Appointment a) {
+        if (!a.getBusiness().getPlan().isWhatsappAllowed()) {
+            return "paket otomatik WhatsApp içermiyor";
+        }
         if (!a.getBusiness().isWhatsappEnabled()) {
             return "işletme WhatsApp mesajlarını kapattı";
         }

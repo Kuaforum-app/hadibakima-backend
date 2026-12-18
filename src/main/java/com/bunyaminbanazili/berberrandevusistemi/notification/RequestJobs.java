@@ -3,6 +3,7 @@ package com.bunyaminbanazili.berberrandevusistemi.notification;
 import com.bunyaminbanazili.berberrandevusistemi.config.AppProperties;
 import com.bunyaminbanazili.berberrandevusistemi.entity.Appointment;
 import com.bunyaminbanazili.berberrandevusistemi.enums.AppointmentStatus;
+import com.bunyaminbanazili.berberrandevusistemi.notification.whatsapp.CustomerMessageSender;
 import com.bunyaminbanazili.berberrandevusistemi.repository.AppointmentRepository;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
@@ -18,7 +19,7 @@ import java.util.List;
  * Bekleyen isteklerin bakımı (dakikada bir):
  * 1) Saati yaklaşan ve hâlâ yanıtlanmayan istek için berbere bir kez hatırlatma gönderir.
  * 2) Saati gelmiş/geçmiş bekleyen isteği düşürür; müşteri randevu linkinde nedenini görür.
- * 3) Onaylı randevudan 2 saat önce personele hatırlatma gönderir (müşteriye WhatsApp'tan hatırlatsın diye).
+ * 3) Onaylı randevudan 2 saat önce personele hatırlatma gönderir (müşteriye WhatsApp'tan hatırlatsın diye). PRO'da otomatik WhatsApp çalışıyorsa bu bildirim gitmez (CustomerMessageSender.handlesReminder).
  * 4) Müşterinin yanıt vermediği saat değişikliği isteğinde randevuyu iptal eder (eski saat zaten başkasına açılmıştı).
  */
 @Component
@@ -41,15 +42,18 @@ public class RequestJobs {
     private final AppProperties props;
     private final Clock clock;
     private final TransactionTemplate tx;
+    private final CustomerMessageSender customerMessages;
 
     public RequestJobs(AppointmentRepository appointments, NotificationService notifications,
                        AppProperties props, Clock clock,
-                       PlatformTransactionManager transactionManager) {
+                       PlatformTransactionManager transactionManager,
+                       CustomerMessageSender customerMessages) {
         this.tx = new TransactionTemplate(transactionManager);
         this.appointments = appointments;
         this.notifications = notifications;
         this.props = props;
         this.clock = clock;
+        this.customerMessages = customerMessages;
     }
 
     @Scheduled(fixedDelayString = "${app.requests.check-interval-ms:60000}", initialDelayString = "${app.requests.check-interval-ms:60000}")
@@ -64,17 +68,21 @@ public class RequestJobs {
         tx.executeWithoutResult(s -> remindUpcoming(now));
     }
 
-    /** Personel hatırlatması gönderilen randevu sayısını döner. */
+    /** Personel hatırlatması gönderilen randevu sayısını döner (otomatik WhatsApp'ın üstlendikleri sayılmaz, yine de işaretlenir). */
     @Transactional
     public int remindUpcoming(LocalDateTime now) {
         LocalDateTime until = now.plusMinutes(STAFF_REMINDER_MINUTES);
         List<Appointment> list = appointments.findConfirmedNeedingStaffReminder(
                 until.minusMinutes(STAFF_REMINDER_WINDOW_MINUTES), until);
+        int sent = 0;
         for (Appointment a : list) {
             a.setStaffReminderFor(a.getStartTime());
+            // PRO'da müşteriye otomatik WhatsApp hatırlatması gidiyorsa personele ayrıca bildirim gitmez (müşteriye iki mesaj gitmesin)
+            if (customerMessages.handlesReminder(a)) continue;
             notifications.upcomingReminder(a);
+            sent++;
         }
-        return list.size();
+        return sent;
     }
 
     /** Hatırlatma gönderilen istek sayısını döner. */

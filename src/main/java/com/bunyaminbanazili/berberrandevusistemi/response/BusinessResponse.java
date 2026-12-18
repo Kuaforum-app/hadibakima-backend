@@ -51,6 +51,8 @@ public record BusinessResponse(
         /** Müşterilere WhatsApp onay/hatırlatma mesajı gidiyor mu (işletme ayarı). */
         boolean whatsappEnabled,
         /** HadiBakıma WhatsApp hattı açık mı; kapalıyken uygulama WhatsApp ayarını göstermez. */
-        boolean whatsappAvailable
+        boolean whatsappAvailable,
+        /** Paket otomatik WhatsApp içeriyor mu (yalnız PRO); false iken uygulama ayar yerine "Pro pakette" kilidi gösterir. */
+        boolean whatsappAllowed
 ) {
 }

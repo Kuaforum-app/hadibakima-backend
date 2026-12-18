@@ -25,6 +25,9 @@ public interface CustomerMessageRepository extends JpaRepository<CustomerMessage
 
     boolean existsByAppointmentIdAndTypeAndAppointmentStart(Long appointmentId, String type, LocalDateTime appointmentStart);
 
+    /** Bu randevu saati için verilen durumda (ör. FAILED) kayıt var mı. */
+    boolean existsByAppointmentIdAndAppointmentStartAndStatus(Long appointmentId, LocalDateTime appointmentStart, String status);
+
     boolean existsByAppointmentIdAndTypeAndAppointmentStartAndCreatedAtGreaterThanEqual(Long appointmentId, String type, LocalDateTime appointmentStart, LocalDateTime createdAt);
 
     /** Müşteriye mesaj gidebilecek onaylı randevular: (from, to] arasında başlayan, telefonlu, işletmesi aktif ve bu saat için bu türde kaydı olmayanlar. */

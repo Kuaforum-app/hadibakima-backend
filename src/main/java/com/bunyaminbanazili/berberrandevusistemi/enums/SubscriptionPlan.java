@@ -3,17 +3,17 @@ package com.bunyaminbanazili.berberrandevusistemi.enums;
 /**
  * Kademeli abonelik paketleri. Personel sayısı, video, istatistik ve sesle randevu erişimini belirler.
  * <ul>
- *   <li>BASLANGIC: en fazla 2 aktif personel, video yok, istatistik yok, sesle randevu yok.</li>
- *   <li>PRO: sınırsız personel, video var, istatistik var, sesle randevu var.</li>
+ *   <li>BASLANGIC: en fazla 2 aktif personel, video yok, istatistik yok, sesle randevu yok, otomatik WhatsApp mesajı yok (personel hatırlatır).</li>
+ *   <li>PRO: sınırsız personel, video var, istatistik var, sesle randevu var, otomatik WhatsApp onay ve hatırlatma var.</li>
  * </ul>
  */
 public enum SubscriptionPlan {
 
-    /** Başlangıç paketi: en fazla 2 aktif personel, video yok, istatistik yok. */
-    BASLANGIC(2, false, false, false),
+    /** Başlangıç paketi: en fazla 2 aktif personel, video yok, istatistik yok, otomatik WhatsApp mesajı yok (personel hatırlatır). */
+    BASLANGIC(2, false, false, false, false),
 
-    /** Pro paket: sınırsız personel, video var, istatistik var. */
-    PRO(null, true, true, true);
+    /** Pro paketi: sınırsız personel, video var, istatistik var, otomatik WhatsApp onay ve hatırlatma var. */
+    PRO(null, true, true, true, true);
 
     /** İzin verilen en fazla aktif personel sayısı; null = sınırsız. */
     private final Integer maxStaff;
@@ -30,11 +30,15 @@ public enum SubscriptionPlan {
      */
     private final boolean voiceAllowed;
 
-    SubscriptionPlan(Integer maxStaff, boolean videoAllowed, boolean statsAllowed, boolean voiceAllowed) {
+    /** HadiBakıma hattından müşteriye otomatik WhatsApp onay ve hatırlatma (18 Ara). Kapalıysa personele "2 saat kala hatırlat" bildirimi gider. */
+    private final boolean whatsappAllowed;
+
+    SubscriptionPlan(Integer maxStaff, boolean videoAllowed, boolean statsAllowed, boolean voiceAllowed, boolean whatsappAllowed) {
         this.maxStaff = maxStaff;
         this.videoAllowed = videoAllowed;
         this.statsAllowed = statsAllowed;
         this.voiceAllowed = voiceAllowed;
+        this.whatsappAllowed = whatsappAllowed;
     }
 
     public Integer getMaxStaff() {
@@ -51,5 +55,9 @@ public enum SubscriptionPlan {
 
     public boolean isVoiceAllowed() {
         return voiceAllowed;
+    }
+
+    public boolean isWhatsappAllowed() {
+        return whatsappAllowed;
     }
 }
