@@ -179,6 +179,13 @@ public class NotificationService {
                 "PROPOSAL_EXPIRED");
     }
 
+    /** Müşteri WhatsApp'tan gelemeyeceğini bildirdi ama iptal süresi geçmişti: randevu iptal edilmedi, işletme arasın. */
+    public void customerCantCome(Appointment a) {
+        publish(a, shortName(a.getCustomerName()) + " gelemeyeceğini bildirdi",
+                when(a.getStartTime()) + " randevusu. İptal süresi geçtiği için otomatik iptal edilmedi; müşteriyi ara.",
+                "CUSTOMER_CANT_COME");
+    }
+
     /** Yönetici işletme profilini düzenledi: sahibe haber ver. */
     public void adminProfileEdited(Business b, List<String> fields) {
         String title = "HadiBakıma ekibi profilini güncelledi";

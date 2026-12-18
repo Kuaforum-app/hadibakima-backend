@@ -43,8 +43,34 @@ public class CloudApiWhatsAppGateway implements WhatsAppGateway {
         if (recipient == null) {
             return Optional.empty();
         }
+        return post(payload(recipient, t, props.lang()));
+    }
+
+    @Override
+    public Optional<String> sendText(String to, String body) {
+        if (!props.active()) {
+            return Optional.empty();
+        }
+        if (body == null || body.isBlank()) {
+            return Optional.empty();
+        }
+        String recipient = recipient(to);
+        if (recipient == null) {
+            return Optional.empty();
+        }
+        Map<String, Object> map = new LinkedHashMap<>();
+        map.put("messaging_product", "whatsapp");
+        map.put("to", recipient);
+        map.put("type", "text");
+        Map<String, Object> text = new LinkedHashMap<>();
+        text.put("preview_url", true);
+        text.put("body", body);
+        map.put("text", text);
+        return post(map);
+    }
+
+    private Optional<String> post(Map<String, Object> body) {
         String url = "https://graph.facebook.com/" + props.version() + "/" + props.phoneNumberId() + "/messages";
-        Map<String, Object> body = payload(recipient, t, props.lang());
         try {
             String jsonBody = json.writeValueAsString(body);
             HttpRequest request = HttpRequest.newBuilder(URI.create(url))

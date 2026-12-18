@@ -151,6 +151,15 @@ public class NotificationFeedService {
             case "PROPOSAL_ACCEPTED" -> new Status(State.DONE, "Yeni saati kabul etti");
             case "PROPOSAL_DECLINED" -> new Status(State.INFO, "Eski saatte kalıyor");
             case "PROPOSAL_EXPIRED" -> new Status(State.INFO, "Yanıt vermedi");
+            // WhatsApp'tan "gelemiyorum" dedi ama iptal süresi geçmişti: randevu duruyorsa işletme müşteriyi aramalı
+            case "CUSTOMER_CANT_COME" -> switch (st) {
+                case CONFIRMED -> a.getStartTime().isAfter(now)
+                        ? new Status(State.ACTION, "Müşteriyi ara") : new Status(State.INFO, "Saati geçti");
+                case CANCELED -> new Status(State.DONE, "İptal edildi");
+                case COMPLETED -> new Status(State.DONE, "Geldi");
+                case NO_SHOW -> new Status(State.DONE, "Gelmedi");
+                case PENDING, REJECTED -> new Status(State.INFO, null);
+            };
             default -> new Status(State.INFO, null);
         };
     }
