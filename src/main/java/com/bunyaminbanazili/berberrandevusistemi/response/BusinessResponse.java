@@ -47,6 +47,10 @@ public record BusinessResponse(
         /** Aboneliğin bitmesine kalan gün (geçtiyse negatif). Flutter'da yenileme uyarısı için. */
         Long daysUntilExpiry,
         /** Müşteri sayfası yayında mı (sahip e-postasını doğrulayınca açılır). */
-        boolean published
+        boolean published,
+        /** Müşterilere WhatsApp onay/hatırlatma mesajı gidiyor mu (işletme ayarı). */
+        boolean whatsappEnabled,
+        /** HadiBakıma WhatsApp hattı açık mı; kapalıyken uygulama WhatsApp ayarını göstermez. */
+        boolean whatsappAvailable
 ) {
 }

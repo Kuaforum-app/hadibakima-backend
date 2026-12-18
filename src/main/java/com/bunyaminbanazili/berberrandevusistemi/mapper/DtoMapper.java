@@ -1,5 +1,6 @@
 package com.bunyaminbanazili.berberrandevusistemi.mapper;
 
+import com.bunyaminbanazili.berberrandevusistemi.notification.whatsapp.WhatsAppProperties;
 import com.bunyaminbanazili.berberrandevusistemi.config.AppProperties;
 import com.bunyaminbanazili.berberrandevusistemi.entity.*;
 import com.bunyaminbanazili.berberrandevusistemi.enums.SubscriptionPlan;
@@ -25,8 +26,10 @@ public class DtoMapper {
     private final AppProperties props;
     private final Clock clock;
     private final MediaTagRepository mediaTagRepository;
+    private final WhatsAppProperties whatsapp;
 
-    public DtoMapper(AppProperties props, Clock clock, MediaTagRepository mediaTagRepository) {
+    public DtoMapper(AppProperties props, Clock clock, MediaTagRepository mediaTagRepository, WhatsAppProperties whatsapp) {
+        this.whatsapp = whatsapp;
         this.props = props;
         this.clock = clock;
         this.mediaTagRepository = mediaTagRepository;
@@ -76,7 +79,8 @@ public class DtoMapper {
                 b.getWorkStartTime(), b.getWorkEndTime(), new HashSet<>(b.getClosedDays()),
                 b.isOpenForBooking(today),
                 services.stream().map(this::toService).toList(),
-                staff.stream().map(st -> toStaffPublic(st, tagMap)).toList());
+                staff.stream().map(st -> toStaffPublic(st, tagMap)).toList(),
+                whatsapp.active() && b.isWhatsappEnabled());
     }
 
     public BusinessResponse toBusiness(Business b) {
@@ -93,7 +97,7 @@ public class DtoMapper {
                 b.getWorkStartTime(), b.getWorkEndTime(), new HashSet<>(b.getClosedDays()),
                 b.isActive(), b.getSubscriptionEndsAt(), b.isOpenForBooking(today), b.isTrial(),
                 plan, plan.getMaxStaff(), plan.isVideoAllowed(), plan.isStatsAllowed(), plan.isVoiceAllowed(),
-                days, b.isPublished());
+                days, b.isPublished(), b.isWhatsappEnabled(), whatsapp.active());
     }
 
     public StaffProfileResponse toStaffProfile(Staff s) {
@@ -130,7 +134,8 @@ public class DtoMapper {
                 a.getProposedStaff() != null ? a.getProposedStaff().getId() : null,
                 a.getProposedStaff() != null ? a.getProposedStaff().getFullName() : null,
                 a.getProposalExpiresAt(),
-                manageUrl(a));
+                manageUrl(a),
+                a.getCustomerReplyFor() != null && a.getCustomerReplyFor().equals(a.getStartTime()) ? a.getCustomerReply() : null);
     }
 
     /** Müşterinin randevu linki; token yoksa null. */

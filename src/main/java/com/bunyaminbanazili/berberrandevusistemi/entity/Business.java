@@ -95,6 +95,10 @@ public class Business {
     @Column(nullable = false)
     private boolean published = false;
 
+    /** İşletme müşterilerine WhatsApp onay/hatırlatma mesajı gitsin mi (işletme ayarlardan kapatabilir). */
+    @Column(name = "whatsapp_enabled", nullable = false)
+    private boolean whatsappEnabled = true;
+
     /** Yıllık abonelik bitiş günü (bu gün dahil geçerli). */
     private LocalDate subscriptionEndsAt;
 
@@ -171,6 +175,9 @@ public class Business {
 
     public boolean isPublished() { return published; }
     public void setPublished(boolean published) { this.published = published; }
+
+    public boolean isWhatsappEnabled() { return whatsappEnabled; }
+    public void setWhatsappEnabled(boolean whatsappEnabled) { this.whatsappEnabled = whatsappEnabled; }
 
     /** Profil tamamlama kartını sahip kapattı mı; null = açık. */
     public LocalDateTime getProfileHintDismissedAt() { return profileHintDismissedAt; }

@@ -32,6 +32,8 @@ public record PublicBusinessResponse(
         /** false ise "şu an online randevu alınamıyor" gösterilmeli. */
         boolean bookingOpen,
         List<ServiceResponse> services,
-        List<StaffPublicResponse> staff
+        List<StaffPublicResponse> staff,
+        /** Müşterilere WhatsApp onay/hatırlatma gidiyor mu (hat açık ve işletme kapatmamış): randevu formundaki "istemiyorum" kutusu yalnız true iken gösterilir. */
+        boolean whatsappMessages
 ) {
 }

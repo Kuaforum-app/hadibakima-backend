@@ -30,6 +30,8 @@ public record UpdateBusinessRequest(
         List<String> videos,
         LocalTime workStartTime,
         LocalTime workEndTime,
-        Set<Integer> closedDays
+        Set<Integer> closedDays,
+        /** Müşterilere WhatsApp onay/hatırlatma mesajı gitsin mi (null: değişmez). */
+        Boolean whatsappEnabled
 ) {
 }

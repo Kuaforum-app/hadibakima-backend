@@ -4,6 +4,7 @@ import com.bunyaminbanazili.berberrandevusistemi.entity.Appointment;
 import com.bunyaminbanazili.berberrandevusistemi.entity.CustomerMessage;
 import com.bunyaminbanazili.berberrandevusistemi.entity.SaloonService;
 import com.bunyaminbanazili.berberrandevusistemi.repository.CustomerMessageRepository;
+import com.bunyaminbanazili.berberrandevusistemi.repository.WhatsAppOptOutRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -21,8 +22,8 @@ import java.util.stream.Collectors;
  *
  * Meta onayına gidecek şablon metinleri:
  * <ul>
- *   <li>randevu_onay: "Merhaba {{1}}, {{2}} randevun onaylandı: {{3}} · {{4}}. Randevunu görmek ya da iptal etmek için aşağıdaki düğmeye dokun."</li>
- *   <li>randevu_hatirlatma: "Merhaba {{1}}, {{2}} randevun {{3}}. Gelebilecek misin?"</li>
+ *   <li>randevu_onay: "Merhaba {{1}}, {{2}} randevun onaylandı: {{3}} · {{4}}. Randevunu görmek ya da iptal etmek için aşağıdaki düğmeye dokun." Düğmeler: [Bildirim istemiyorum] (hızlı cevap) + [Randevuyu gör] (URL)</li>
+ *   <li>randevu_hatirlatma: "Merhaba {{1}}, {{2}} randevun {{3}}. Gelebilecek misin?" Düğmeler: Geliyorum, Gelemiyorum, Başka güne al, Bildirim istemiyorum</li>
  * </ul>
  */
 @Service
@@ -39,13 +40,16 @@ public class CustomerMessageSender {
     private final WhatsAppProperties props;
     private final CustomerMessageRepository messages;
     private final Clock clock;
+    private final WhatsAppOptOutRepository optOuts;
 
     public CustomerMessageSender(WhatsAppGateway gateway, WhatsAppProperties props,
-                                 CustomerMessageRepository messages, Clock clock) {
+                                 CustomerMessageRepository messages, Clock clock,
+                                 WhatsAppOptOutRepository optOuts) {
         this.gateway = gateway;
         this.props = props;
         this.messages = messages;
         this.clock = clock;
+        this.optOuts = optOuts;
     }
 
     /** Tek mesaj gönderir ve kaydeder; döndürdüğü değer kaydın durumu (SENT, FAILED, SKIPPED). */
@@ -60,6 +64,14 @@ public class CustomerMessageSender {
         m.setCreatedAt(now);
         m.setUpdatedAt(now);
 
+        String skip = skipReason(a);
+        if (skip != null) {
+            m.setStatus("SKIPPED");
+            m.setError(skip);
+            messages.save(m);
+            return "SKIPPED";
+        }
+
         if (!props.active()) {
             m.setStatus("SKIPPED");
             messages.save(m);
@@ -72,7 +84,7 @@ public class CustomerMessageSender {
                     a.getCustomerPhone(),
                     TEMPLATE_CONFIRMATION,
                     List.of(firstName(a), a.getBusiness().getName(), when(a.getStartTime(), now), services(a)),
-                    List.of(),
+                    List.of(ReplyPayload.OPT_OUT),
                     a.getManageToken());
         } else {
             List<String> payloads;
@@ -80,7 +92,8 @@ public class CustomerMessageSender {
                 payloads = List.of(
                         ReplyPayload.create(props.appSecret(), a.getId(), ReplyPayload.Action.GELIYORUM, a.getStartTime()),
                         ReplyPayload.create(props.appSecret(), a.getId(), ReplyPayload.Action.GELEMIYORUM, a.getStartTime()),
-                        ReplyPayload.create(props.appSecret(), a.getId(), ReplyPayload.Action.BASKA_GUN, a.getStartTime()));
+                        ReplyPayload.create(props.appSecret(), a.getId(), ReplyPayload.Action.BASKA_GUN, a.getStartTime()),
+                        ReplyPayload.OPT_OUT);
             } catch (IllegalStateException e) {
                 m.setStatus("FAILED");
                 m.setError("WHATSAPP_APP_SECRET bos");
@@ -105,6 +118,19 @@ public class CustomerMessageSender {
         }
         messages.save(m);
         return m.getStatus();
+    }
+
+    private String skipReason(Appointment a) {
+        if (!a.getBusiness().isWhatsappEnabled()) {
+            return "işletme WhatsApp mesajlarını kapattı";
+        }
+        if (a.isWhatsappOptOut()) {
+            return "müşteri randevuda istemedi";
+        }
+        if (optOuts.existsById(a.getCustomerPhone())) {
+            return "numara mesaj istemiyor";
+        }
+        return null;
     }
 
     static String firstName(Appointment a) {

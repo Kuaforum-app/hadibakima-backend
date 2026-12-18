@@ -18,6 +18,9 @@ public final class ReplyPayload {
     private static final String HMAC_ALGORITHM = "HmacSHA256";
     private static final int SIGNATURE_LENGTH = 22;
 
+    /** 'Bildirim istemiyorum' düğmesinin payload'ı. İmzasız: yalnız gönderen numarayı listeden çıkarır, başka bir şeye dokunmaz. */
+    public static final String OPT_OUT = "OPT_OUT";
+
     private ReplyPayload() {}
 
     public enum Action { GELIYORUM, GELEMIYORUM, BASKA_GUN }

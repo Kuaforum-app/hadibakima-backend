@@ -7,6 +7,7 @@ import com.bunyaminbanazili.berberrandevusistemi.enums.AppointmentStatus;
 import com.bunyaminbanazili.berberrandevusistemi.notification.NotificationService;
 import com.bunyaminbanazili.berberrandevusistemi.repository.AppointmentRepository;
 import com.bunyaminbanazili.berberrandevusistemi.repository.CustomerMessageRepository;
+import com.bunyaminbanazili.berberrandevusistemi.repository.WhatsAppOptOutRepository;
 import com.bunyaminbanazili.berberrandevusistemi.service.AppointmentService;
 import com.bunyaminbanazili.berberrandevusistemi.util.PhoneUtil;
 import com.bunyaminbanazili.berberrandevusistemi.util.RebookLink;
@@ -21,6 +22,7 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * Meta webhook gövdesini işler: düğme cevapları (Geliyorum / Gelemiyorum / Başka güne al) ve mesaj durumları.
@@ -31,6 +33,9 @@ public class WhatsAppWebhookService {
 
     private static final Logger log = LoggerFactory.getLogger(WhatsAppWebhookService.class);
 
+    private static final Set<String> STOP_WORDS = Set.of("istemiyorum", "bildirim istemiyorum", "dur", "stop");
+    private static final Set<String> START_WORDS = Set.of("başlat", "baslat", "start");
+
     private final WhatsAppProperties props;
     private final AppProperties app;
     private final WhatsAppGateway gateway;
@@ -39,11 +44,12 @@ public class WhatsAppWebhookService {
     private final AppointmentService appointmentService;
     private final NotificationService notifications;
     private final Clock clock;
+    private final WhatsAppOptOutRepository optOuts;
 
     public WhatsAppWebhookService(WhatsAppProperties props, AppProperties app, WhatsAppGateway gateway,
                                   CustomerMessageRepository messages, AppointmentRepository appointments,
                                   AppointmentService appointmentService, NotificationService notifications,
-                                  Clock clock) {
+                                  Clock clock, WhatsAppOptOutRepository optOuts) {
         this.props = props;
         this.app = app;
         this.gateway = gateway;
@@ -52,6 +58,7 @@ public class WhatsAppWebhookService {
         this.appointmentService = appointmentService;
         this.notifications = notifications;
         this.clock = clock;
+        this.optOuts = optOuts;
     }
 
     @Transactional
@@ -156,10 +163,29 @@ public class WhatsAppWebhookService {
     }
 
     private void message(JsonNode m) {
+        String from = m.path("from").asText("");
+        String phone;
+        try {
+            phone = PhoneUtil.normalize("+" + from);
+        } catch (RuntimeException e) {
+            return;
+        }
+
         // payload: button.payload veya interactive.button_reply.id
         String payload = m.path("button").path("payload").asText("");
         if (payload.isBlank()) {
             payload = m.path("interactive").path("button_reply").path("id").asText("");
+        }
+
+        String text = m.path("text").path("body").asText("");
+
+        if (ReplyPayload.OPT_OUT.equals(payload) || matches(text, STOP_WORDS)) {
+            optOut(phone);
+            return;
+        }
+        if (payload.isBlank() && matches(text, START_WORDS)) {
+            optIn(phone);
+            return;
         }
         if (payload.isBlank()) {
             return; // serbest yazılan mesajlara şu an cevap yok
@@ -178,17 +204,10 @@ public class WhatsAppWebhookService {
         Appointment a = opt.get();
 
         // Gönderen doğrulama
-        String from = m.path("from").asText("");
-        String normalizedFrom;
-        try {
-            normalizedFrom = PhoneUtil.normalize("+" + from);
-        } catch (RuntimeException e) {
-            return;
-        }
         String customerPhone = a.getCustomerPhone();
-        if (customerPhone == null || !customerPhone.equals(normalizedFrom)) {
+        if (customerPhone == null || !customerPhone.equals(phone)) {
             log.warn("WhatsApp webhook: gönderen telefon eşleşmedi (appointmentId={}, from={}, expected={})",
-                    a.getId(), normalizedFrom, customerPhone);
+                    a.getId(), phone, customerPhone);
             return;
         }
 
@@ -222,6 +241,10 @@ public class WhatsAppWebhookService {
         replyMsg.setUpdatedAt(now);
         messages.save(replyMsg);
 
+        // Cevabı randevuda sakla
+        a.setCustomerReply(p.action().name());
+        a.setCustomerReplyFor(a.getStartTime());
+
         // Eylem
         String firstName = firstNameOrDefault(a.getCustomerName());
         String businessName = a.getBusiness().getName();
@@ -247,8 +270,8 @@ public class WhatsAppWebhookService {
                     reply(a, prefix + url);
                 } else {
                     notifications.customerCantCome(a);
-                    String phone = a.getBusiness().getPhoneNumber();
-                    String contact = (phone != null && !phone.isBlank()) ? phone : businessName;
+                    String phoneNum = a.getBusiness().getPhoneNumber();
+                    String contact = (phoneNum != null && !phoneNum.isBlank()) ? phoneNum : businessName;
                     reply(a, "Randevuna " + app.cancelMinHours() + " saatten az kaldığı için otomatik iptal edemedik. "
                             + "İşletmeye haber verdik; lütfen onları ara: " + contact);
                 }
@@ -256,8 +279,36 @@ public class WhatsAppWebhookService {
         }
     }
 
+    private static boolean matches(String text, Set<String> words) {
+        if (text == null) {
+            return false;
+        }
+        String t = text.trim().toLowerCase(Locale.forLanguageTag("tr-TR")).replaceAll("[.!?]+$", "").trim();
+        return words.contains(t);
+    }
+
+    private void optOut(String phone) {
+        if (optOuts.existsById(phone)) {
+            return;
+        }
+        optOuts.save(new com.bunyaminbanazili.berberrandevusistemi.entity.WhatsAppOptOut(phone, LocalDateTime.now(clock)));
+        replyTo(phone, "Tamam, bu numaraya artık randevu mesajı göndermeyeceğiz. Yeniden istersen BAŞLAT yaz.");
+    }
+
+    private void optIn(String phone) {
+        if (!optOuts.existsById(phone)) {
+            return;
+        }
+        optOuts.deleteById(phone);
+        replyTo(phone, "Tamam, randevu mesajları yeniden açıldı.");
+    }
+
+    private void replyTo(String phone, String text) {
+        gateway.sendText(phone, text);
+    }
+
     private void reply(Appointment a, String text) {
-        gateway.sendText(a.getCustomerPhone(), text);
+        replyTo(a.getCustomerPhone(), text);
     }
 
     private String firstNameOrDefault(String customerName) {

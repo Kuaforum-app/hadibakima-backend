@@ -172,6 +172,7 @@ public class AppointmentService {
         a.setCustomerName(req.customerName().trim());
         a.setCustomerPhone(phone);
         a.setNote(blankToNull(req.note()));
+        a.setWhatsappOptOut(Boolean.TRUE.equals(req.whatsappOptOut()));
         a.setSource(AppointmentSource.ONLINE);
         // İstek: berber süreyi belirleyip onaylayana kadar bekler
         a.setStatus(AppointmentStatus.PENDING);

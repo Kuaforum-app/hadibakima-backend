@@ -182,6 +182,10 @@ public class BusinessService {
             labels.add("kapalı günler");
             details.add("kapalı günler değişti");
         }
+        if (before.whatsappEnabled() != after.whatsappEnabled()) {
+            labels.add("WhatsApp mesajları");
+            details.add("WhatsApp mesajları " + (after.whatsappEnabled() ? "açıldı" : "kapatıldı"));
+        }
 
         if (!labels.isEmpty()) {
             auditService.log(actor, b, "PROFIL_DUZENLENDI", String.join("; ", details));
@@ -249,6 +253,7 @@ public class BusinessService {
         b.setWorkStartTime(start);
         b.setWorkEndTime(end);
         if (r.closedDays() != null) b.setClosedDays(validateDays(r.closedDays()));
+        if (r.whatsappEnabled() != null) b.setWhatsappEnabled(r.whatsappEnabled());
 
         mediaCleanup.deleteIfUnused(b, before);
     }

@@ -18,6 +18,8 @@ public record PublicBookingRequest(
         @NotNull(message = "Randevu saati seçmelisiniz") LocalDateTime startTime,
         @NotBlank(message = "Ad soyad boş bırakılamaz") @Size(max = 80) String customerName,
         @NotBlank(message = "Telefon numarası boş bırakılamaz") String customerPhone,
-        @Size(max = 500) String note
+        @Size(max = 500) String note,
+        /** Müşteri "WhatsApp'tan mesaj istemiyorum" dedi (isteğe bağlı; yoksa false). */
+        Boolean whatsappOptOut
 ) {
 }

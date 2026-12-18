@@ -118,6 +118,18 @@ public class Appointment {
     @Column(name = "proposal_expires_at")
     private LocalDateTime proposalExpiresAt;
 
+    /** Müşteri randevu formunda "WhatsApp'tan mesaj istemiyorum" dedi: bu randevu için mesaj gitmez. */
+    @Column(name = "whatsapp_opt_out", nullable = false)
+    private boolean whatsappOptOut = false;
+
+    /** Müşterinin WhatsApp düğme cevabı: GELIYORUM, GELEMIYORUM, BASKA_GUN (yoksa null). */
+    @Column(name = "customer_reply", length = 20)
+    private String customerReply;
+
+    /** Cevabın verildiği randevu saati; randevu taşınırsa eşleşmez ve cevap geçersiz sayılır. */
+    @Column(name = "customer_reply_for")
+    private LocalDateTime customerReplyFor;
+
     @PrePersist
     void onCreate() {
         if (createdAt == null) createdAt = LocalDateTime.now();
@@ -200,4 +212,13 @@ public class Appointment {
         this.proposedAt = null;
         this.proposalExpiresAt = null;
     }
+
+    public boolean isWhatsappOptOut() { return whatsappOptOut; }
+    public void setWhatsappOptOut(boolean whatsappOptOut) { this.whatsappOptOut = whatsappOptOut; }
+
+    public String getCustomerReply() { return customerReply; }
+    public void setCustomerReply(String customerReply) { this.customerReply = customerReply; }
+
+    public LocalDateTime getCustomerReplyFor() { return customerReplyFor; }
+    public void setCustomerReplyFor(LocalDateTime customerReplyFor) { this.customerReplyFor = customerReplyFor; }
 }

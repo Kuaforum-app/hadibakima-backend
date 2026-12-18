@@ -41,7 +41,9 @@ public record AppointmentResponse(
         /** Önerinin geçerlilik süresi. */
         LocalDateTime proposalExpiresAt,
         /** Müşterinin randevu sayfası ({publicBaseUrl}/r/{token}): işletme öneriyi/hatırlatmayı WhatsApp'tan bu linkle gönderir. */
-        String manageUrl
+        String manageUrl,
+        /** Müşterinin bu randevu saati için WhatsApp cevabı: GELIYORUM, GELEMIYORUM, BASKA_GUN; cevap yoksa ya da randevu taşındıysa null. */
+        String customerReply
 ) {
     public record ServiceBrief(Long id, String name, BigDecimal price, Integer durationMinutes) {
     }
