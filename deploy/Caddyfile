@@ -24,7 +24,7 @@ www.{$DOMAIN} {
 		X-Frame-Options "DENY"
 		Permissions-Policy "geolocation=(self), camera=(), microphone=()"
 		# Hangi kaynaktan kod/stil/görsel yüklenebilir: bir XSS açığı olsa bile dışarıdan betik çalışmaz.
-		# Harita (Leaflet + OpenStreetMap karoları) ve Google Fonts izinli. Leaflet satır içi stil kullanır.
+		# Harita (Leaflet + OpenStreetMap karoları) izinli; yazı tipleri kendi sunucumuzda. Leaflet satır içi stil kullanır.
 		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob: https://*.tile.openstreetmap.org; connect-src 'self' wss://{$DOMAIN}; media-src 'self' blob:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'"
 		-Server
 		# Test aşaması: site arama motorlarında listelenmesin, yalnız linki bilen girsin.
