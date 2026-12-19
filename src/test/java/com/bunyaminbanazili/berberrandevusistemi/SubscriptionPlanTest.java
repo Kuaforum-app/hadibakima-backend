@@ -152,7 +152,7 @@ class SubscriptionPlanTest {
         JsonNode biz = getOwnerBusiness();
         assertThat(biz.get("plan").asText()).isEqualTo("BASLANGIC");
         assertThat(biz.get("maxStaff").asInt()).isEqualTo(2);
-        assertThat(biz.get("videoAllowed").asBoolean()).isFalse();
+        assertThat(biz.get("videoAllowed").asBoolean()).isTrue();
         assertThat(biz.get("statsAllowed").asBoolean()).isFalse();
         assertThat(biz.get("voiceAllowed").asBoolean()).isFalse();
 
@@ -168,16 +168,16 @@ class SubscriptionPlanTest {
     }
 
     @Test
-    void baslangicPaketi_videoVeIstatistikYasak() throws Exception {
+    void baslangicPaketi_videoIzinli_istatistikYasak() throws Exception {
         changePlan(SubscriptionPlan.BASLANGIC);
 
-        // İşletme medyası mp4 -> 403
+        // Video iki pakette de var (20 Ara): işletme medyası mp4 -> 200
         MvcResult res1 = uploadBusinessMedia(PlatformFlowTest.MP4_FTYP);
-        assertThat(res1.getResponse().getStatus()).isEqualTo(403);
+        assertThat(res1.getResponse().getStatus()).isEqualTo(200);
 
-        // Portfolyo mp4 -> 403
+        // Portfolyo mp4 -> 200
         MvcResult res2 = uploadPortfolioVideo(PlatformFlowTest.MP4_FTYP);
-        assertThat(res2.getResponse().getStatus()).isEqualTo(403);
+        assertThat(res2.getResponse().getStatus()).isEqualTo(200);
 
         // İstatistik -> 403
         MvcResult res3 = getStats();
@@ -213,7 +213,7 @@ class SubscriptionPlanTest {
         changePlan(SubscriptionPlan.BASLANGIC);
         JsonNode biz = getOwnerBusiness();
         assertThat(biz.get("plan").asText()).isEqualTo("BASLANGIC");
-        assertThat(biz.get("videoAllowed").asBoolean()).isFalse();
+        assertThat(biz.get("videoAllowed").asBoolean()).isTrue();
         assertThat(biz.get("statsAllowed").asBoolean()).isFalse();
 
         // Mevcut videolar silinmemeli: videos listesi hala 1 eleman

@@ -511,10 +511,10 @@ Uygulama açılırken `StartupSafetyCheck` denetler: geliştirme JWT anahtarı, 
 
 | Paket (`plan`) | Aktif personel (sahip dahil) | Video (işletme + portföy) | İstatistik (`GET /api/panel/stats`) | Sesle randevu (mobil) |
 |---|---|---|---|---|
-| `BASLANGIC` | 2 | yok | yok | yok |
+| `BASLANGIC` | 2 | var (20 Ara'dan beri) | yok | yok |
 | `PRO` | sınırsız | var | var | var |
 
-- İki paket var (V22, 9 Ara: PREMIUM kaldırıldı, olanlar PRO'ya geçti). Yeni işletme (deneme ya da yöneticinin açtığı, plan verilmezse) `PRO`.
+- İki paket var (V22, 9 Ara: PREMIUM kaldırıldı, olanlar PRO'ya geçti). **20 Ara (kullanıcı kararı):** video iki pakette de var; WhatsApp ayrımı: `BASLANGIC`'te işletme hazır mesajı uygulamadan WhatsApp'la kendisi gönderir, `PRO`'da HadiBakıma hattı otomatik gönderir (`whatsappAllowed`). Yeni işletme (deneme ya da yöneticinin açtığı, plan verilmezse) `PRO`.
 - `GET /api/owner/business` ve `GET /api/panel/me` → `business`: `plan`, `maxStaff` (`null` = sınırsız), `videoAllowed`, `statsAllowed`, `voiceAllowed`. Arayüz kilitli özellikleri bununla gösterir. `voiceAllowed` (10 Ara) yalnız arayüz kilididir: ses telefonda çözülür, randevu `MANUAL` kaydedilir, backend 403 vermez.
 - Sınır aşılırsa **403** ve Türkçe mesaj: yeni personel (`POST /api/owner/staff`, davetle katılma, pasif personeli yeniden aktifleştirme), video yükleme ya da video listesine yeni url, istatistik.
 - Paket düşürülünce hiçbir şey silinmez ya da gizlenmez; yalnız sınırın üstüne yeni ekleme engellenir.
