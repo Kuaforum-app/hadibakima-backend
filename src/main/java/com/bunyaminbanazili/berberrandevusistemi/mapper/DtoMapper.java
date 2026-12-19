@@ -17,6 +17,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Predicate;
 
 /** Entity -> cevap nesnesi dönüşümleri. Lazy alanlara eriştiği için transaction içinde çağrılmalı. */
@@ -76,11 +77,25 @@ public class DtoMapper {
                 b.getLatitude(), b.getLongitude(), b.getCategory(), b.getAudience(),
                 new ArrayList<>(b.getGalleryImages()), items(b.getGalleryImages(), tagMap, publicServiceIds::contains),
                 new ArrayList<>(b.getVideos()), items(b.getVideos(), tagMap, publicServiceIds::contains),
-                b.getWorkStartTime(), b.getWorkEndTime(), new HashSet<>(b.getClosedDays()),
+                b.getWorkStartTime(), b.getWorkEndTime(), effectiveClosedDays(b, staff),
                 b.isOpenForBooking(today),
                 services.stream().map(this::toService).toList(),
                 staff.stream().map(st -> toStaffPublic(st, tagMap)).toList(),
                 whatsapp.active() && b.isWhatsappEnabled() && b.getPlan().isWhatsappAllowed());
+    }
+
+    /** Müşteri sayfası: işletmenin kapalı günleri + bütün aktif personelin izinli olduğu günler (o gün kimse çalışmaz). Personel yoksa yalnız işletme günleri. */
+    static Set<Integer> effectiveClosedDays(Business b, List<Staff> staff) {
+        Set<Integer> result = new HashSet<>(b.getClosedDays());
+        if (staff != null && !staff.isEmpty()) {
+            for (int gun = 1; gun <= 7; gun++) {
+                final int g = gun;
+                if (staff.stream().allMatch(s -> s.getOffDays().contains(g))) {
+                    result.add(g);
+                }
+            }
+        }
+        return result;
     }
 
     public BusinessResponse toBusiness(Business b) {

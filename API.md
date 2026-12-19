@@ -82,7 +82,7 @@ QR kod şu adresi açar: `{PUBLIC_BASE_URL}/b/{slug}` → PWA bu slug ile aşağ
               "experienceYears": 12, "certificates": ["..."], "portfolioImages": ["..."], "portfolioItems": [{"url": "...", "serviceId": 3, "caption": null}], "serviceIds": [1,2,3,4,5] }]
 }
 ```
-`bookingOpen=false` ise (abonelik bitti) "Şu an online randevu alınamıyor" gösterin. Berber seçim ekranında sadece seçilen hizmetlerin hepsini `serviceIds` içinde barındıran berberleri gösterin.
+`bookingOpen=false` ise (abonelik bitti) "Şu an online randevu alınamıyor" gösterin. `closedDays` (1=Pzt … 7=Paz, 20 Ara): işletmenin kapalı günleri **ve bütün aktif personelin izinli olduğu günler** (o gün kimse çalışmaz; uygunluk ucu da o günü `CLOSED` döner). Panel yanıtındaki `closedDays` yalnız işletmenin kendi ayarıdır. Berber seçim ekranında sadece seçilen hizmetlerin hepsini `serviceIds` içinde barındıran berberleri gösterin.
 
 ### `GET /api/public/businesses/{slug}/availability/days?serviceIds=1,2&staffId=3&days=14`
 Takvimde günleri aktif/gri göstermek için. `staffId` yoksa "fark etmez". `from` (isteğe bağlı) başlangıç günü.
