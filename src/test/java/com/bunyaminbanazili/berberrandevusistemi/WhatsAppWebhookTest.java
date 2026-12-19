@@ -267,8 +267,8 @@ class WhatsAppWebhookTest {
         assertThat(rows).hasSize(1);
         assertThat(rows.get(0).getStatus()).isEqualTo("GELEMIYORUM");
 
-        // Müşteriye "Randevun iptal edildi" içeren metin
-        assertThat(gateway.texts).anyMatch(arr -> "5391112261".equals(arr[0]) && arr[1].contains("Randevun iptal edildi"));
+        // Müşteriye "Randevunuz iptal edildi" içeren metin
+        assertThat(gateway.texts).anyMatch(arr -> "5391112261".equals(arr[0]) && arr[1].contains("Randevunuz iptal edildi"));
     }
 
     @Test

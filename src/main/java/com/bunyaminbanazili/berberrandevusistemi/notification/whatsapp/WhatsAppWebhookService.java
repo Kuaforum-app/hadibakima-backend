@@ -253,7 +253,7 @@ public class WhatsAppWebhookService {
         switch (p.action()) {
             case GELIYORUM -> {
                 notifications.changed(a);
-                reply(a, "Teşekkürler " + firstName + ", " + businessName + " seni " + timeStr + " bekliyor.");
+                reply(a, "Teşekkürler " + firstName + ", " + businessName + " sizi " + timeStr + " bekliyor.");
             }
             case GELEMIYORUM, BASKA_GUN -> {
                 boolean iptalEdilebilir = a.getStartTime().isAfter(LocalDateTime.now(clock).plusHours(app.cancelMinHours()));
@@ -264,16 +264,16 @@ public class WhatsAppWebhookService {
                 if (iptalEdilebilir) {
                     appointmentService.cancelByToken(a.getManageToken());
                     String prefix = (p.action() == ReplyPayload.Action.GELEMIYORUM)
-                            ? "Randevun iptal edildi. Yeni randevu almak istersen: "
-                            : "Randevun iptal edildi. Yeni saat seçmek için: ";
+                            ? "Randevunuz iptal edildi. Yeni randevu almak isterseniz: "
+                            : "Randevunuz iptal edildi. Yeni saat seçmek için: ";
                     String url = base + RebookLink.path(a);
                     reply(a, prefix + url);
                 } else {
                     notifications.customerCantCome(a);
                     String phoneNum = a.getBusiness().getPhoneNumber();
                     String contact = (phoneNum != null && !phoneNum.isBlank()) ? phoneNum : businessName;
-                    reply(a, "Randevuna " + app.cancelMinHours() + " saatten az kaldığı için otomatik iptal edemedik. "
-                            + "İşletmeye haber verdik; lütfen onları ara: " + contact);
+                    reply(a, "Randevunuza " + app.cancelMinHours() + " saatten az kaldığı için otomatik iptal edemedik. "
+                            + "İşletmeye haber verdik; lütfen onları arayın: " + contact);
                 }
             }
         }
@@ -292,7 +292,7 @@ public class WhatsAppWebhookService {
             return;
         }
         optOuts.save(new com.bunyaminbanazili.berberrandevusistemi.entity.WhatsAppOptOut(phone, LocalDateTime.now(clock)));
-        replyTo(phone, "Tamam, bu numaraya artık randevu mesajı göndermeyeceğiz. Yeniden istersen BAŞLAT yaz.");
+        replyTo(phone, "Tamam, bu numaraya artık randevu mesajı göndermeyeceğiz. Yeniden isterseniz BAŞLAT yazın.");
     }
 
     private void optIn(String phone) {

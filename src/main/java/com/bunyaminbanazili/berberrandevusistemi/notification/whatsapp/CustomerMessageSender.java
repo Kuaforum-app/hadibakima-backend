@@ -22,8 +22,15 @@ import java.util.stream.Collectors;
  *
  * Meta onayına gidecek şablon metinleri:
  * <ul>
- *   <li>randevu_onay: "Merhaba {{1}}, {{2}} randevun onaylandı: {{3}} · {{4}}. Randevunu görmek ya da iptal etmek için aşağıdaki düğmeye dokun." Düğmeler: [Bildirim istemiyorum] (hızlı cevap) + [Randevuyu gör] (URL)</li>
- *   <li>randevu_hatirlatma: "Merhaba {{1}}, {{2}} randevun {{3}}. Gelebilecek misin?" Düğmeler: Geliyorum, Gelemiyorum, Başka güne al, Bildirim istemiyorum</li>
+ *   <li>randevu_onay (20 Ara, etiketli, "siz"): "Merhaba {{1}}, randevunuz onaylandı.
+İşletme: {{2}}
+Zaman: {{3}}
+Hizmet: {{4}}
+Randevunuzu görmek ya da iptal etmek için aşağıdaki düğmeye dokunun." Düğmeler: [Bildirim istemiyorum] (hızlı cevap) + [Randevuyu gör] (URL)</li>
+ *   <li>randevu_hatirlatma (20 Ara): "Merhaba {{1}}, randevunuz yaklaşıyor.
+İşletme: {{2}}
+Zaman: {{3}}
+Gelebilecek misiniz?" Düğmeler: Geliyorum, Gelemiyorum, Başka güne al, Bildirim istemiyorum</li>
  * </ul>
  */
 @Service
