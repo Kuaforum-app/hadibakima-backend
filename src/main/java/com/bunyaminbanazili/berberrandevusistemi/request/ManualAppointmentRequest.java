@@ -15,7 +15,6 @@ import java.util.List;
  * @param customerPhone    İsteğe bağlı (dükkana gelen müşterinin numarası alınmayabilir).
  * @param durationMinutes  Randevu süresi (en az 30 dk), berber belirler.
  * @param totalPrice       İsteğe bağlı: hizmetlerin toplam fiyatı yerine bu fiyat (indirim vb.).
- * @param whatsappOptOut   true ise müşteriye otomatik WhatsApp onay/hatırlatma gitmez (işletme elle eklerken kapattı, 20 Ara). Boş = gider.
  */
 public record ManualAppointmentRequest(
         Long staffId,
@@ -27,7 +26,6 @@ public record ManualAppointmentRequest(
         @NotNull(message = "Süre boş bırakılamaz")
         @Min(value = 30, message = "Randevu süresi en az 30 dakika olmalı")
         @Max(value = 480, message = "Randevu süresi en fazla 8 saat olabilir") Integer durationMinutes,
-        @DecimalMin("0") BigDecimal totalPrice,
-        Boolean whatsappOptOut
+        @DecimalMin("0") BigDecimal totalPrice
 ) {
 }

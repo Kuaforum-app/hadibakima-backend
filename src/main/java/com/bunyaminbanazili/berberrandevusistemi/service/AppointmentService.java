@@ -172,7 +172,6 @@ public class AppointmentService {
         a.setCustomerName(req.customerName().trim());
         a.setCustomerPhone(phone);
         a.setNote(blankToNull(req.note()));
-        a.setWhatsappOptOut(Boolean.TRUE.equals(req.whatsappOptOut()));
         a.setSource(AppointmentSource.ONLINE);
         // İstek: berber süreyi belirleyip onaylayana kadar bekler
         a.setStatus(AppointmentStatus.PENDING);
@@ -244,7 +243,6 @@ public class AppointmentService {
         a.setCustomerName(name.isEmpty() ? MANUAL_DEFAULT_NAME : name);
         a.setCustomerPhone(PhoneUtil.normalizeOptional(req.customerPhone()));
         a.setNote(blankToNull(req.note()));
-        a.setWhatsappOptOut(Boolean.TRUE.equals(req.whatsappOptOut()));
         a.setSource(AppointmentSource.MANUAL);
         // Geçmişe kayıt (dükkana gelip gitmiş müşteri) direkt tamamlandı sayılır
         a.setStatus(end.isAfter(LocalDateTime.now(clock)) ? AppointmentStatus.CONFIRMED : AppointmentStatus.COMPLETED);

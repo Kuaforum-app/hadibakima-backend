@@ -205,51 +205,39 @@ class WhatsAppSettingsTest {
     }
 
     @Test
-    void isletmeKapatinca_atlanir() throws Exception {
-        LocalDateTime t = LocalDateTime.now().plusDays(5).withHour(11).withMinute(0).withSecond(0).withNano(0);
-        Appointment a = save(t, AppointmentStatus.CONFIRMED, "5391112270");
-
-        // WhatsApp kapat
+    void eskiIsletmeAyariOkunmaz() throws Exception {
+        // WhatsApp kapatma alanı artık yok sayılır
         String resp = mvc.perform(put("/api/owner/business").header("Authorization", owner)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"whatsappEnabled\":false}"))
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
-        assertThat(json.readTree(resp).get("whatsappEnabled").asBoolean()).isFalse();
+        assertThat(json.readTree(resp).has("whatsappEnabled")).isFalse();
         // Test ortamında hat açık (TestPropertySource): uygulama ayarı gösterebilir
         assertThat(json.readTree(resp).get("whatsappAvailable").asBoolean()).isTrue();
-        // Randevu formu: işletme kapattığı için "istemiyorum" kutusu gösterilmez
+        // Randevu formu: işletme ayarı artık okunmaz, WhatsApp mesajı her zaman gider
         String pub = mvc.perform(get("/api/public/businesses/" + business.getSlug()))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
-        assertThat(json.readTree(pub).get("whatsappMessages").asBoolean()).isFalse();
+        assertThat(json.readTree(pub).get("whatsappMessages").asBoolean()).isTrue();
 
-        // İşletmeyi yeniden oku (setup'taki business eski kalabilir)
+        // Eski sütunu doğrudan kapat (gönderici artık okumuyor)
         business = businesses.findById(business.getId()).orElseThrow();
+        business.setWhatsappEnabled(false);
+        business = businesses.save(business);
+
+        LocalDateTime t = LocalDateTime.now().plusDays(5).withHour(11).withMinute(0).withSecond(0).withNano(0);
+        Appointment a = save(t, AppointmentStatus.CONFIRMED, "5391112270");
 
         jobs.confirmations(LocalDateTime.now());
 
         List<CustomerMessage> rows = rows(a);
         assertThat(rows).hasSize(1);
-        assertThat(rows.get(0).getStatus()).isEqualTo("SKIPPED");
-        assertThat(gateway.sent).noneMatch(tpl -> "5391112270".equals(tpl.to()));
-
-        // WhatsApp aç
-        mvc.perform(put("/api/owner/business").header("Authorization", owner)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"whatsappEnabled\":true}"))
-                .andExpect(status().isOk());
-        String pub2 = mvc.perform(get("/api/public/businesses/" + business.getSlug()))
-                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
-        assertThat(json.readTree(pub2).get("whatsappMessages").asBoolean()).isTrue();
-
-        jobs.confirmations(LocalDateTime.now());
-
-        // Eski randevuya toplu mesaj gitmez (rows hala 1)
-        assertThat(rows(a)).hasSize(1);
+        assertThat(rows.get(0).getStatus()).isEqualTo("SENT");
+        assertThat(gateway.sent).anyMatch(tpl -> "5391112270".equals(tpl.to()));
     }
 
     @Test
-    void randevudaIstemedi_atlanir() throws Exception {
+    void eskiRandevuIsaretiOkunmaz() throws Exception {
         LocalDateTime t = LocalDateTime.now().plusDays(5).withHour(11).withMinute(0).withSecond(0).withNano(0);
         Appointment a = save(t, AppointmentStatus.CONFIRMED, "5391112271");
         a.setWhatsappOptOut(true);
@@ -259,13 +247,13 @@ class WhatsAppSettingsTest {
 
         List<CustomerMessage> rows = rows(a);
         assertThat(rows).hasSize(1);
-        assertThat(rows.get(0).getStatus()).isEqualTo("SKIPPED");
+        assertThat(rows.get(0).getStatus()).isEqualTo("SENT");
     }
 
     @Test
-    void istemiyorumDugmesi() throws Exception {
-        // Düğme ile opt-out
-        webhook(dugme("905391112272", ReplyPayload.OPT_OUT)).andExpect(status().isOk());
+    void istemiyorumYazinca() throws Exception {
+        // Metin ile opt-out
+        webhook(metin("905391112272", "İSTEMİYORUM")).andExpect(status().isOk());
 
         assertThat(optOuts.existsById("5391112272")).isTrue();
 
@@ -274,7 +262,7 @@ class WhatsAppSettingsTest {
 
         // Aynı istek tekrar -> metin sayısı hala 1
         int oncekiSayi = gateway.texts.size();
-        webhook(dugme("905391112272", ReplyPayload.OPT_OUT)).andExpect(status().isOk());
+        webhook(metin("905391112272", "İSTEMİYORUM")).andExpect(status().isOk());
         assertThat(gateway.texts).hasSize(oncekiSayi);
 
         // Randevu oluştur ve onay mesajı denenmesi
@@ -324,7 +312,7 @@ class WhatsAppSettingsTest {
     }
 
     @Test
-    void formdaIstemiyorum() throws Exception {
+    void eskiFormAlaniYokSayilir() throws Exception {
         // ManageLinkExpiryTest kalıbı: servis oluştur, public randevu isteği
         long serviceId = json.readTree(mvc.perform(post("/api/owner/services").header("Authorization", owner)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -348,6 +336,7 @@ class WhatsAppSettingsTest {
                 .filter(ap -> token.equals(ap.getManageToken()))
                 .findFirst()
                 .orElseThrow(() -> new AssertionError("Randevu bulunamadı: " + token));
-        assertThat(found.isWhatsappOptOut()).isTrue();
+        // Eski istemcinin gönderdiği alan yok sayılır
+        assertThat(found.isWhatsappOptOut()).isFalse();
     }
 }

@@ -179,7 +179,7 @@ public class WhatsAppWebhookService {
 
         String text = m.path("text").path("body").asText("");
 
-        if (ReplyPayload.OPT_OUT.equals(payload) || matches(text, STOP_WORDS)) {
+        if (matches(text, STOP_WORDS)) {
             optOut(phone);
             return;
         }

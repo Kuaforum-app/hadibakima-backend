@@ -209,9 +209,8 @@ class CustomerMessageJobsTest {
         // a'ya giden şablonun quickReplyPayloads 3 tane
         WhatsAppTemplate sent = findLastSentTo("5391112255");
         assertThat(sent).isNotNull();
-        // Geliyorum, Gelemiyorum, Başka güne al + Bildirim istemiyorum
-        assertThat(sent.quickReplyPayloads()).hasSize(4);
-        assertThat(sent.quickReplyPayloads().get(3)).isEqualTo(ReplyPayload.OPT_OUT);
+        // Geliyorum, Gelemiyorum, Başka güne al ("Bildirim istemiyorum" düğmesi 20 Ara kaldırıldı)
+        assertThat(sent.quickReplyPayloads()).hasSize(3);
 
         // İlk payload parse edilebilmeli
         String firstPayload = sent.quickReplyPayloads().get(0);

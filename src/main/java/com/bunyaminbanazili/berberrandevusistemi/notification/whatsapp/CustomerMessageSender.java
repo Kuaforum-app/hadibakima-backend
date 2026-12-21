@@ -61,7 +61,7 @@ public class CustomerMessageSender {
 
     /**
      * Bu randevunun müşteri hatırlatmasını otomatik WhatsApp üstleniyor mu: hat açık ve anahtar dolu, telefon var,
-     * gönderimi engelleyen bir sebep yok (paket, işletme ayarı, müşteri isteği) ve bu saat için başarısız gönderim yok.
+     * gönderimi engelleyen bir sebep yok (paket, numaranın İSTEMİYORUM listesinde olması) ve bu saat için başarısız gönderim yok.
      * true ise personele "müşteriye hatırlat" bildirimi gitmez; false ise eski yol (personel bildirimi) çalışır.
      */
     public boolean handlesReminder(Appointment a) {
@@ -103,7 +103,7 @@ public class CustomerMessageSender {
                     a.getCustomerPhone(),
                     TEMPLATE_CONFIRMATION,
                     List.of(firstName(a), a.getBusiness().getName(), when(a.getStartTime(), now), services(a)),
-                    List.of(ReplyPayload.OPT_OUT),
+                    List.of(),
                     a.getManageToken());
         } else {
             List<String> payloads;
@@ -111,8 +111,7 @@ public class CustomerMessageSender {
                 payloads = List.of(
                         ReplyPayload.create(props.appSecret(), a.getId(), ReplyPayload.Action.GELIYORUM, a.getStartTime()),
                         ReplyPayload.create(props.appSecret(), a.getId(), ReplyPayload.Action.GELEMIYORUM, a.getStartTime()),
-                        ReplyPayload.create(props.appSecret(), a.getId(), ReplyPayload.Action.BASKA_GUN, a.getStartTime()),
-                        ReplyPayload.OPT_OUT);
+                        ReplyPayload.create(props.appSecret(), a.getId(), ReplyPayload.Action.BASKA_GUN, a.getStartTime()));
             } catch (IllegalStateException e) {
                 m.setStatus("FAILED");
                 m.setError("WHATSAPP_APP_SECRET bos");
@@ -142,12 +141,6 @@ public class CustomerMessageSender {
     private String skipReason(Appointment a) {
         if (!a.getBusiness().getPlan().isWhatsappAllowed()) {
             return "paket otomatik WhatsApp içermiyor";
-        }
-        if (!a.getBusiness().isWhatsappEnabled()) {
-            return "işletme WhatsApp mesajlarını kapattı";
-        }
-        if (a.isWhatsappOptOut()) {
-            return "müşteri randevuda istemedi";
         }
         if (optOuts.existsById(a.getCustomerPhone())) {
             return "numara mesaj istemiyor";

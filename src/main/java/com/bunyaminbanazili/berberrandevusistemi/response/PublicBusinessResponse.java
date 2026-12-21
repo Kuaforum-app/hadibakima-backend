@@ -33,7 +33,7 @@ public record PublicBusinessResponse(
         boolean bookingOpen,
         List<ServiceResponse> services,
         List<StaffPublicResponse> staff,
-        /** Müşterilere WhatsApp onay/hatırlatma gidiyor mu (hat açık ve işletme kapatmamış): randevu formundaki "istemiyorum" kutusu yalnız true iken gösterilir. */
+        /** Müşterilere otomatik WhatsApp onay/hatırlatma gidiyor mu (hat açık ve paket PRO). Kapatma seçeneği yok (20 Ara); müşteri İSTEMİYORUM yazarak durdurur. */
         boolean whatsappMessages
 ) {
 }

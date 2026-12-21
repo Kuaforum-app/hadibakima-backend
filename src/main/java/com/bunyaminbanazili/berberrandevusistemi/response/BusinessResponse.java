@@ -48,8 +48,6 @@ public record BusinessResponse(
         Long daysUntilExpiry,
         /** Müşteri sayfası yayında mı (sahip e-postasını doğrulayınca açılır). */
         boolean published,
-        /** Müşterilere WhatsApp onay/hatırlatma mesajı gidiyor mu (işletme ayarı). */
-        boolean whatsappEnabled,
         /** HadiBakıma WhatsApp hattı açık mı; kapalıyken uygulama WhatsApp ayarını göstermez. */
         boolean whatsappAvailable,
         /** Paket otomatik WhatsApp içeriyor mu (yalnız PRO); false iken uygulama ayar yerine "Pro pakette" kilidi gösterir. */

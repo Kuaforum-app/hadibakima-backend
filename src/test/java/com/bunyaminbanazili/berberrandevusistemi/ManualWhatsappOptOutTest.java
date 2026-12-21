@@ -21,7 +21,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * Elle eklenen randevuda whatsappOptOut alanının istekten alınıp randevuya yazıldığını doğrular.
+ * Elle eklenen randevuda eski istemcinin gönderdiği whatsappOptOut alanı yok sayılır (20 Ara: kapatma seçeneği kalktı).
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -94,7 +94,7 @@ class ManualWhatsappOptOutTest {
     }
 
     @Test
-    void whatsappOptOut_true_gonderilince_randevuya_yazilir() throws Exception {
+    void eskiAlan_yokSayilir() throws Exception {
         String body = """
                 {
                   "staffId": null,
@@ -115,7 +115,7 @@ class ManualWhatsappOptOutTest {
         Long id = json.readTree(resp).get("id").asLong();
 
         Appointment saved = appointmentRepository.findById(id).orElseThrow();
-        assertThat(saved.isWhatsappOptOut()).isTrue();
+        assertThat(saved.isWhatsappOptOut()).isFalse();
     }
 
     @Test

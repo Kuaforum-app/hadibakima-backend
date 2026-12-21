@@ -81,7 +81,7 @@ public class DtoMapper {
                 b.isOpenForBooking(today),
                 services.stream().map(this::toService).toList(),
                 staff.stream().map(st -> toStaffPublic(st, tagMap)).toList(),
-                whatsapp.active() && b.isWhatsappEnabled() && b.getPlan().isWhatsappAllowed());
+                whatsapp.active() && b.getPlan().isWhatsappAllowed());
     }
 
     /** Müşteri sayfası: işletmenin kapalı günleri + bütün aktif personelin izinli olduğu günler (o gün kimse çalışmaz). Personel yoksa yalnız işletme günleri. */
@@ -112,7 +112,7 @@ public class DtoMapper {
                 b.getWorkStartTime(), b.getWorkEndTime(), new HashSet<>(b.getClosedDays()),
                 b.isActive(), b.getSubscriptionEndsAt(), b.isOpenForBooking(today), b.isTrial(),
                 plan, plan.getMaxStaff(), plan.isVideoAllowed(), plan.isStatsAllowed(), plan.isVoiceAllowed(),
-                days, b.isPublished(), b.isWhatsappEnabled(), whatsapp.active(), plan.isWhatsappAllowed());
+                days, b.isPublished(), whatsapp.active(), plan.isWhatsappAllowed());
     }
 
     public StaffProfileResponse toStaffProfile(Staff s) {

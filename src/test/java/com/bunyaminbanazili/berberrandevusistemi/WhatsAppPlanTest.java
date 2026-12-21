@@ -230,7 +230,7 @@ class WhatsAppPlanTest {
     }
 
     @Test
-    void proda_isletmeKapattiysaEskiYol() throws Exception {
+    void proda_eskiIsletmeAyariOkunmaz() throws Exception {
         business.setPlan(SubscriptionPlan.PRO);
         business.setWhatsappEnabled(false);
         business = businesses.save(business);
@@ -238,7 +238,8 @@ class WhatsAppPlanTest {
         LocalDateTime now = gun(5);
         save(now.plusMinutes(115), AppointmentStatus.CONFIRMED, "5391113304");
 
+        // Eski işletme ayarı (whatsapp_enabled=false) artık okunmaz, 20 Ara
         int sent = requestJobs.remindUpcoming(now);
-        assertThat(sent).isEqualTo(1);
+        assertThat(sent).isEqualTo(0);
     }
 }
