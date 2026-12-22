@@ -11,6 +11,7 @@ import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
+import org.springframework.web.util.UrlPathHelper;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -26,6 +27,8 @@ import java.util.function.Predicate;
 @Component
 @Order(Ordered.HIGHEST_PRECEDENCE + 10)
 public class RateLimitFilter extends OncePerRequestFilter {
+
+    private static final UrlPathHelper PATH_HELPER = new UrlPathHelper();
 
     private record Bucket(String name, Predicate<HttpServletRequest> matches, RateLimiter.Rule rule, String message) {
     }
@@ -45,24 +48,24 @@ public class RateLimitFilter extends OncePerRequestFilter {
         add("login", post("/api/auth/login").or(post("/api/auth/social")), r.login(), wait);
         add("register", post("/api/auth/register-business").or(post("/api/auth/join")).or(post("/api/auth/social/register")), r.register(), wait);
         // Davet kodu tahminini zorlaştırır (giriş ile aynı sınır)
-        add("invite", req -> "GET".equals(req.getMethod()) && req.getRequestURI().startsWith("/api/auth/invites/"), r.login(), wait);
+        add("invite", req -> "GET".equals(req.getMethod()) && path(req).startsWith("/api/auth/invites/"), r.login(), wait);
         add("reset", post("/api/auth/forgot-password").or(post("/api/auth/verify-reset-code")).or(post("/api/auth/reset-password")), r.passwordReset(), wait);
         add("code", post("/api/auth/verify-email").or(post("/api/auth/resend-verification")), r.emailCode(), wait);
-        add("booking", req -> isPost(req) && req.getRequestURI().matches("/api/public/businesses/[^/]+/appointments"),
+        add("booking", req -> isPost(req) && path(req).matches("/api/public/businesses/[^/]+/appointments"),
                 r.booking(), "Kısa sürede çok fazla randevu isteği gönderildi. Lütfen daha sonra tekrar deneyin.");
-        add("cancel", req -> isPost(req) && req.getRequestURI().matches("/api/public/appointments/[^/]+/(cancel|proposal/(accept|decline))"), r.cancel(), wait);
+        add("cancel", req -> isPost(req) && path(req).matches("/api/public/appointments/[^/]+/(cancel|reschedule|proposal/(accept|decline))"), r.cancel(), wait);
         add("refresh", post("/api/auth/refresh"), r.upload(), wait);
         // Çalınmış jetonla mevcut şifre denenmesin: şifre isteyen oturumlu uçlar (sıfırlama ile aynı sınır)
         add("password", post("/api/auth/change-password").or(post("/api/panel/me/delete-account")), r.passwordReset(), wait);
         // Disk doldurma freni: tüm yükleme uçları (panel tek dosya, portfolyo, sahip ve yönetici medyası)
-        add("upload", req -> isPost(req) && (req.getRequestURI().equals("/api/panel/uploads")
-                        || req.getRequestURI().equals("/api/panel/me/portfolio")
-                        || req.getRequestURI().equals("/api/owner/business/media")
-                        || req.getRequestURI().matches("/api/admin/businesses/[^/]+/media")),
+        add("upload", req -> isPost(req) && (path(req).equals("/api/panel/uploads")
+                        || path(req).equals("/api/panel/me/portfolio")
+                        || path(req).equals("/api/owner/business/media")
+                        || path(req).matches("/api/admin/businesses/[^/]+/media")),
                 r.upload(), "Kısa sürede çok fazla dosya yüklendi. Lütfen biraz sonra tekrar deneyin.");
         add("public", req -> "GET".equals(req.getMethod())
-                        && (req.getRequestURI().startsWith("/api/public/") || req.getRequestURI().startsWith("/paylas/")
-                        || req.getRequestURI().startsWith("/thumbs/")),
+                        && (path(req).startsWith("/api/public/") || path(req).startsWith("/paylas/")
+                        || path(req).startsWith("/thumbs/")),
                 r.publicRead(), wait);
     }
 
@@ -76,7 +79,16 @@ public class RateLimitFilter extends OncePerRequestFilter {
     }
 
     private static Predicate<HttpServletRequest> post(String path) {
-        return r -> isPost(r) && path.equals(r.getRequestURI());
+        return r -> isPost(r) && path.equals(path(r));
+    }
+
+    /**
+     * İsteğin uygulama içi yolunu döner: yüzde kodlaması çözülür, {@code ;parametre} kısmı atılır.
+     * Spring'in eşleştirmede kullandığı yolla aynıdır; ham {@code getRequestURI()} ile karşılaştırmak
+     * {@code /api/auth/%6cogin} gibi kodlu adreslerin sınırı atlamasına yol açar.
+     */
+    public static String path(HttpServletRequest request) {
+        return PATH_HELPER.getPathWithinApplication(request);
     }
 
     @Override

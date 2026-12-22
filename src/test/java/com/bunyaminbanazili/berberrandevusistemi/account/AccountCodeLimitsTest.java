@@ -99,9 +99,10 @@ class AccountCodeLimitsTest {
                 .isInstanceOf(BadRequestException.class)
                 .hasMessageContaining("24 saat");
 
-        // findFirstByStaffIdAndPurposeAndUsedAtIsNullOrderByCreatedAtDesc should NEVER be called
-        verify(codes, never()).findFirstByStaffIdAndPurposeAndUsedAtIsNullOrderByCreatedAtDesc(anyLong(), any());
-        verify(codes).sumAttemptsSince(eq(1L), eq(CodePurpose.PASSWORD_RESET), any(LocalDateTime.class));
+        // Sıra önemli: önce kilitli kod okuması, sonra günlük sayaç (yoksa eşzamanlı istekler sınırı aşar)
+        var order = org.mockito.Mockito.inOrder(codes);
+        order.verify(codes).findFirstByStaffIdAndPurposeAndUsedAtIsNullOrderByCreatedAtDesc(eq(1L), eq(CodePurpose.PASSWORD_RESET));
+        order.verify(codes).sumAttemptsSince(eq(1L), eq(CodePurpose.PASSWORD_RESET), any(LocalDateTime.class));
     }
 
     @Test

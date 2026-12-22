@@ -1,5 +1,6 @@
 package com.bunyaminbanazili.berberrandevusistemi.config;
 
+import com.bunyaminbanazili.berberrandevusistemi.ratelimit.RateLimitFilter;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -33,7 +34,7 @@ public class UploadHeadersFilter extends OncePerRequestFilter {
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
-        if (request.getRequestURI().startsWith(PREFIX)) {
+        if (RateLimitFilter.path(request).startsWith(PREFIX)) {
             response.setHeader("X-Content-Type-Options", "nosniff");
             response.setHeader("Content-Security-Policy", "default-src 'none'; sandbox");
             response.setHeader("Cross-Origin-Resource-Policy", "cross-origin");

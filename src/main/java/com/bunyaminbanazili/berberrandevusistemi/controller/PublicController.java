@@ -1,5 +1,6 @@
 package com.bunyaminbanazili.berberrandevusistemi.controller;
 
+import com.bunyaminbanazili.berberrandevusistemi.ratelimit.RateLimitFilter;
 import com.bunyaminbanazili.berberrandevusistemi.request.CustomerRescheduleRequest;
 import com.bunyaminbanazili.berberrandevusistemi.request.PublicBookingRequest;
 import com.bunyaminbanazili.berberrandevusistemi.response.DayAvailabilityResponse;
@@ -9,6 +10,7 @@ import com.bunyaminbanazili.berberrandevusistemi.response.PublicBusinessResponse
 import com.bunyaminbanazili.berberrandevusistemi.response.SlotResponse;
 import com.bunyaminbanazili.berberrandevusistemi.service.AppointmentService;
 import com.bunyaminbanazili.berberrandevusistemi.service.DirectoryService;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
@@ -65,8 +67,9 @@ public class PublicController {
 
     @PostMapping("/businesses/{slug}/appointments")
     @ResponseStatus(HttpStatus.CREATED)
-    public PublicAppointmentResponse book(@PathVariable String slug, @Valid @RequestBody PublicBookingRequest request) {
-        return appointmentService.createPublic(slug, request);
+    public PublicAppointmentResponse book(@PathVariable String slug, @Valid @RequestBody PublicBookingRequest request,
+                                          HttpServletRequest http) {
+        return appointmentService.createPublic(slug, request, RateLimitFilter.clientKey(http.getRemoteAddr()));
     }
 
     /** Müşterinin randevu linki: {publicBaseUrl}/r/{token} sayfası bunu çağırır. */

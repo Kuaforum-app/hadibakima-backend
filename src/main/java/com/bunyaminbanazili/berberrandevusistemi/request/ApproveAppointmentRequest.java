@@ -1,5 +1,6 @@
 package com.bunyaminbanazili.berberrandevusistemi.request;
 
+import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -22,6 +23,6 @@ public record ApproveAppointmentRequest(
         @Max(value = 480, message = "Randevu süresi en fazla 8 saat olabilir") Integer durationMinutes,
         LocalDateTime startTime,
         Long staffId,
-        @DecimalMin("0") BigDecimal totalPrice
+        @DecimalMin("0") @DecimalMax(value = "1000000", message = "Fiyat en fazla 1.000.000 olabilir") BigDecimal totalPrice
 ) {
 }

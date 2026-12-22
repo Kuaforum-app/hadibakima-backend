@@ -13,6 +13,7 @@ import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.LocalDateTime;
+import java.util.Optional;
 
 /**
  * 6 haneli tek kullanımlık kodlar: üretir, e-postayla gönderir, doğrular.
@@ -90,14 +91,16 @@ public class AccountCodeService {
      */
     public AccountCode check(Staff staff, CodePurpose purpose, String code) {
         LocalDateTime now = now();
-        // Günlük hatalı deneme sınırı - kod aranmadan önce kontrol edilir
+        // Kilitli sorgu önce çalışır: eşzamanlı istekler aynı kod satırında sıraya girer, deneme sayacı kaybolmaz
+        Optional<AccountCode> found = codes.findFirstByStaffIdAndPurposeAndUsedAtIsNullOrderByCreatedAtDesc(staff.getId(), purpose);
+
+        // Günlük hatalı deneme sınırı - kilitli sorgudan sonra kontrol edilir
         if (codes.sumAttemptsSince(staff.getId(), purpose, now.minusHours(24)) >= MAX_WRONG_PER_DAY) {
             throw new BadRequestException("Çok fazla hatalı deneme yapıldı. 24 saat sonra tekrar deneyin.");
         }
 
         String invalid = "Kod hatalı veya süresi dolmuş. Yeni kod isteyebilirsiniz.";
-        AccountCode c = codes.findFirstByStaffIdAndPurposeAndUsedAtIsNullOrderByCreatedAtDesc(staff.getId(), purpose)
-                .orElseThrow(() -> new BadRequestException(invalid));
+        AccountCode c = found.orElseThrow(() -> new BadRequestException(invalid));
         if (c.getExpiresAt().isBefore(now) || c.getAttempts() >= MAX_ATTEMPTS) {
             c.setUsedAt(now);
             throw new BadRequestException(invalid);

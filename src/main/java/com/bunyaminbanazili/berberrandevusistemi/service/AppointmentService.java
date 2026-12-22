@@ -134,7 +134,7 @@ public class AppointmentService {
     }
 
     @Transactional
-    public PublicAppointmentResponse createPublic(String slug, PublicBookingRequest req) {
+    public PublicAppointmentResponse createPublic(String slug, PublicBookingRequest req, String clientKey) {
         Business b = findPublishedBusiness(slug);
         if (!b.isOpenForBooking(today())) {
             throw new ForbiddenException("Bu işletme şu an online randevu kabul etmiyor");
@@ -149,9 +149,6 @@ public class AppointmentService {
         if (active >= props.maxActiveBookingsPerPhone()) {
             throw new ConflictException("Bu numarayla zaten " + active + " aktif randevunuz var");
         }
-        // İşletmeye saatlik istek üst sınırı: rastgele numaralarla bildirim seli olmasın
-        floodGuard.check(b.getId());
-
         List<SaloonService> services = resolveServices(b, req.serviceIds());
         int minutes = requestMinutes(services);
         LocalDateTime end = start.plusMinutes(minutes);
@@ -167,6 +164,8 @@ public class AppointmentService {
         boolean anyStaff = req.staffId() == null;
         // "Fark etmez": istek işletme sahibine düşer, onaylarken berberi o seçer (çalışanlar bu isteği görmez)
         Staff holder = anyStaff ? ownerOf(b).orElse(chosen) : chosen;
+        // Saatlik istek üst sınırı (işletme + aynı adres): bildirim seli olmasın. Geçersiz istek hakkı tüketmesin diye en sonda
+        floodGuard.check(b.getId(), clientKey);
         Appointment a = newAppointment(b, holder, services, start, minutes, totalPrice(services));
         a.setStaffAssigned(!anyStaff);
         a.setCustomerName(req.customerName().trim());

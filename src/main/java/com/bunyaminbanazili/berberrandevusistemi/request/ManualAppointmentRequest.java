@@ -26,6 +26,6 @@ public record ManualAppointmentRequest(
         @NotNull(message = "Süre boş bırakılamaz")
         @Min(value = 30, message = "Randevu süresi en az 30 dakika olmalı")
         @Max(value = 480, message = "Randevu süresi en fazla 8 saat olabilir") Integer durationMinutes,
-        @DecimalMin("0") BigDecimal totalPrice
+        @DecimalMin("0") @DecimalMax(value = "1000000", message = "Fiyat en fazla 1.000.000 olabilir") BigDecimal totalPrice
 ) {
 }
