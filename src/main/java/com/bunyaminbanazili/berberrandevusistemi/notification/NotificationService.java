@@ -86,10 +86,10 @@ public class NotificationService {
         return parts[0] + " " + parts[parts.length - 1].charAt(0) + ".";
     }
 
-    /** Davet koduyla yeni berber katıldı: sahibe haber ver. */
+    /** Davet koduyla yeni personel katıldı: sahibe haber ver. */
     public void staffJoined(Staff s) {
         Long businessId = s.getBusiness().getId();
-        String title = "Ekibe yeni berber katıldı";
+        String title = "Ekibe yeni personel katıldı";
         String body = s.getFullName() + " davet koduyla katıldı. Çalışanlar ekranından görebilirsin.";
         events.publishEvent(new LiveEvent(businessId, Set.of(), "STAFF_JOINED", title, body, null, null));
         record(businessId, null, null, "STAFF_JOINED", title, body);
@@ -206,14 +206,14 @@ public class NotificationService {
         String body;
         if (daysLeft < 0) {
             title = what + " sona erdi";
-            body = "Müşterilerin artık randevu alamıyor. Yenilemek için Menü > Paketim.";
+            body = "Müşterilerin artık randevu alamıyor.";
         } else if (daysLeft == 1) {
             title = what + " yarın bitiyor";
-            body = "Yarından sonra müşterilerin randevu alamaz. Yenilemek için Menü > Paketim.";
+            body = "Yarından sonra müşterilerin randevu alamaz.";
         } else {
             title = what + " " + daysLeft + " gün sonra bitiyor";
             body = "Son gün " + b.getSubscriptionEndsAt().format(DateTimeFormatter.ofPattern("d MMMM", TR))
-                    + ". Kesinti olmasın diye Menü > Paketim'den yenileyebilirsin.";
+                    + ". Sonrasında müşterilerin randevu alamaz.";
         }
         toOwner(b, "SUBSCRIPTION", title, body);
     }

@@ -15,6 +15,7 @@ import java.awt.image.BufferedImage;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.nio.file.StandardCopyOption;
 import java.util.Set;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
@@ -164,10 +165,23 @@ public class ThumbnailService {
             } finally {
                 g.dispose();
             }
-            Files.createDirectories(dir);
-            String format = ext.equals("png") ? "png" : "jpg";
-            ImageIO.write(out, format, target.toFile());
-            return Files.isRegularFile(target) ? target : null;
+            // Önce geçici dosya, sonra tek hamlede taşıma: aynı anda gelen istek yarım görsel okumasın
+            Path tmp = null;
+            try {
+                Files.createDirectories(dir);
+                String format = ext.equals("png") ? "png" : "jpg";
+                tmp = Files.createTempFile(dir, "thumb-", ".tmp");
+                boolean written = ImageIO.write(out, format, tmp.toFile());
+                if (!written) {
+                    return null;
+                }
+                Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+                return target;
+            } finally {
+                if (tmp != null) {
+                    Files.deleteIfExists(tmp);
+                }
+            }
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             return null;

@@ -130,7 +130,7 @@ public class InviteService {
         Business b = i.getBusiness();
         planGuard.requireStaffSlot(b);
         Staff s = staffService.newStaff(b, r.fullName(), r.email(), r.password(), r.phoneNumber(), StaffRole.STAFF);
-        s.setTitle("Berber");
+        s.setTitle("Personel");
         s.setSortOrder((int) staffRepository.countByBusinessId(b.getId()));
         // Başlangıçta işletmenin tüm hizmetlerini verir; berber profilinden düzenler
         s.setServices(new HashSet<>(serviceRepository.findByBusinessIdAndActiveTrueOrderBySortOrderAscIdAsc(b.getId())));

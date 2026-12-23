@@ -20,19 +20,19 @@ public class PlanGuard {
     public void requireStaffSlot(Business b) {
         Integer max = b.getPlan().getMaxStaff();
         if (max != null && staffRepository.countByBusinessIdAndActiveTrue(b.getId()) >= max) {
-            throw new ForbiddenException("Paketiniz en fazla " + max + " personele izin veriyor. Daha fazla personel için paketinizi yükseltin.");
+            throw new ForbiddenException("Paketiniz en fazla " + max + " personele izin veriyor.");
         }
     }
 
     public void requireVideo(Business b) {
         if (!b.getPlan().isVideoAllowed()) {
-            throw new ForbiddenException("Video yükleme paketinizde yok. Pro ya da Premium pakete geçin.");
+            throw new ForbiddenException("Video yükleme paketinizde yok.");
         }
     }
 
     public void requireStats(Business b) {
         if (!b.getPlan().isStatsAllowed()) {
-            throw new ForbiddenException("İstatistikler paketinizde yok. Pro ya da Premium pakete geçin.");
+            throw new ForbiddenException("İstatistikler Pro pakette.");
         }
     }
 

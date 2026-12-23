@@ -3,6 +3,8 @@ package com.bunyaminbanazili.berberrandevusistemi.notification.whatsapp;
 import com.bunyaminbanazili.berberrandevusistemi.config.AppProperties;
 import com.bunyaminbanazili.berberrandevusistemi.entity.Appointment;
 import com.bunyaminbanazili.berberrandevusistemi.repository.CustomerMessageRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -24,6 +26,8 @@ public class CustomerMessageJobs {
     public static final int REMINDER_MINUTES = 120;
     static final int REMINDER_WINDOW_MINUTES = 10;
 
+    private static final Logger log = LoggerFactory.getLogger(CustomerMessageJobs.class);
+
     private final CustomerMessageRepository messages;
     private final CustomerMessageSender sender;
     private final AppProperties props;
@@ -44,9 +48,18 @@ public class CustomerMessageJobs {
     public void tick() {
         if (!props.requestJobsEnabled()) return;
         LocalDateTime now = LocalDateTime.now(clock);
-        tx.executeWithoutResult(s -> confirmations(now));
-        tx.executeWithoutResult(s -> dayReminders(now));
-        tx.executeWithoutResult(s -> twoHourReminders(now));
+        step("confirmations", () -> confirmations(now));
+        step("dayReminders", () -> dayReminders(now));
+        step("twoHourReminders", () -> twoHourReminders(now));
+    }
+
+    /** Her adım kendi işleminde; biri hata verse de diğerleri sürer. */
+    private void step(String name, Runnable work) {
+        try {
+            tx.executeWithoutResult(s -> work.run());
+        } catch (RuntimeException e) {
+            log.error("Zamanlanmış adım başarısız: {}", name, e);
+        }
     }
 
     /** Onay mesajı gönderilen randevu sayısını döner. */

@@ -192,7 +192,8 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
                                                        @Param("statuses") Collection<AppointmentStatus> statuses);
 
 
-    /** Süresi dolmuş önerileri bulur (temizleme/uyarı için). */
+    /** Süresi dolmuş önerileri kilitleyerek bulur (o sırada gelen müşteri yanıtını ezmemek için). */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("""
             select a from Appointment a
             where a.proposedStartTime is not null

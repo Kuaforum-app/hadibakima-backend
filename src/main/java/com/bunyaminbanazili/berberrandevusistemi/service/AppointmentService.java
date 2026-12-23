@@ -295,7 +295,7 @@ public class AppointmentService {
         // Onay, takvimde yeni bir randevu taahhüdü doğurur: abonelik aktif olmalı.
         access.requireActiveSubscription(a.getStaff().getBusiness());
         if (!a.isStaffAssigned() && req.staffId() == null) {
-            throw new BadRequestException("Müşteri berber seçmedi; onaylarken randevuyu hangi berberin alacağını seçin");
+            throw new BadRequestException("Müşteri personel seçmedi; onaylarken randevuyu hangi personelin alacağını seçin");
         }
         Staff target = access.targetStaff(user, req.staffId() != null ? req.staffId() : a.getStaff().getId());
         for (SaloonService s : a.getServices()) {
@@ -351,7 +351,7 @@ public class AppointmentService {
         // Taşıma, takvimde yeni bir randevu taahhüdü doğurur: abonelik aktif olmalı.
         access.requireActiveSubscription(a.getStaff().getBusiness());
         if (!a.isStaffAssigned() && req.staffId() == null) {
-            throw new BadRequestException("Müşteri berber seçmedi; taşırken randevuyu hangi berberin alacağını seçin");
+            throw new BadRequestException("Müşteri personel seçmedi; taşırken randevuyu hangi personelin alacağını seçin");
         }
         Staff target = access.targetStaff(user, req.staffId() != null ? req.staffId() : a.getStaff().getId());
         for (SaloonService s : a.getServices()) {
@@ -443,7 +443,8 @@ public class AppointmentService {
         a.clearProposal();
         // Eski saat boşsa CONFIRMED'a dön, değilse PENDING kal
         Staff staff = staffRepository.findByIdForUpdate(a.getStaff().getId()).orElseThrow();
-        if (availability.isFree(staff, a.getStartTime(), a.getEndTime(), a.getId())) {
+        // Zaten verilmiş saat: mesai dışına elle yazılmış olabilir, yalnız çakışmaya bakılır
+        if (availability.isFreeIgnoringWorkingWindow(staff, a.getStartTime(), a.getEndTime(), a.getId())) {
             a.setStatus(AppointmentStatus.CONFIRMED);
         } else {
             a.setStatus(AppointmentStatus.PENDING);
@@ -467,6 +468,7 @@ public class AppointmentService {
             if (wasHeld) {
                 a.setStatus(AppointmentStatus.CANCELED);
                 a.setRejectReason(com.bunyaminbanazili.berberrandevusistemi.notification.RequestJobs.PROPOSAL_EXPIRED_REASON);
+                notifications.proposalExpired(a);
             }
             throw new BadRequestException("Önerinin süresi doldu");
         }
@@ -509,7 +511,7 @@ public class AppointmentService {
 
         // Eski saatin müsaitliğini kilitli kontrol et
         Staff staff = staffRepository.findByIdForUpdate(oldStaff.getId()).orElseThrow();
-        if (availability.isFree(staff, oldStart, oldEnd, a.getId())) {
+        if (availability.isFreeIgnoringWorkingWindow(staff, oldStart, oldEnd, a.getId())) {
             a.setStatus(AppointmentStatus.CONFIRMED);
             notifications.proposalDeclined(a);
         } else {
@@ -533,6 +535,7 @@ public class AppointmentService {
             a.clearProposal();
             a.setStatus(AppointmentStatus.CANCELED);
             a.setRejectReason(com.bunyaminbanazili.berberrandevusistemi.notification.RequestJobs.PROPOSAL_EXPIRED_REASON);
+            notifications.proposalExpired(a);
             throw new BadRequestException("Önerinin süresi doldu");
         }
 
@@ -654,7 +657,7 @@ public class AppointmentService {
         if (staffId != null) {
             Staff s = staffRepository.findByIdAndBusinessId(staffId, b.getId())
                     .filter(Staff::isActive)
-                    .orElseThrow(() -> new ResourceNotFoundException("Berber bulunamadı"));
+                    .orElseThrow(() -> new ResourceNotFoundException("Personel bulunamadı"));
             for (SaloonService svc : services) {
                 if (!s.canPerform(svc)) {
                     throw new BadRequestException(s.getFullName() + " bu hizmeti vermiyor: " + svc.getName());

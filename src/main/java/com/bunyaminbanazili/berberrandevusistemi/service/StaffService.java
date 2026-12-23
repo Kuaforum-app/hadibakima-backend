@@ -195,7 +195,7 @@ public class StaffService {
     @Transactional
     public StaffProfileResponse update(CustomUserDetails user, Long staffId, UpdateStaffRequest r) {
         Staff s = staffRepository.findByIdAndBusinessId(staffId, user.getBusinessId())
-                .orElseThrow(() -> new ResourceNotFoundException("Berber bulunamadı"));
+                .orElseThrow(() -> new ResourceNotFoundException("Personel bulunamadı"));
         if (r.fullName() != null && !r.fullName().isBlank()) s.setFullName(r.fullName().trim());
         if (r.phoneNumber() != null) s.setPhoneNumber(r.phoneNumber().isBlank() ? null : r.phoneNumber().trim());
         if (r.title() != null) setTitle(s, r.title());

@@ -5,6 +5,8 @@ import com.bunyaminbanazili.berberrandevusistemi.entity.Appointment;
 import com.bunyaminbanazili.berberrandevusistemi.enums.AppointmentStatus;
 import com.bunyaminbanazili.berberrandevusistemi.notification.whatsapp.CustomerMessageSender;
 import com.bunyaminbanazili.berberrandevusistemi.repository.AppointmentRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -37,6 +39,8 @@ public class RequestJobs {
      */
     static final int STAFF_REMINDER_WINDOW_MINUTES = 10;
 
+    private static final Logger log = LoggerFactory.getLogger(RequestJobs.class);
+
     private final AppointmentRepository appointments;
     private final NotificationService notifications;
     private final AppProperties props;
@@ -60,12 +64,19 @@ public class RequestJobs {
     public void tick() {
         if (!props.requestJobsEnabled()) return;
         LocalDateTime now = LocalDateTime.now(clock);
-        // Aynı sınıf içinden çağrıda @Transactional devreye girmez (Spring proxy'si atlanır);
-        // her adım kendi işleminde çalışsın ki değişiklikler kaydedilsin ve biri hata verirse diğerleri etkilenmesin.
-        tx.executeWithoutResult(s -> remindPending(now));
-        tx.executeWithoutResult(s -> expireProposals(now));
-        tx.executeWithoutResult(s -> expireOverdue(now));
-        tx.executeWithoutResult(s -> remindUpcoming(now));
+        step("remindPending", () -> remindPending(now));
+        step("expireProposals", () -> expireProposals(now));
+        step("expireOverdue", () -> expireOverdue(now));
+        step("remindUpcoming", () -> remindUpcoming(now));
+    }
+
+    /** Aynı sınıf içinden çağrıda @Transactional devreye girmez: her adım kendi işleminde çalışır, biri hata verse de diğerleri sürer. */
+    private void step(String name, Runnable work) {
+        try {
+            tx.executeWithoutResult(s -> work.run());
+        } catch (RuntimeException e) {
+            log.error("Zamanlanmış adım başarısız: {}", name, e);
+        }
     }
 
     /** Personel hatırlatması gönderilen randevu sayısını döner (otomatik WhatsApp'ın üstlendikleri sayılmaz, yine de işaretlenir). */

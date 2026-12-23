@@ -109,7 +109,7 @@ public class AvailabilityService {
     /**
      * Yalnız çakışmaya bakar; çalışma penceresini (açılış/kapanış, kapalı gün, izin) DENETLEMEZ.
      *
-     * <p><b>Nerede kullanılır:</b> yalnız {@code createManual} — berberin dükkâna gelmiş müşteriyi
+     * <p><b>Nerede kullanılır:</b> {@code createManual} ve önceden onaylanmış saatin geri verilmesi ({@code cancelProposal}, {@code declineProposal}) — berberin dükkâna gelmiş müşteriyi
      * sonradan kayda geçirmesi. Mesai bittikten sonra (ör. 21:00) ya da kapalı günde gelen müşteri
      * gerçek hayatta olur; bunu reddetmek berberin kasasını/defterini tutmasını engeller.
      *

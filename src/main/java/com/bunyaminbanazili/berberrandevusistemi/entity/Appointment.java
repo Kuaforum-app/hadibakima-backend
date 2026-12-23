@@ -3,6 +3,7 @@ package com.bunyaminbanazili.berberrandevusistemi.entity;
 import com.bunyaminbanazili.berberrandevusistemi.enums.AppointmentSource;
 import com.bunyaminbanazili.berberrandevusistemi.enums.AppointmentStatus;
 import jakarta.persistence.*;
+import org.hibernate.annotations.DynamicUpdate;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -14,7 +15,9 @@ import java.util.List;
  * Müşteri randevusunu manageToken içeren link ile görüntüler / iptal eder.
  * Online istekte süre geçici olarak 1 saattir; berber onaylarken gerçek süreyi belirler (en az 30 dk).
  */
+/* Yalnız değişen sütun yazılır: hatırlatma işi o sırada gelen onayı/iptali eski durumla ezmesin. */
 @Entity
+@DynamicUpdate
 @Table(name = "appointments", indexes = {
         @Index(name = "idx_appt_staff_start", columnList = "staff_id,start_time"),
         @Index(name = "idx_appt_business_start", columnList = "business_id,start_time"),

@@ -46,7 +46,7 @@ public class PanelAccess {
             throw new ForbiddenException("Sadece kendi takviminizde işlem yapabilirsiniz");
         }
         Staff target = staffRepository.findByIdAndBusinessId(staffId, user.getBusinessId())
-                .orElseThrow(() -> new ResourceNotFoundException("Berber bulunamadı"));
+                .orElseThrow(() -> new ResourceNotFoundException("Personel bulunamadı"));
         // Pasif (ayrılmış) çalışana randevu yazılamaz, onaylanamaz, taşınamaz (M1)
         if (!target.isActive()) throw new BadRequestException("Bu çalışan artık aktif değil");
         return target;
@@ -57,7 +57,7 @@ public class PanelAccess {
         if (user.isOwner()) {
             if (requestedStaffId != null) {
                 staffRepository.findByIdAndBusinessId(requestedStaffId, user.getBusinessId())
-                        .orElseThrow(() -> new ResourceNotFoundException("Berber bulunamadı"));
+                        .orElseThrow(() -> new ResourceNotFoundException("Personel bulunamadı"));
             }
             return requestedStaffId;
         }

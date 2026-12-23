@@ -417,7 +417,7 @@ Ortak alanlar: `appointmentId`, `date` (`2026-11-05`). Uygulama kapalıyken bu b
   - `POST /api/owner/invites` `{ "fullName": "Can Demir" }` (isim isteğe bağlı) → `201` `{ "id", "code": "K7M42P", "displayCode": "K7M-42P", "fullName", "link": "https://alanadi/davet/K7M-42P", "createdAt", "expiresAt" }`. Kod tek kullanımlık, 7 gün geçerli; en fazla 20 bekleyen davet.
   - `GET /api/owner/invites` bekleyenler · `DELETE /api/owner/invites/{id}` → `204` iptal.
   - Berber tarafı (giriş yok): `GET /api/auth/invites/{kod}` → `{ "code", "businessName", "businessAvatarUrl", "fullName" }` (kod büyük/küçük harf, tireli/tiresiz kabul) · geçersiz/kullanılmış/iptal/süresi dolmuş → `404`.
-  - `POST /api/auth/join` `{ "code", "fullName", "email", "password", "phoneNumber"? }` → `201` giriş cevabı (`/login` ile aynı, `role: STAFF`). Hesap işletmeye bağlanır, tüm hizmetler atanır, e-postaya doğrulama kodu gider, sahibe "Ekibe yeni berber katıldı" bildirimi (push + anlık `STAFF_JOINED`). E-posta kullanılıyorsa `409`.
+  - `POST /api/auth/join` `{ "code", "fullName", "email", "password", "phoneNumber"? }` → `201` giriş cevabı (`/login` ile aynı, `role: STAFF`). Hesap işletmeye bağlanır, tüm hizmetler atanır, e-postaya doğrulama kodu gider, sahibe "Ekibe yeni personel katıldı" bildirimi (push + anlık `STAFF_JOINED`). E-posta kullanılıyorsa `409`.
   - Hız sınırı: kod sorgusu girişle, katılım kayıtla aynı sınırda.
 
 ---
