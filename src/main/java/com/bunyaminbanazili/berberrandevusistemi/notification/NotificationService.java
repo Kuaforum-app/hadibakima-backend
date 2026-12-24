@@ -90,7 +90,7 @@ public class NotificationService {
     public void staffJoined(Staff s) {
         Long businessId = s.getBusiness().getId();
         String title = "Ekibe yeni personel katıldı";
-        String body = s.getFullName() + " davet koduyla katıldı. Çalışanlar ekranından görebilirsin.";
+        String body = s.getFullName() + " davet koduyla katıldı. Personel ekranından görebilirsin.";
         events.publishEvent(new LiveEvent(businessId, Set.of(), "STAFF_JOINED", title, body, null, null));
         record(businessId, null, null, "STAFF_JOINED", title, body);
         Long ownerId = s.getBusiness().getStaff().stream()

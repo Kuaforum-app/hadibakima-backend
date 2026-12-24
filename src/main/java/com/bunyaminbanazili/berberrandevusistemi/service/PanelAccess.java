@@ -48,7 +48,7 @@ public class PanelAccess {
         Staff target = staffRepository.findByIdAndBusinessId(staffId, user.getBusinessId())
                 .orElseThrow(() -> new ResourceNotFoundException("Personel bulunamadı"));
         // Pasif (ayrılmış) çalışana randevu yazılamaz, onaylanamaz, taşınamaz (M1)
-        if (!target.isActive()) throw new BadRequestException("Bu çalışan artık aktif değil");
+        if (!target.isActive()) throw new BadRequestException("Bu personel artık aktif değil");
         return target;
     }
 

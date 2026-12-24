@@ -54,7 +54,7 @@ public class StaffDepartureService {
 
         if (confirmedFutureCount > 0) {
             throw new ConflictException(
-                    "İleri tarihli " + confirmedFutureCount + " onaylı randevu var; önce başka çalışana taşıyın ya da iptal edin"
+                    "İleri tarihli " + confirmedFutureCount + " onaylı randevu var; önce başka personele taşıyın ya da iptal edin"
             );
         }
 

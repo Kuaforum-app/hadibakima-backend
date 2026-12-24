@@ -231,7 +231,7 @@ class AccountDeletionFlowTest {
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
         assertThat(publicBiz.get("name").asText()).isEqualTo("İşletme B");
 
-        // Sahibin randevu listesinde geçmiş randevu görünür, müşteri adı durur, berber adı "Eski çalışan" olur
+        // Sahibin randevu listesinde geçmiş randevu görünür, müşteri adı durur, berber adı "Eski personel" olur
         JsonNode appointments = getAppointments(ownerTokenStill, LocalDate.now().minusDays(2), LocalDate.now(), null);
         assertThat(appointments.isArray()).isTrue();
         boolean found = false;
@@ -239,7 +239,7 @@ class AccountDeletionFlowTest {
             if (a.get("id").asLong() == appointmentId) {
                 found = true;
                 assertThat(a.get("customerName").asText()).isEqualTo("Müşteri X");
-                assertThat(a.get("staffName").asText()).isEqualTo("Eski çalışan");
+                assertThat(a.get("staffName").asText()).isEqualTo("Eski personel");
                 assertThat(a.get("status").asText()).isEqualTo("COMPLETED");
                 break;
             }

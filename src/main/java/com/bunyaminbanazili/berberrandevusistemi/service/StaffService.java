@@ -201,7 +201,7 @@ public class StaffService {
         if (r.title() != null) setTitle(s, r.title());
         if (s.getEmail() != null && s.getEmail().endsWith("@hadibakima.invalid")) {
             // Hesabını silmiş (anonimleştirilmiş) çalışan yeniden açılamaz ya da düzenlenemez; yeni davet gönderilir
-            throw new BadRequestException("Bu çalışan hesabını sildi; yeniden eklemek için yeni davet gönderin");
+            throw new BadRequestException("Bu personel hesabını sildi; yeniden eklemek için yeni davet gönderin");
         }
         if (r.active() != null) {
             if (!r.active() && s.isOwner()) throw new BadRequestException("İşletme sahibi pasife alınamaz");

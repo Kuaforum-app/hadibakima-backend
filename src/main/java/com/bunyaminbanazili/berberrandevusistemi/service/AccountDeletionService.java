@@ -25,7 +25,7 @@ import java.util.UUID;
  * Hesap silme (Google Play / App Store ve KVKK gereği uygulama içinden yapılabilmeli).
  * <ul>
  *   <li><b>Çalışan</b>: hesabı kapanır, kişisel bilgileri (ad, e-posta, telefon, fotoğraflar, biyografi) silinir.
- *       Geçmiş randevular işletmenin kaydı olduğu için kalır, berber adı "Eski çalışan" görünür.</li>
+ *       Geçmiş randevular işletmenin kaydı olduğu için kalır, berber adı "Eski personel" görünür.</li>
  *   <li><b>İşletme sahibi</b>: işletme bütünüyle silinir: çalışanlar, hizmetler, randevular ve müşteri
  *       bilgileri, davetler, fotoğraf ve videolar. Geri alınamaz.</li>
  * </ul>
@@ -93,7 +93,7 @@ public class AccountDeletionService {
         if (s.getAvatarUrl() != null) media.add(s.getAvatarUrl());
         Long id = s.getId();
 
-        s.setFullName("Eski çalışan");
+        s.setFullName("Eski personel");
         s.setEmail("silindi-" + id + "-" + UUID.randomUUID().toString().substring(0, 8) + "@hadibakima.invalid");
         s.setPassword(passwordEncoder.encode(UUID.randomUUID().toString()));
         s.setPhoneNumber(null);
