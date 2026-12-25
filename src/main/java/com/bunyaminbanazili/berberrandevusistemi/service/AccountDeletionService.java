@@ -1,5 +1,6 @@
 package com.bunyaminbanazili.berberrandevusistemi.service;
 
+import com.bunyaminbanazili.berberrandevusistemi.billing.CardSubscriptionService;
 import com.bunyaminbanazili.berberrandevusistemi.entity.Business;
 import com.bunyaminbanazili.berberrandevusistemi.entity.Staff;
 import com.bunyaminbanazili.berberrandevusistemi.exception.BadRequestException;
@@ -43,10 +44,12 @@ public class AccountDeletionService {
     private final StaffDepartureService departure;
     private final MediaCleanupService mediaCleanup;
     private final SocialTokenVerifier socialVerifier;
+    private final CardSubscriptionService cardSubscriptions;
 
     public AccountDeletionService(PanelAccess access, PasswordEncoder passwordEncoder, JdbcTemplate jdbc,
                                   FileStorageService files, StaffDepartureService departure,
-                                  SocialTokenVerifier socialVerifier, MediaCleanupService mediaCleanup) {
+                                  SocialTokenVerifier socialVerifier, MediaCleanupService mediaCleanup,
+                                  CardSubscriptionService cardSubscriptions) {
         this.mediaCleanup = mediaCleanup;
         this.departure = departure;
         this.access = access;
@@ -54,6 +57,7 @@ public class AccountDeletionService {
         this.jdbc = jdbc;
         this.files = files;
         this.socialVerifier = socialVerifier;
+        this.cardSubscriptions = cardSubscriptions;
     }
 
     @Transactional
@@ -118,6 +122,8 @@ public class AccountDeletionService {
     @Transactional
     public void deleteBusinessData(Business b) {
         Long id = b.getId();
+        // İptal iyzico'da işlem bitince yapılır, satır işletme silinse de kalır.
+        cardSubscriptions.requestCancelFor(id);
         String staffOf = "SELECT id FROM staff WHERE business_id = ?";
         jdbc.update("DELETE FROM appointment_services WHERE appointment_id IN (SELECT id FROM appointments WHERE business_id = ?)", id);
         jdbc.update("DELETE FROM appointments WHERE business_id = ?", id);

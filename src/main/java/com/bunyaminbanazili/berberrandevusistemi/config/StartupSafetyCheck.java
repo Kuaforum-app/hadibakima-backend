@@ -76,6 +76,11 @@ public class StartupSafetyCheck {
         if (props.publicBaseUrl() == null || !props.publicBaseUrl().startsWith("https://")) {
             p.add("PUBLIC_BASE_URL https:// ile başlamalı (QR kodu bu adresi gösterir).");
         }
+        Boolean iyzicoEnabled = env.getProperty("app.iyzico.enabled", Boolean.class);
+        String iyzicoBaseUrl = env.getProperty("app.iyzico.base-url");
+        if (Boolean.TRUE.equals(iyzicoEnabled) && iyzicoBaseUrl != null && iyzicoBaseUrl.contains("sandbox")) {
+            p.add("IYZICO_BASE_URL deneme (sandbox) adresi: deneme kartıyla bedava abonelik alınır. Canlıda https://api.iyzipay.com olmalı.");
+        }
         return p;
     }
 

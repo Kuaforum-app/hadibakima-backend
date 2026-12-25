@@ -1,5 +1,6 @@
 package com.bunyaminbanazili.berberrandevusistemi.service;
 
+import com.bunyaminbanazili.berberrandevusistemi.billing.CardSubscriptionService;
 import com.bunyaminbanazili.berberrandevusistemi.config.AppProperties;
 import com.bunyaminbanazili.berberrandevusistemi.entity.Business;
 import com.bunyaminbanazili.berberrandevusistemi.entity.Staff;
@@ -41,12 +42,14 @@ public class AdminService {
     private final AdminAuditService audit;
     private final BusinessPaymentRepository payments;
     private final AccountDeletionService accountDeletionService;
+    private final CardSubscriptionService cardSubscriptions;
     private final AppProperties props;
 
     public AdminService(BusinessRepository businessRepository, OnboardingService onboardingService,
                         DtoMapper mapper, Clock clock, AppointmentRepository appointments,
                         AdminAuditService audit, BusinessPaymentRepository payments,
-                        AccountDeletionService accountDeletionService, AppProperties props) {
+                        AccountDeletionService accountDeletionService, CardSubscriptionService cardSubscriptions,
+                        AppProperties props) {
         this.appointments = appointments;
         this.businessRepository = businessRepository;
         this.onboardingService = onboardingService;
@@ -55,6 +58,7 @@ public class AdminService {
         this.audit = audit;
         this.payments = payments;
         this.accountDeletionService = accountDeletionService;
+        this.cardSubscriptions = cardSubscriptions;
         this.props = props;
     }
 
@@ -124,6 +128,10 @@ public class AdminService {
         }
         if (r.active() != null) {
             b.setActive(r.active());
+            if (!r.active()) {
+                // İşletme durduruldu: iyzico karttan çekmeye devam etmesin.
+                cardSubscriptions.requestCancelFor(id);
+            }
             append(detail, first, "active=" + r.active());
             first = false;
         }

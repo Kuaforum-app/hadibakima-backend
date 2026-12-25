@@ -51,6 +51,8 @@ public class RateLimitFilter extends OncePerRequestFilter {
         add("invite", req -> "GET".equals(req.getMethod()) && path(req).startsWith("/api/auth/invites/"), r.login(), wait);
         add("reset", post("/api/auth/forgot-password").or(post("/api/auth/verify-reset-code")).or(post("/api/auth/reset-password")), r.passwordReset(), wait);
         add("code", post("/api/auth/verify-email").or(post("/api/auth/resend-verification")), r.emailCode(), wait);
+        // Her istek iyzico'da form açar; kötüye kullanımı sınırlar.
+        add("card", post("/api/owner/card-subscription/checkout").or(post("/api/owner/card-subscription/card")), r.emailCode(), wait);
         add("booking", req -> isPost(req) && path(req).matches("/api/public/businesses/[^/]+/appointments"),
                 r.booking(), "Kısa sürede çok fazla randevu isteği gönderildi. Lütfen daha sonra tekrar deneyin.");
         add("cancel", req -> isPost(req) && path(req).matches("/api/public/appointments/[^/]+/(cancel|reschedule|proposal/(accept|decline))"), r.cancel(), wait);

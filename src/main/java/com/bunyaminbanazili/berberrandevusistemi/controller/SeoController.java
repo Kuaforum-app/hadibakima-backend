@@ -58,6 +58,9 @@ public class SeoController {
         url(xml, base + "/hakkimizda", "yearly", "0.3");
         url(xml, base + "/gizlilik", "yearly", "0.2");
         url(xml, base + "/kullanim-kosullari", "yearly", "0.2");
+        url(xml, base + "/iletisim", "yearly", "0.2");
+        url(xml, base + "/mesafeli-satis-sozlesmesi", "yearly", "0.2");
+        url(xml, base + "/iptal-ve-iade", "yearly", "0.2");
         url(xml, base + "/hesap-silme", "yearly", "0.1");
         xml.append("</urlset>\n");
         return ResponseEntity.ok().cacheControl(CacheControl.maxAge(Duration.ofHours(1)).cachePublic()).body(xml.toString());

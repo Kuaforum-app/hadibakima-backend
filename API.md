@@ -521,3 +521,28 @@ Uygulama açılırken `StartupSafetyCheck` denetler: geliştirme JWT anahtarı, 
 - Paket düşürülünce hiçbir şey silinmez ya da gizlenmez; yalnız sınırın üstüne yeni ekleme engellenir.
 - Yönetici: `PUT /api/admin/businesses/{id}` gövdesinde `"plan": "PRO"`; `POST` (işletme açma) gövdesinde isteğe bağlı `plan`. Yönetici listesi yanıtında `plan`. Fiyat backend'de tutulmaz.
 
+## Kartla otomatik abonelik (V26, 25 Ara) — `/api/owner/card-subscription` (sadece OWNER)
+
+Yalnız **web** sayfası (`/abonelik`) kullanır; mobil uygulamada bağlantısı ve yönlendirmesi olmaz. Kart bilgisi hiçbir zaman bize gelmez, iyzico'nun formuna yazılır.
+
+- `GET /api/owner/card-subscription` → `{ available, status, plan, period, nextChargeOn, graceEndsOn, endsAt, trial, chargesNow }`
+  - `available` false ise kartla ödeme kapalıdır (iyzico anahtarları ya da plan kodları girilmemiş); form gösterilmez.
+  - `status`: `null` (kayıtlı kart yok), `SCHEDULED` (kart alındı, süre bitince çekilecek), `ACTIVE`, `PAST_DUE` (ödeme alınamadı, `graceEndsOn` gününe kadar açık).
+  - `period`: `AYLIK` | `YILLIK`. `nextChargeOn`: sıradaki çekim günü. Kart yokken "kart girilirse ilk ücret ne zaman çekilir" bilgisidir; `chargesNow` true ise ücret kart girilince hemen çekilir. Ödeme sayfası bunu onaydan önce göstermelidir.
+- `POST /api/owner/card-subscription/checkout` `{ "plan": "PRO", "period": "AYLIK", "firstName", "lastName", "phone", "identityNumber", "address", "city", "termsAccepted": true }` → `{ token, content, chargesNow }`
+  - `content`: iyzico'nun kart formu betiği; sayfada çalıştırılır. Form 30 dakika geçerli.
+  - `400` alan hatası, sözleşme onayı yok, kart formu açılamadı ya da iyzico'ya ulaşılamadı · `409` kayıtlı kart zaten var · `429` 15 dakikada 10'dan fazla form.
+  - `identityNumber` (TC kimlik no) yalnız iyzico'ya iletilir; saklanmaz, günlüğe yazılmaz.
+- `POST /api/owner/card-subscription/card` → `{ token, content, chargesNow }`: kart değiştirme formu. `PAST_DUE` iken yeni kart kaydedilince ödeme aynı gün yeniden denenir.
+- `DELETE /api/owner/card-subscription` → `204`: iptal. Ödenmiş süre sonuna kadar açık kalır, iade yapılmaz. Kayıtlı kart yoksa `404`. Paket ya da dönem değiştirmek = iptal + yeni kart girişi (yeni paket ödenmiş süre bitince başlar).
+- **Kart sayfasından dönüş:** iyzico tarayıcıyı `/abonelik?sonuc=tamam|hata|bekliyor` adresine döndürür. `bekliyor`: iyzico'ya ulaşılamadı ya da ödemenin sonucu henüz gelmedi; en geç bir saat içinde işlenir.
+- `POST /api/public/iyzico/callback` ve `POST /api/public/iyzico/webhook` **yalnız iyzico içindir** (frontend kullanmaz). Webhook `X-IYZ-SIGNATURE-V3` imzası tutmazsa `403`; gövdeye güvenilmez, abonelik iyzico'dan yeniden sorulur.
+- **Nasıl işler:** saatte bir (`xx:05`) iyzico'dan sorulur; süreyi yalnız başarılı dönem uzatır ve ödeme `KART` yöntemiyle kendiliğinden kaydedilir (`createdBy: "iyzico"`, panelden silinemez, `400`). Ödeme alınamazsa sahibe bildirim + e-posta gider, günde bir (10:00'dan sonra) yeniden denenir, 3 gün sonunda abonelik biter.
+- Yönetici işletmeyi durdurursa ya da hesap silinirse kart aboneliği iyzico'da da iptal edilir.
+
+| Değişken | Açıklama |
+|---|---|
+| `IYZICO_ENABLED` | `true` değilse iyzico'ya hiçbir istek gitmez |
+| `IYZICO_API_KEY`, `IYZICO_SECRET_KEY`, `IYZICO_MERCHANT_ID` | iyzico panelindeki anahtarlar ve üye iş yeri numarası |
+| `IYZICO_BASE_URL` | Canlıda `https://api.iyzipay.com`. Canlı sunucu deneme (sandbox) adresiyle **açılmaz** |
+| `IYZICO_PLAN_BASLANGIC_AYLIK`, `…_BASLANGIC_YILLIK`, `…_PRO_AYLIK`, `…_PRO_YILLIK` | iyzico panelinde açılan 4 fiyat planının referans kodu |

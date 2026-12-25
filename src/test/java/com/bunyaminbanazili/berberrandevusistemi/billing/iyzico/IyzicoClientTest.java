@@ -99,7 +99,7 @@ class IyzicoClientTest {
                 "Ayşe", "Yılmaz", "ayse@example.com", "+905551112233",
                 "11111111111", "Adres", "Ayşe Yılmaz", "İstanbul");
         IyzicoClient.CheckoutForm form = client.initializeCheckout(
-                "plan-1", customer, "https://cb.example.com", "conv-1");
+                "plan-1", customer, "https://cb.example.com", "conv-1", false);
         assertEquals("tok", form.token());
         assertEquals("<form/>", form.content());
         assertEquals(123L, form.expireSeconds());
@@ -115,6 +115,19 @@ class IyzicoClientTest {
                 "/v2/subscription/checkoutform/initialize", body);
         assertEquals(expected, auth);
         assertTrue(body.contains("Ayşe"));
+        assertTrue(body.contains("\"subscriptionInitialStatus\":\"PENDING\""), body);
+    }
+
+    @Test
+    void activateYoluPostAlir() throws Exception {
+        AtomicReference<String> capturedMethod = new AtomicReference<>();
+        server.createContext("/v2/subscription/subscriptions/abc/activate", exchange -> {
+            capturedMethod.set(exchange.getRequestMethod());
+            respond(exchange, 200, "{\"status\":\"success\"}");
+        });
+        IyzicoClient client = new IyzicoClient(props(baseUrl), json);
+        client.activate("abc");
+        assertEquals("POST", capturedMethod.get());
     }
 
     @Test

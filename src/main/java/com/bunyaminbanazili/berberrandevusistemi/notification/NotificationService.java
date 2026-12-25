@@ -199,6 +199,14 @@ public class NotificationService {
         if (!tokens.isEmpty()) events.publishEvent(new PushMessage(tokens, title, body, Map.of("type", "ADMIN_PROFILE_EDIT")));
     }
 
+    /** Kartından ödeme alınamadı: sahibe haber ver. */
+    public void cardPaymentFailed(Business b, LocalDate lastOpenDay) {
+        toOwner(b, "SUBSCRIPTION", "Kartından ödeme alınamadı",
+                "Kartının limitini ve son kullanma tarihini kontrol et; her gün yeniden deneyeceğiz. "
+                        + lastOpenDay.format(DateTimeFormatter.ofPattern("d MMMM", TR))
+                        + " gününe kadar alınamazsa müşterilerin randevu alamaz.");
+    }
+
     /** Paketin bitmesine daysLeft gün kaldı (7, 1) ya da dün bitti (-1): sahibe haber ver. */
     public void subscriptionReminder(Business b, long daysLeft) {
         String what = b.isTrial() ? "Deneme süren" : "Paketin";
@@ -216,6 +224,14 @@ public class NotificationService {
                     + ". Sonrasında müşterilerin randevu alamaz.";
         }
         toOwner(b, "SUBSCRIPTION", title, body);
+    }
+
+    /** Kart aboneliği yenilenecek: sahibe haber ver. */
+    public void renewalReminder(Business b, long daysLeft) {
+        String title = (b.isTrial() ? "Ücretsiz süren " : "Paketin ")
+                + (daysLeft == 1 ? "yarın " : daysLeft + " gün sonra ")
+                + (b.isTrial() ? "bitiyor" : "yenileniyor");
+        toOwner(b, "SUBSCRIPTION", title, "Ücret kayıtlı kartından çekilecek.");
     }
 
     private void toOwner(Business b, String type, String title, String body) {

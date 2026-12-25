@@ -41,7 +41,11 @@ public class IyzicoClient {
                 .build();
     }
 
-    public CheckoutForm initializeCheckout(String planRef, Customer c, String callbackUrl, String conversationId) {
+    /**
+     * Kart formunu başlatır. {@code startNow} false ise iyzico yalnız kartı doğrular (1 TL çekilip iade edilir),
+     * para {@code activate} çağrılınca çekilir.
+     */
+    public CheckoutForm initializeCheckout(String planRef, Customer c, String callbackUrl, String conversationId, boolean startNow) {
         requireActive();
         Map<String, Object> billingAddress = new LinkedHashMap<>();
         billingAddress.put("address", c.address());
@@ -62,7 +66,7 @@ public class IyzicoClient {
         body.put("conversationId", conversationId);
         body.put("callbackUrl", callbackUrl);
         body.put("pricingPlanReferenceCode", planRef);
-        body.put("subscriptionInitialStatus", "ACTIVE");
+        body.put("subscriptionInitialStatus", startNow ? "ACTIVE" : "PENDING");
         body.put("customer", customer);
 
         JsonNode root = send("POST", "/v2/subscription/checkoutform/initialize", body);
@@ -108,6 +112,12 @@ public class IyzicoClient {
                 text(item, "pricingPlanReferenceCode"),
                 text(item, "subscriptionStatus"),
                 orders);
+    }
+
+    public void activate(String ref) {
+        requireActive();
+        String safeRef = safeSegment(ref);
+        send("POST", "/v2/subscription/subscriptions/" + safeRef + "/activate", Map.of());
     }
 
     public void cancel(String ref) {

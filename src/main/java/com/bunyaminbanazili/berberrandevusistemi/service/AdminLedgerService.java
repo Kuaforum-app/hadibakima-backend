@@ -92,6 +92,9 @@ public class AdminLedgerService {
     public void deletePayment(String actor, Long paymentId) {
         BusinessPayment p = paymentRepository.findById(paymentId)
                 .orElseThrow(() -> new ResourceNotFoundException("Ödeme bulunamadı"));
+        if (p.getExternalRef() != null && !p.getExternalRef().isBlank()) {
+            throw new BadRequestException("Kart ödemesi silinemez, kayıt iyzico'dan geliyor. İadeyi iyzico panelinden yapın.");
+        }
         paymentRepository.delete(p);
         audit.log(actor, null, "ODEME_SILINDI",
                 p.getBusinessName() + " " + p.getAmount() + " TL " + p.getPaidOn());

@@ -17,4 +17,6 @@ public interface BusinessPaymentRepository extends JpaRepository<BusinessPayment
 
     @Query("select coalesce(sum(p.amount), 0) from BusinessPayment p where p.paidOn between :from and :to")
     BigDecimal sumBetween(@Param("from") LocalDate from, @Param("to") LocalDate to);
+
+    boolean existsByExternalRef(String externalRef);
 }

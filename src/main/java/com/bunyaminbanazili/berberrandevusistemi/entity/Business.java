@@ -10,9 +10,13 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.*;
 
-/** Aboneliği olan işletme (kiracı). Her işletmenin kendi slug'ı, QR kodu, hizmetleri ve çalışanları vardır. */
+/**
+ * Aboneliği olan işletme (kiracı). Her işletmenin kendi slug'ı, QR kodu, hizmetleri ve çalışanları vardır.
+ * DynamicUpdate: yalnız değişen sütun yazılır; profil kaydı, aynı anda uzayan abonelik tarihini eskisiyle ezmesin.
+ */
 @Entity
 @Table(name = "businesses")
+@org.hibernate.annotations.DynamicUpdate
 public class Business {
 
     @Id

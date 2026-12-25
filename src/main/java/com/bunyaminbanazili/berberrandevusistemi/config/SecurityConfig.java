@@ -81,6 +81,11 @@ public class SecurityConfig {
         config.setAllowedHeaders(List.of("*"));
         config.setAllowCredentials(false);
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
+        // iyzico tarayıcıyı buraya kendi adresinden POST ile döndürür; önce eşleşen kayıt geçerlidir.
+        CorsConfiguration callback = new CorsConfiguration();
+        callback.setAllowedOrigins(List.of("*"));
+        callback.setAllowedMethods(List.of("POST"));
+        source.registerCorsConfiguration("/api/public/iyzico/callback", callback);
         source.registerCorsConfiguration("/**", config);
         return source;
     }

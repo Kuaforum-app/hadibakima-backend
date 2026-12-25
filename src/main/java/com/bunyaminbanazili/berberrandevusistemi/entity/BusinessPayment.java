@@ -6,7 +6,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 
-/** Yoneticinin elle girdigi abonelik odemesi (odeme entegrasyonu yok); isletme silinse de muhasebe kaydi kalir. */
+/** Yoneticinin elle girdigi ya da iyzico'nun karttan cektigi abonelik odemesi; isletme silinse de muhasebe kaydi kalir. */
 @Entity
 @Table(name = "business_payments")
 public class BusinessPayment {
@@ -39,6 +39,10 @@ public class BusinessPayment {
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
+    /** iyzico dönem kodu; elle girilen ödemede boş. */
+    @Column(name = "external_ref", length = 64)
+    private String externalRef;
+
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
     public Long getBusinessId() { return businessId; }
@@ -57,4 +61,6 @@ public class BusinessPayment {
     public void setCreatedBy(String createdBy) { this.createdBy = createdBy; }
     public LocalDateTime getCreatedAt() { return createdAt; }
     public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
+    public String getExternalRef() { return externalRef; }
+    public void setExternalRef(String externalRef) { this.externalRef = externalRef; }
 }
