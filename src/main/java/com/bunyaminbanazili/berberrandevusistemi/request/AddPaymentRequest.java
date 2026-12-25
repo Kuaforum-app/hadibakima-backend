@@ -24,6 +24,10 @@ public record AddPaymentRequest(
 
         @Min(1)
         @Max(10)
-        Integer extendYears
+        Integer extendYears,
+
+        @Min(1)
+        @Max(12)
+        Integer extendMonths
 ) {
 }

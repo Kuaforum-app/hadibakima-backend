@@ -12,6 +12,7 @@ import java.time.LocalDate;
  * active: işletmeyi durdurur / açar; trial: deneme işaretini elle ayarlar (extendYears verilince otomatik false olur).
  * followUpOn: tekrar ara tarihi; clearFollowUp=true tarihi siler.
  * plan: paketi değiştirir.
+ * extendMonths: extendYears gibi ama ay olarak uzatır.
  */
 public record UpdateSubscriptionRequest(
         @Min(1) @Max(10) Integer extendYears,
@@ -21,6 +22,7 @@ public record UpdateSubscriptionRequest(
         Boolean published,
         LocalDate followUpOn,
         Boolean clearFollowUp,
-        SubscriptionPlan plan
+        SubscriptionPlan plan,
+        @Min(1) @Max(12) Integer extendMonths
 ) {
 }

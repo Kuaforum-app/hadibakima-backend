@@ -84,6 +84,9 @@ public class AdminService {
     @Transactional
     public AdminBusinessResponse update(String actor, Long id, UpdateSubscriptionRequest r) {
         Business b = findBusiness(id);
+        if (r.extendYears() != null && r.extendMonths() != null) {
+            throw new BadRequestException("Uzatma için yıl ya da ay seç, ikisi birden olmaz");
+        }
         StringBuilder detail = new StringBuilder();
         boolean first = true;
 
@@ -92,14 +95,24 @@ public class AdminService {
             append(detail, first, "endsAt=" + r.endsAt());
             first = false;
         }
-        if (r.extendYears() != null) {
+        LocalDate extendBase = null;
+        if (r.extendYears() != null || r.extendMonths() != null) {
             LocalDate today = LocalDate.now(clock);
-            LocalDate base = b.getSubscriptionEndsAt() == null || b.getSubscriptionEndsAt().isBefore(today)
+            extendBase = b.getSubscriptionEndsAt() == null || b.getSubscriptionEndsAt().isBefore(today)
                     ? today : b.getSubscriptionEndsAt();
-            b.setSubscriptionEndsAt(base.plusYears(r.extendYears()));
+        }
+        if (r.extendYears() != null) {
+            b.setSubscriptionEndsAt(extendBase.plusYears(r.extendYears()));
             // Ödeme alındı: deneme sürümünden çıkar
             b.setTrial(false);
             append(detail, first, "extendYears=" + r.extendYears());
+            first = false;
+        }
+        if (r.extendMonths() != null) {
+            b.setSubscriptionEndsAt(extendBase.plusMonths(r.extendMonths()));
+            // Ödeme alındı: deneme sürümünden çıkar
+            b.setTrial(false);
+            append(detail, first, "extendMonths=" + r.extendMonths());
             first = false;
         }
         if (r.active() != null) {

@@ -56,9 +56,9 @@ public class AdminLedgerService {
         p.setCreatedAt(LocalDateTime.now(clock));
         paymentRepository.save(p);
 
-        if (r.extendYears() != null) {
+        if (r.extendYears() != null || r.extendMonths() != null) {
             adminService.update(actor, businessId,
-                    new UpdateSubscriptionRequest(r.extendYears(), null, null, null, null, null, null, null));
+                    new UpdateSubscriptionRequest(r.extendYears(), null, null, null, null, null, null, null, r.extendMonths()));
         }
 
         audit.log(actor, b, "ODEME_EKLENDI", r.amount() + " TL " + r.method());
