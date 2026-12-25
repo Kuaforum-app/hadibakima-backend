@@ -1,5 +1,6 @@
 package com.bunyaminbanazili.berberrandevusistemi.service;
 
+import com.bunyaminbanazili.berberrandevusistemi.config.AppProperties;
 import com.bunyaminbanazili.berberrandevusistemi.entity.Business;
 import com.bunyaminbanazili.berberrandevusistemi.entity.Staff;
 import com.bunyaminbanazili.berberrandevusistemi.exception.BadRequestException;
@@ -40,11 +41,12 @@ public class AdminService {
     private final AdminAuditService audit;
     private final BusinessPaymentRepository payments;
     private final AccountDeletionService accountDeletionService;
+    private final AppProperties props;
 
     public AdminService(BusinessRepository businessRepository, OnboardingService onboardingService,
                         DtoMapper mapper, Clock clock, AppointmentRepository appointments,
                         AdminAuditService audit, BusinessPaymentRepository payments,
-                        AccountDeletionService accountDeletionService) {
+                        AccountDeletionService accountDeletionService, AppProperties props) {
         this.appointments = appointments;
         this.businessRepository = businessRepository;
         this.onboardingService = onboardingService;
@@ -53,6 +55,7 @@ public class AdminService {
         this.audit = audit;
         this.payments = payments;
         this.accountDeletionService = accountDeletionService;
+        this.props = props;
     }
 
     @Transactional(readOnly = true)
@@ -70,14 +73,18 @@ public class AdminService {
         return m;
     }
 
-    /** Ödemesi alınmış işletmeyi direkt açar (deneme değil). */
+    /** Ödemesi alınmış işletmeyi direkt açar; trial true ise ücretsiz denemeyle açar. */
     @Transactional
     public AdminBusinessResponse create(String actor, CreateBusinessRequest r) {
+        boolean trial = Boolean.TRUE.equals(r.trial());
         int years = r.subscriptionYears() != null ? r.subscriptionYears() : 1;
+        LocalDate endsAt = trial
+                ? LocalDate.now(clock).plusDays(props.trialDays())
+                : LocalDate.now(clock).plusYears(years);
         Business b = onboardingService.createBusiness(r.businessName(), r.slug(), r.ownerFullName(), r.ownerEmail(),
-                r.ownerPassword(), r.ownerPhone(), LocalDate.now(clock).plusYears(years), false);
+                r.ownerPassword(), r.ownerPhone(), endsAt, trial);
         if (r.plan() != null) b.setPlan(r.plan());
-        audit.log(actor, b, "ISLETME_ACILDI", years + " yil");
+        audit.log(actor, b, "ISLETME_ACILDI", trial ? "deneme" : years + " yil");
         return toResponse(b);
     }
 

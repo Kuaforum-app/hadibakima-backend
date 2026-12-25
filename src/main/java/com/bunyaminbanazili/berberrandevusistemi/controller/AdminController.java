@@ -127,8 +127,9 @@ public class AdminController {
     }
 
     @GetMapping("/audit")
-    public List<AuditLogResponse> audit(@RequestParam(defaultValue = "100") int limit) {
-        return auditService.recent(limit);
+    public List<AuditLogResponse> audit(@RequestParam(defaultValue = "100") int limit,
+                                        @RequestParam(required = false) Long businessId) {
+        return auditService.recent(limit, businessId);
     }
 
     // ---------- Yeni admin profil uçları ----------

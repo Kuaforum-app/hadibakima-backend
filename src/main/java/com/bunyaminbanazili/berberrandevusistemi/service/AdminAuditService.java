@@ -40,10 +40,13 @@ public class AdminAuditService {
     }
 
     @Transactional(readOnly = true)
-    public List<AuditLogResponse> recent(int limit) {
+    public List<AuditLogResponse> recent(int limit, Long businessId) {
         int clamped = Math.max(1, Math.min(limit, 500));
-        return auditRepository.findAllByOrderByCreatedAtDescIdDesc(PageRequest.of(0, clamped))
-                .stream()
+        PageRequest pageable = PageRequest.of(0, clamped);
+        List<AdminAuditLog> logs = businessId != null
+                ? auditRepository.findByBusinessIdOrderByCreatedAtDescIdDesc(businessId, pageable)
+                : auditRepository.findAllByOrderByCreatedAtDescIdDesc(pageable);
+        return logs.stream()
                 .map(AuditLogResponse::from)
                 .toList();
     }

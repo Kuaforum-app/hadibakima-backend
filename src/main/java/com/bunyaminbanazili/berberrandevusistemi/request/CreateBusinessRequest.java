@@ -17,6 +17,8 @@ public record CreateBusinessRequest(
         /** Boşsa 1 yıl. */
         @Min(1) @Max(10) Integer subscriptionYears,
         /** Boşsa PRO kalır. */
-        SubscriptionPlan plan
+        SubscriptionPlan plan,
+        /** Doğruysa ücretsiz denemeyle açılır; subscriptionYears yok sayılır. */
+        Boolean trial
 ) {
 }
