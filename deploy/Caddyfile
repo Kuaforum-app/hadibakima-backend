@@ -23,9 +23,6 @@ www.{$DOMAIN} {
 		Referrer-Policy "strict-origin-when-cross-origin"
 		X-Frame-Options "DENY"
 		Permissions-Policy "geolocation=(self), camera=(), microphone=()"
-		# Hangi kaynaktan kod/stil/görsel yüklenebilir: bir XSS açığı olsa bile dışarıdan betik çalışmaz.
-		# Harita (Leaflet + OpenStreetMap karoları) izinli; yazı tipleri kendi sunucumuzda. Leaflet satır içi stil kullanır.
-		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob: https://*.tile.openstreetmap.org; connect-src 'self' wss://{$DOMAIN}; media-src 'self' blob:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'"
 		-Server
 		# Test aşaması: site arama motorlarında listelenmesin, yalnız linki bilen girsin.
 		# Yayına çıkınca bu satırı sil (robots.txt taramaya açık kalmalı ki Google bu etiketi görsün).
@@ -37,6 +34,14 @@ www.{$DOMAIN} {
 		header Content-Type "text/html; charset=utf-8"
 		respond "google-site-verification: google97a130e025270636.html"
 	}
+
+	# Hangi kaynaktan kod/stil/görsel yüklenebilir: bir XSS açığı olsa bile dışarıdan betik çalışmaz.
+	# Harita (Leaflet + OpenStreetMap karoları) izinli; yazı tipleri kendi sunucumuzda. Leaflet satır içi stil kullanır.
+	@kart path /abonelik /abonelik/
+	@kartdegil not path /abonelik /abonelik/
+	header @kartdegil Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob: https://*.tile.openstreetmap.org; connect-src 'self' wss://{$DOMAIN}; media-src 'self' blob:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'"
+	# Yalnız kart sayfası: iyzico'nun formu satır içi betikle açılır, 3D Secure adımı bankanın sayfasına gider.
+	header @kart Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline' https://*.iyzipay.com https://*.iyzico.com; style-src 'self' 'unsafe-inline' https://*.iyzipay.com https://*.iyzico.com; font-src 'self' data: https://*.iyzipay.com https://*.iyzico.com; img-src 'self' data: https://*.iyzipay.com https://*.iyzico.com; connect-src 'self' https://*.iyzipay.com https://*.iyzico.com; frame-src https:; form-action 'self' https:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none'; base-uri 'self'; object-src 'none'"
 
 	# Backend
 	@backend path /api/* /uploads/* /thumbs/*
@@ -63,7 +68,7 @@ www.{$DOMAIN} {
 	}
 
 	# Müşterinin kişisel randevu linki ve yönetici paneli arama motorlarına girmesin
-	@private path /r/* /davet/* /yonetim /yonetim/*
+	@private path /r/* /davet/* /yonetim /yonetim/* /abonelik /abonelik/
 	header @private X-Robots-Tag "noindex, nofollow"
 
 	# PWA (tek sayfalık uygulama)
