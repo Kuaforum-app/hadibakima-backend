@@ -51,6 +51,13 @@ import java.util.Optional;
  * Tutar: {{5}}
  * Ücret kayıtlı kartınızdan çekilecek."
  *
+ * Ücretsiz ay ilk çekim şablonu:
+ * "Merhaba {{1}}, HadiBakıma ücretsiz süreniz {{2}} bitiyor.
+ * İşletme: {{3}}
+ * Paket: {{4}}
+ * Tutar: {{5}}
+ * İlk ücret {{6}} tarihinde kayıtlı kartınızdan çekilecek."
+ *
  * Paket fark etmez, Başlangıç da alır. Bu işletme sahibine giden abonelik bilgilendirmesidir; müşteri randevu
  * WhatsApp'ı değildir, bu yüzden plan.isWhatsappAllowed kısıtına bakılmaz.
  */
@@ -60,6 +67,7 @@ public class RenewalNotice {
     private static final Logger log = LoggerFactory.getLogger(RenewalNotice.class);
 
     public static final String TEMPLATE = "abonelik_yenileme";
+    public static final String FIRST_CHARGE_TEMPLATE = "abonelik_ilk_cekim";
     public static final List<String> TYPES = List.of("RENEWAL_7", "RENEWAL_1");
 
     private static final Locale TR = Locale.forLanguageTag("tr-TR");
@@ -197,7 +205,8 @@ public class RenewalNotice {
         BigDecimal price = iyzico.planPrice(sub.pricingPlanReferenceCode());
 
         String from = n.status();
-        if ("PENDING".equals(n.status()) && "ACTIVE".equals(n.cardStatus()) && whatsappProps.active()) {
+        String date = n.endsAt().plusDays(1).format(DAY_MONTH);
+        if ("PENDING".equals(n.status()) && ("ACTIVE".equals(n.cardStatus()) || n.trial()) && whatsappProps.active()) {
             String phone = null;
             try {
                 phone = PhoneUtil.normalize(n.ownerPhone());
@@ -208,11 +217,17 @@ public class RenewalNotice {
                 int claimed = messages.claim(id, "PENDING", "SENDING", LocalDateTime.now(clock));
                 if (claimed != 1) return;
 
+                boolean isActive = "ACTIVE".equals(n.cardStatus());
+                String templateName = isActive ? TEMPLATE : FIRST_CHARGE_TEMPLATE;
+                List<String> params = isActive
+                        ? List.of(clean(firstName(n.ownerName())), when(n.days()), clean(n.businessName()),
+                                clean(n.planLabel()), amount(price))
+                        : List.of(clean(firstName(n.ownerName())), when(n.days()), clean(n.businessName()),
+                                clean(n.planLabel()), amount(price), date);
                 WhatsAppTemplate t = new WhatsAppTemplate(
                         phone,
-                        TEMPLATE,
-                        List.of(clean(firstName(n.ownerName())), when(n.days()), clean(n.businessName()),
-                                clean(n.planLabel()), amount(price)),
+                        templateName,
+                        params,
                         List.of(),
                         null);
 
@@ -261,7 +276,6 @@ public class RenewalNotice {
         String ad = firstName(n.ownerName());
         String whenText = when(n.days());
         String amountText = amount(price);
-        String date = n.endsAt().plusDays(1).format(DAY_MONTH);
         String subject;
         String body;
         if ("ACTIVE".equals(n.cardStatus())) {

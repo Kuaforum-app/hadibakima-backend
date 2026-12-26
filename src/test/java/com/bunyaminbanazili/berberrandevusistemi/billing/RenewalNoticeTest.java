@@ -295,7 +295,31 @@ class RenewalNoticeTest extends CardSubscriptionTestBase {
     }
 
     @Test
-    void ucretsizAy_epostaIlkCekim() throws Exception {
+    void ucretsizAy_ilkCekimSablonu() throws Exception {
+        scheduledCard(true);
+        LocalDate end = business().getSubscriptionEndsAt();
+        LocalDate day = end.minusDays(1);
+        runOn(day);
+
+        assertThat(gateway.sent).hasSize(1);
+        WhatsAppTemplate t = gateway.sent.get(0);
+        assertThat(t.name()).isEqualTo("abonelik_ilk_cekim");
+        String date = end.plusDays(1).format(DateTimeFormatter.ofPattern("d MMMM", Locale.forLanguageTag("tr-TR")));
+        assertThat(t.bodyParams()).containsExactly("Ali", "yarın", "Kart Abone Kuafor", "Pro, aylık", "1.499 ₺", date);
+        assertThat(t.quickReplyPayloads()).isEmpty();
+        assertThat(t.urlButtonParam()).isNull();
+        assertThat(mails()).isEmpty();
+        assertThat(row()).hasSize(1);
+        assertThat(row().get(0).getStatus()).isEqualTo("SENT");
+
+        CLOCK.set(day.atTime(10, 5));
+        notice.run();
+        assertThat(gateway.sent).hasSize(1);
+    }
+
+    @Test
+    void ucretsizAy_whatsappGitmezse_eposta() throws Exception {
+        gateway.fail = true;
         scheduledCard(true);
         LocalDate end = business().getSubscriptionEndsAt();
         runOn(end.minusDays(1));
@@ -307,6 +331,8 @@ class RenewalNoticeTest extends CardSubscriptionTestBase {
         assertThat(mail.body()).doesNotContain("yenileniyor");
         String date = end.plusDays(1).format(DateTimeFormatter.ofPattern("d MMMM", Locale.forLanguageTag("tr-TR")));
         assertThat(mail.body()).contains("İlk ücret " + date + " tarihinde", "1.499 ₺");
+        assertThat(row()).hasSize(1);
+        assertThat(row().get(0).getStatus()).isEqualTo("MAILED");
     }
 
     @Test
