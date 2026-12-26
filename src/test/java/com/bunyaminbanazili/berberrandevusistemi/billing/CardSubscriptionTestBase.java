@@ -114,6 +114,16 @@ abstract class CardSubscriptionTestBase {
         businesses.save(b);
     }
 
+    /** Önceki testlerin işletmeleri aynı gün biter; toplu işlerin sayıları karışmasın diye durdurulur. */
+    void onlyThisBusiness() {
+        for (Business b : businesses.findAll()) {
+            if (b.getId() != businessId && b.isActive()) {
+                b.setActive(false);
+                businesses.save(b);
+            }
+        }
+    }
+
     Business business() {
         return businesses.findById(businessId).orElseThrow();
     }

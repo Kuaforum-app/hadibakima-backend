@@ -114,6 +114,22 @@ public class IyzicoClient {
                 orders);
     }
 
+    /**
+     * Plan fiyatı iyzico'da sonradan değiştirilemez; aboneliğin kendi planından okunan tutar çekilecek tutardır.
+     */
+    public BigDecimal planPrice(String planRef) {
+        requireActive();
+        String safePlan = safeSegment(planRef);
+        JsonNode root = send("GET", "/v2/subscription/pricing-plans/" + safePlan, null);
+        JsonNode data = root.path("data");
+        BigDecimal price = decimal(data, "price");
+        String currency = text(data, "currencyCode");
+        if (!"TRY".equals(currency) || price == null || price.compareTo(BigDecimal.ZERO) <= 0) {
+            throw new IyzicoException("Plan fiyatı okunamadı", null, 200, false);
+        }
+        return price;
+    }
+
     public void activate(String ref) {
         requireActive();
         String safeRef = safeSegment(ref);

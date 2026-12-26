@@ -229,12 +229,12 @@ public class NotificationService {
         toOwner(b, "SUBSCRIPTION", title, body, false);
     }
 
-    /** Kart aboneliği yenilenecek: sahibe haber ver. */
+    /** Kart aboneliği yenilenecek: sahibe haber ver. iPhone'a telefon bildirimi gitmez (App Store 3.1.1); WhatsApp/e-posta gider. */
     public void renewalReminder(Business b, long daysLeft) {
         String title = (b.isTrial() ? "Ücretsiz süren " : "Paketin ")
                 + (daysLeft == 1 ? "yarın " : daysLeft + " gün sonra ")
                 + (b.isTrial() ? "bitiyor" : "yenileniyor");
-        toOwner(b, "SUBSCRIPTION", title, "Ücret kayıtlı kartından çekilecek.", true);
+        toOwner(b, "SUBSCRIPTION", title, "Ücret kayıtlı kartından çekilecek.", false);
     }
 
     private void toOwner(Business b, String type, String title, String body, boolean iosToo) {

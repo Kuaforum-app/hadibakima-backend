@@ -203,7 +203,7 @@ class AutoRenewTest extends CardSubscriptionTestBase {
         assertThat(subscriptionNoticesContaining("bitiyor")).isZero();
         assertThat(subscriptionNotices("Paketin yarın yenileniyor")).isEqualTo(1);
         assertThat(events.stream(PushMessage.class)
-                .anyMatch(m -> "Paketin yarın yenileniyor".equals(m.title()) && m.tokens().contains(ios)))
+                .noneMatch(m -> "Paketin yarın yenileniyor".equals(m.title()) && m.tokens().contains(ios)))
                 .isTrue();
     }
 }

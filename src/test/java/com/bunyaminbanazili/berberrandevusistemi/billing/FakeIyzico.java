@@ -246,6 +246,19 @@ public final class FakeIyzico {
                     respond(ex, 200, JSON.writeValueAsString(out));
                     return;
                 }
+                if ("GET".equals(method) && path.startsWith("/v2/subscription/pricing-plans/")) {
+                    String code = path.substring("/v2/subscription/pricing-plans/".length());
+                    calls.add("plan " + code);
+                    ObjectNode data = JSON.createObjectNode();
+                    data.put("referenceCode", code);
+                    data.put("price", priceOf(code));
+                    data.put("currencyCode", "TRY");
+                    ObjectNode out = JSON.createObjectNode();
+                    out.put("status", "success");
+                    out.set("data", data);
+                    respond(ex, 200, JSON.writeValueAsString(out));
+                    return;
+                }
                 if ("GET".equals(method) && path.startsWith("/v2/subscription/subscriptions/")) {
                     String ref = path.substring("/v2/subscription/subscriptions/".length());
                     Subscription s = subs.get(ref);

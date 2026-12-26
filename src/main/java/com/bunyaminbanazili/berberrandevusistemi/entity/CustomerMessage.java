@@ -4,7 +4,7 @@ import jakarta.persistence.*;
 
 import java.time.LocalDateTime;
 
-/** Müşteriye giden bir WhatsApp mesajının kaydı; aynı randevuya aynı tür mesajın tekrarını önler ve Meta teslim/okundu bilgisini saklar. */
+/** Müşteriye ya da işletme sahibine giden WhatsApp/e-posta mesajının kaydı; aynı randevuya/bitiş gününe aynı tür mesajın tekrarını önler ve Meta teslim/okundu bilgisini saklar. */
 @Entity
 @Table(name = "customer_messages")
 public class CustomerMessage {
@@ -19,7 +19,7 @@ public class CustomerMessage {
     @Column(name = "appointment_id")
     private Long appointmentId;
 
-    /** Mesaj türü: CONFIRMATION, REMINDER_DAY, REMINDER_2H, REPLY. */
+    /** Mesaj türü: CONFIRMATION, REMINDER_DAY, REMINDER_2H, REPLY, RENEWAL_7, RENEWAL_1. */
     @Column(nullable = false, length = 30)
     private String type;
 
@@ -30,7 +30,7 @@ public class CustomerMessage {
     @Column(name = "wa_message_id", length = 128)
     private String waMessageId;
 
-    /** Mesaj durumu: SENT, DELIVERED, READ, FAILED, SKIPPED. */
+    /** Mesaj durumu: PENDING, SENDING, SENT, DELIVERED, READ, FAILED, MAILED, SKIPPED. */
     @Column(nullable = false, length = 20)
     private String status;
 

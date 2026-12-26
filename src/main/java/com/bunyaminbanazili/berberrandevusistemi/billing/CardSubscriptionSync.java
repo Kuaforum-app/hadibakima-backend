@@ -350,14 +350,14 @@ public class CardSubscriptionSync {
         return planName(c) + " " + periodName(c);
     }
 
-    private static String planName(CardSubscription c) {
+    static String planName(CardSubscription c) {
         return c.getPlan() == null ? "" : switch (c.getPlan()) {
             case BASLANGIC -> "Başlangıç";
             case PRO -> "Pro";
         };
     }
 
-    private static String periodName(CardSubscription c) {
+    static String periodName(CardSubscription c) {
         return c.getPeriod() == null ? "" : switch (c.getPeriod()) {
             case AYLIK -> "aylık";
             case YILLIK -> "yıllık";

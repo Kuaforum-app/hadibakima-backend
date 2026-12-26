@@ -25,6 +25,23 @@ public interface CustomerMessageRepository extends JpaRepository<CustomerMessage
 
     boolean existsByAppointmentIdAndTypeAndAppointmentStart(Long appointmentId, String type, LocalDateTime appointmentStart);
 
+    boolean existsByBusinessIdAndTypeAndAppointmentStart(Long businessId, String type, LocalDateTime appointmentStart);
+
+    @Query("""
+            select m.id from CustomerMessage m
+            where m.type in :types and m.status in :statuses and m.createdAt >= :since
+            order by m.id asc
+            """)
+    List<Long> findNoticeIds(@Param("types") List<String> types, @Param("statuses") List<String> statuses, @Param("since") LocalDateTime since);
+
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Transactional
+    @Query("""
+            update CustomerMessage m set m.status = :to, m.updatedAt = :now
+            where m.id = :id and m.status = :from
+            """)
+    int claim(@Param("id") Long id, @Param("from") String from, @Param("to") String to, @Param("now") LocalDateTime now);
+
     /** Bu randevu saati için verilen durumda (ör. FAILED) kayıt var mı. */
     boolean existsByAppointmentIdAndAppointmentStartAndStatus(Long appointmentId, LocalDateTime appointmentStart, String status);
 
