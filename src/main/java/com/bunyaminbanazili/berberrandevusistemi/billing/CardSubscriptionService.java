@@ -17,6 +17,7 @@ import com.bunyaminbanazili.berberrandevusistemi.exception.ResourceNotFoundExcep
 import com.bunyaminbanazili.berberrandevusistemi.repository.CardSubscriptionRepository;
 import com.bunyaminbanazili.berberrandevusistemi.repository.InvoiceProfileRepository;
 import com.bunyaminbanazili.berberrandevusistemi.request.CardCheckoutRequest;
+import com.bunyaminbanazili.berberrandevusistemi.response.AdminCardResponse;
 import com.bunyaminbanazili.berberrandevusistemi.response.CardCheckoutResponse;
 import com.bunyaminbanazili.berberrandevusistemi.response.CardSubscriptionResponse;
 import com.bunyaminbanazili.berberrandevusistemi.security.CustomUserDetails;
@@ -34,7 +35,12 @@ import org.springframework.transaction.support.TransactionTemplate;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Supplier;
 
 /**
@@ -118,16 +124,8 @@ public class CardSubscriptionService {
             nextChargeOn = chargesNow ? today : (endsAt == null ? null : endsAt.plusDays(1));
         } else {
             chargesNow = c.getStatus() == CardSubscriptionStatus.PAST_DUE;
-            nextChargeOn = switch (c.getStatus()) {
-                case SCHEDULED -> (c.getPaidUntil() != null || endsAt == null || endsAt.isBefore(today))
-                        ? today : endsAt.plusDays(1);
-                case ACTIVE -> c.getPaidUntil();
-                case PAST_DUE -> null;
-                default -> null;
-            };
-            if (c.getStatus() == CardSubscriptionStatus.PAST_DUE && c.getPaidUntil() != null) {
-                graceEndsOn = c.getPaidUntil().plusDays(CardSubscriptionSync.GRACE_DAYS);
-            }
+            nextChargeOn = nextChargeOn(c, endsAt, today);
+            graceEndsOn = graceEndsOn(c);
         }
 
         return new CardSubscriptionResponse(
@@ -140,6 +138,82 @@ public class CardSubscriptionService {
                 endsAt,
                 b.isTrial(),
                 chargesNow);
+    }
+
+    private static LocalDate nextChargeOn(CardSubscription c, LocalDate endsAt, LocalDate today) {
+        return switch (c.getStatus()) {
+            case SCHEDULED -> (c.getPaidUntil() != null || endsAt == null || endsAt.isBefore(today))
+                    ? today : endsAt.plusDays(1);
+            case ACTIVE -> c.getPaidUntil();
+            case PAST_DUE -> null;
+            default -> null;
+        };
+    }
+
+    private static LocalDate graceEndsOn(CardSubscription c) {
+        if (c.getStatus() == CardSubscriptionStatus.PAST_DUE && c.getPaidUntil() != null) {
+            return c.getPaidUntil().plusDays(CardSubscriptionSync.GRACE_DAYS);
+        }
+        return null;
+    }
+
+    /** Yönetici listesi için kart özetleri, tek sorguyla; kartı olmayan işletme haritada yoktur. */
+    @Transactional(readOnly = true)
+    public Map<Long, AdminCardResponse> adminCards(Collection<Business> list) {
+        List<CardSubscription> rows = cards.findBySubscriptionRefIsNotNullAndBusinessIdIsNotNull();
+        Map<Long, List<CardSubscription>> byBusiness = new HashMap<>();
+        for (CardSubscription c : rows) {
+            byBusiness.computeIfAbsent(c.getBusinessId(), k -> new ArrayList<>()).add(c);
+        }
+        LocalDate today = LocalDate.now(clock);
+        Map<Long, AdminCardResponse> result = new HashMap<>();
+        for (Business b : list) {
+            List<CardSubscription> businessRows = byBusiness.get(b.getId());
+            if (businessRows != null && !businessRows.isEmpty()) {
+                AdminCardResponse card = adminCard(b, businessRows, today);
+                if (card != null) {
+                    result.put(b.getId(), card);
+                }
+            }
+        }
+        return result;
+    }
+
+    @Transactional(readOnly = true)
+    public AdminCardResponse adminCard(Business b) {
+        List<CardSubscription> rows = cards.findByBusinessIdOrderByIdDesc(b.getId()).stream()
+                .filter(c -> c.getSubscriptionRef() != null)
+                .toList();
+        if (rows.isEmpty()) {
+            return null;
+        }
+        return adminCard(b, rows, LocalDate.now(clock));
+    }
+
+    private AdminCardResponse adminCard(Business b, List<CardSubscription> rows, LocalDate today) {
+        CardSubscription running = rows.stream()
+                .filter(CardSubscription::isRunning)
+                .max(Comparator.comparing(CardSubscription::getId))
+                .orElse(null);
+        if (running != null) {
+            return new AdminCardResponse(running.getStatus().name(),
+                    nextChargeOn(running, b.getSubscriptionEndsAt(), today),
+                    graceEndsOn(running));
+        }
+        CardSubscription latest = rows.stream()
+                .max(Comparator.comparing(CardSubscription::getCancelRequestedAt,
+                                Comparator.nullsFirst(Comparator.<LocalDateTime>naturalOrder()))
+                        .thenComparing(CardSubscription::getId))
+                .orElse(null);
+        if (latest == null) {
+            return null;
+        }
+        boolean stopped = latest.getPastDueSince() != null
+                && latest.getCancelRequestedAt() != null
+                && (latest.getPaidUntil() == null
+                || latest.getCancelRequestedAt().toLocalDate()
+                .isAfter(latest.getPaidUntil().plusDays(CardSubscriptionSync.GRACE_DAYS)));
+        return new AdminCardResponse(stopped ? "STOPPED" : "CANCELED", null, null);
     }
 
     public CardCheckoutResponse checkout(CustomUserDetails user, CardCheckoutRequest r) {

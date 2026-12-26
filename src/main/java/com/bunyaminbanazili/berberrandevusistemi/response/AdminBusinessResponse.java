@@ -27,6 +27,8 @@ public record AdminBusinessResponse(
         /** Yöneticinin tekrar ara tarihi */
         LocalDate followUpOn,
         /** İşletmeden birinin son giriş / uygulama açışı */
-        LocalDateTime lastSeenAt
+        LocalDateTime lastSeenAt,
+        /** Kart aboneliği; hiç kart bağlanmamışsa null */
+        AdminCardResponse card
 ) {
 }

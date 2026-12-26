@@ -14,6 +14,7 @@ import com.bunyaminbanazili.berberrandevusistemi.request.CreateBusinessRequest;
 import com.bunyaminbanazili.berberrandevusistemi.request.DeleteBusinessRequest;
 import com.bunyaminbanazili.berberrandevusistemi.request.UpdateSubscriptionRequest;
 import com.bunyaminbanazili.berberrandevusistemi.response.AdminBusinessResponse;
+import com.bunyaminbanazili.berberrandevusistemi.response.AdminCardResponse;
 import com.bunyaminbanazili.berberrandevusistemi.response.AdminOverviewResponse;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
@@ -65,8 +66,10 @@ public class AdminService {
     @Transactional(readOnly = true)
     public List<AdminBusinessResponse> list() {
         Map<Long, Long> recent = recentCounts();
-        return businessRepository.findAll(Sort.by(Sort.Direction.DESC, "id")).stream()
-                .map(b -> toResponse(b, recent.getOrDefault(b.getId(), 0L))).toList();
+        List<Business> all = businessRepository.findAll(Sort.by(Sort.Direction.DESC, "id"));
+        Map<Long, AdminCardResponse> cardMap = cardSubscriptions.adminCards(all);
+        return all.stream()
+                .map(b -> toResponse(b, recent.getOrDefault(b.getId(), 0L), cardMap.get(b.getId()))).toList();
     }
 
     private Map<Long, Long> recentCounts() {
@@ -189,10 +192,10 @@ public class AdminService {
     }
 
     private AdminBusinessResponse toResponse(Business b) {
-        return toResponse(b, recentCounts().getOrDefault(b.getId(), 0L));
+        return toResponse(b, recentCounts().getOrDefault(b.getId(), 0L), cardSubscriptions.adminCard(b));
     }
 
-    private AdminBusinessResponse toResponse(Business b, long recent) {
+    private AdminBusinessResponse toResponse(Business b, long recent, AdminCardResponse card) {
         Staff owner = b.getStaff().stream().filter(Staff::isOwner).findFirst().orElse(null);
         LocalDateTime lastSeenAt = b.getStaff().stream()
                 .map(Staff::getLastSeenAt)
@@ -204,7 +207,7 @@ public class AdminService {
                 b.getStaff().size(), b.isActive(), b.getSubscriptionEndsAt(),
                 b.isOpenForBooking(LocalDate.now(clock)), b.isTrial(), b.getPlan(), b.getCreatedAt(), b.isPublished(),
                 owner != null ? owner.getPhoneNumber() : null, recent,
-                b.getFollowUpOn(), lastSeenAt);
+                b.getFollowUpOn(), lastSeenAt, card);
     }
 
     // shortcut: ozet tum listeyi bellekte sayar; binlerce isletmede tek sorguya cevrilir

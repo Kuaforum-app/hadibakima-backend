@@ -21,6 +21,9 @@ public interface CardSubscriptionRepository extends JpaRepository<CardSubscripti
 
     List<CardSubscription> findByBusinessIdOrderByIdDesc(Long businessId);
 
+    /** Kartı gerçekten bağlanmış kayıtlar (doldurulmamış formlar hariç); yönetici listesi için tek sorgu. */
+    List<CardSubscription> findBySubscriptionRefIsNotNullAndBusinessIdIsNotNull();
+
     /** İptal edilmemiş (yürüyen) aboneliklerin id'leri. */
     @Query("""
             select c.id from CardSubscription c
