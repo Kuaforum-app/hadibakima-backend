@@ -29,6 +29,8 @@ public record AuthResponse(
         /** İşletme kurulumu tamamlandı mı (adres dolu ve en az bir aktif hizmet var). Yönetici için null. */
         Boolean setupCompleted,
         /** Profil tamamlama kartını sahip kapattı mı (yönetici için false). */
-        boolean profileHintDismissed
+        boolean profileHintDismissed,
+        /** Kart aboneliği yürüyor ve süre kendiliğinden uzayacak mı; true iken uygulama 'N gün kaldı' yazmaz. Yönetici için false. */
+        boolean autoRenew
 ) {
 }

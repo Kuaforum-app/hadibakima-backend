@@ -26,6 +26,21 @@ public interface DeviceTokenRepository extends JpaRepository<DeviceToken, Long> 
                                      @Param("businessId") Long businessId,
                                      @Param("ownerRole") StaffRole ownerRole);
 
+    /**
+     * Bildirimi alacak cihazlar: randevunun berberi + işletme sahibi (aktif hesaplar).
+     * iPhone dışındaki cihazlar: platformu bilinmeyen eski kayıt Android sayılır
+     * (iPhone uygulaması platformu her zaman gönderir).
+     */
+    @Query("""
+            select distinct d.token from DeviceToken d join d.staff s
+            where s.active = true
+              and (s.id = :staffId or (s.business.id = :businessId and s.role = :ownerRole))
+              and (d.platform is null or d.platform <> 'ios')
+            """)
+    List<String> findRecipientTokensExceptIos(@Param("staffId") Long staffId,
+                                              @Param("businessId") Long businessId,
+                                              @Param("ownerRole") StaffRole ownerRole);
+
     @Modifying
     @Transactional
     @Query("delete from DeviceToken d where d.token in :tokens")

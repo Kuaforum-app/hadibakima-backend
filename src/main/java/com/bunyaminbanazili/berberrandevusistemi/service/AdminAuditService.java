@@ -2,6 +2,8 @@ package com.bunyaminbanazili.berberrandevusistemi.service;
 
 import com.bunyaminbanazili.berberrandevusistemi.entity.AdminAuditLog;
 import com.bunyaminbanazili.berberrandevusistemi.entity.Business;
+import com.bunyaminbanazili.berberrandevusistemi.exception.BadRequestException;
+import com.bunyaminbanazili.berberrandevusistemi.exception.ResourceNotFoundException;
 import com.bunyaminbanazili.berberrandevusistemi.repository.AdminAuditLogRepository;
 import com.bunyaminbanazili.berberrandevusistemi.response.AuditLogResponse;
 import org.springframework.data.domain.PageRequest;
@@ -14,6 +16,8 @@ import java.util.List;
 
 @Service
 public class AdminAuditService {
+
+    public static final String CARD_DUPLICATE = "KART_FAZLA";
 
     private final AdminAuditLogRepository auditRepository;
     private final Clock clock;
@@ -49,5 +53,31 @@ public class AdminAuditService {
         return logs.stream()
                 .map(AuditLogResponse::from)
                 .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<AuditLogResponse> openCardDuplicates() {
+        return auditRepository.findByActionAndResolvedAtIsNullOrderByCreatedAtAscIdAsc(CARD_DUPLICATE).stream()
+                .map(AuditLogResponse::from)
+                .toList();
+    }
+
+    @Transactional
+    public AuditLogResponse resolve(String actor, Long id, boolean resolved) {
+        AdminAuditLog log = auditRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Kayıt bulunamadı"));
+        if (!CARD_DUPLICATE.equals(log.getAction())) {
+            throw new BadRequestException("Bu kayıt kapatılamaz");
+        }
+        if (resolved) {
+            if (log.getResolvedAt() == null) {
+                log.setResolvedAt(LocalDateTime.now(clock));
+                log.setResolvedBy(actor);
+            }
+        } else {
+            log.setResolvedAt(null);
+            log.setResolvedBy(null);
+        }
+        return AuditLogResponse.from(log);
     }
 }

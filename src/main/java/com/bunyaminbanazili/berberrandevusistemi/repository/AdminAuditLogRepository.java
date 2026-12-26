@@ -11,4 +11,6 @@ public interface AdminAuditLogRepository extends JpaRepository<AdminAuditLog, Lo
     List<AdminAuditLog> findAllByOrderByCreatedAtDescIdDesc(Pageable pageable);
 
     List<AdminAuditLog> findByBusinessIdOrderByCreatedAtDescIdDesc(Long businessId, Pageable pageable);
+
+    List<AdminAuditLog> findByActionAndResolvedAtIsNullOrderByCreatedAtAscIdAsc(String action);
 }

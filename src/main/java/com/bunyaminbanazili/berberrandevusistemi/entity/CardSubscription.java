@@ -74,6 +74,11 @@ public class CardSubscription {
                 || status == CardSubscriptionStatus.PAST_DUE);
     }
 
+    /** Süre kendiliğinden uzayacak mı? Ödemesi alınamayan (PAST_DUE), iptal edilmiş ya da durmuş abonelikte hayır: orada süre gerçekten biter. */
+    public boolean willRenew() {
+        return isRunning() && status != CardSubscriptionStatus.PAST_DUE;
+    }
+
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
     public Long getBusinessId() { return businessId; }

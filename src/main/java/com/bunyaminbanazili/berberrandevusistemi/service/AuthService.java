@@ -2,8 +2,10 @@ package com.bunyaminbanazili.berberrandevusistemi.service;
 
 import com.bunyaminbanazili.berberrandevusistemi.account.AccountCodeService;
 import com.bunyaminbanazili.berberrandevusistemi.entity.Business;
+import com.bunyaminbanazili.berberrandevusistemi.entity.CardSubscription;
 import com.bunyaminbanazili.berberrandevusistemi.enums.CodePurpose;
 import com.bunyaminbanazili.berberrandevusistemi.exception.TooManyRequestsException;
+import com.bunyaminbanazili.berberrandevusistemi.repository.CardSubscriptionRepository;
 import com.bunyaminbanazili.berberrandevusistemi.repository.SaloonServiceRepository;
 import com.bunyaminbanazili.berberrandevusistemi.repository.StaffRepository;
 import com.bunyaminbanazili.berberrandevusistemi.request.ResetPasswordRequest;
@@ -63,6 +65,7 @@ public class AuthService {
     private final SocialTokenVerifier socialVerifier;
     private final AdminTotpService adminTotp;
     private final com.bunyaminbanazili.berberrandevusistemi.security.RefreshTokenGuard refreshGuard;
+    private final CardSubscriptionRepository cards;
     private static final SecureRandom RANDOM = new SecureRandom();
 
     public AuthService(AuthenticationManager authenticationManager, JwtTokenProvider jwtTokenProvider,
@@ -74,9 +77,11 @@ public class AuthService {
                        LoginAttemptGuard loginAttemptGuard,
                        SocialTokenVerifier socialVerifier,
                        AdminTotpService adminTotp,
-                       com.bunyaminbanazili.berberrandevusistemi.security.RefreshTokenGuard refreshGuard) {
+                       com.bunyaminbanazili.berberrandevusistemi.security.RefreshTokenGuard refreshGuard,
+                       CardSubscriptionRepository cards) {
         this.adminTotp = adminTotp;
         this.refreshGuard = refreshGuard;
+        this.cards = cards;
         this.socialVerifier = socialVerifier;
         this.codes = codes;
         this.staffRepository = staffRepository;
@@ -123,7 +128,7 @@ public class AuthService {
             if (user.isAdmin()) {
                 return new AuthResponse(token, jwtTokenProvider.generateRefreshToken(user), "Bearer",
                         jwtTokenProvider.getExpirationMs(), jwtTokenProvider.getRefreshExpirationMs(), user.getRole(),
-                        null, null, "Platform Yöneticisi", null, null, null, true, false, true, null, null, false);
+                        null, null, "Platform Yöneticisi", null, null, null, true, false, true, null, null, false, false);
             }
             Staff staff = access.currentStaff(user);
             staff.setLastSeenAt(LocalDateTime.now(clock));
@@ -132,7 +137,7 @@ public class AuthService {
                     jwtTokenProvider.getExpirationMs(), jwtTokenProvider.getRefreshExpirationMs(), user.getRole(),
                     staff.getId(), b.getId(), staff.getFullName(), b.getName(), b.getSlug(),
                     b.getSubscriptionEndsAt(), b.isOpenForBooking(LocalDate.now(clock)), b.isTrial(),
-                    staff.isEmailVerified(), b.isPublished(), computeSetupCompleted(b), b.getProfileHintDismissedAt() != null);
+                    staff.isEmailVerified(), b.isPublished(), computeSetupCompleted(b), b.getProfileHintDismissedAt() != null, autoRenew(b));
         } catch (BadCredentialsException e) {
             loginAttemptGuard.recordFailure(email, clientIp);
             throw e;
@@ -180,7 +185,7 @@ public class AuthService {
         if (user.isAdmin()) {
             return new AuthResponse(token, jwtTokenProvider.generateRefreshToken(user, rc.family()), "Bearer",
                     jwtTokenProvider.getExpirationMs(), jwtTokenProvider.getRefreshExpirationMs(), user.getRole(),
-                    null, null, "Platform Yöneticisi", null, null, null, true, false, true, null, null, false);
+                    null, null, "Platform Yöneticisi", null, null, null, true, false, true, null, null, false, false);
         }
         Staff staff = access.currentStaff(user);
         // Uygulama açıldıkça oturum yenilenir: "son görülme" buradan güncel kalır
@@ -190,7 +195,7 @@ public class AuthService {
                 jwtTokenProvider.getExpirationMs(), jwtTokenProvider.getRefreshExpirationMs(), user.getRole(),
                 staff.getId(), b.getId(), staff.getFullName(), b.getName(), b.getSlug(),
                 b.getSubscriptionEndsAt(), b.isOpenForBooking(LocalDate.now(clock)), b.isTrial(),
-                staff.isEmailVerified(), b.isPublished(), computeSetupCompleted(b), b.getProfileHintDismissedAt() != null);
+                staff.isEmailVerified(), b.isPublished(), computeSetupCompleted(b), b.getProfileHintDismissedAt() != null, autoRenew(b));
     }
 
     /** Çıkış: yenileme jetonunun zinciri iptal edilir. Jeton bozuk/eskiyse sessizce geçilir (çıkış her zaman başarılı). */
@@ -243,7 +248,7 @@ public class AuthService {
                 jwtTokenProvider.getExpirationMs(), jwtTokenProvider.getRefreshExpirationMs(), user.getRole(),
                 staff.getId(), b.getId(), staff.getFullName(), b.getName(), b.getSlug(),
                 b.getSubscriptionEndsAt(), b.isOpenForBooking(LocalDate.now(clock)), b.isTrial(),
-                staff.isEmailVerified(), b.isPublished(), computeSetupCompleted(b), b.getProfileHintDismissedAt() != null);
+                staff.isEmailVerified(), b.isPublished(), computeSetupCompleted(b), b.getProfileHintDismissedAt() != null, autoRenew(b));
     }
 
     // ------------------------------------------------------------------ Google / Apple ile giriş
@@ -338,7 +343,7 @@ public class AuthService {
                 jwtTokenProvider.getExpirationMs(), jwtTokenProvider.getRefreshExpirationMs(), user.getRole(),
                 staff.getId(), b.getId(), staff.getFullName(), b.getName(), b.getSlug(),
                 b.getSubscriptionEndsAt(), b.isOpenForBooking(LocalDate.now(clock)), b.isTrial(),
-                staff.isEmailVerified(), b.isPublished(), computeSetupCompleted(b), b.getProfileHintDismissedAt() != null);
+                staff.isEmailVerified(), b.isPublished(), computeSetupCompleted(b), b.getProfileHintDismissedAt() != null, autoRenew(b));
     }
 
     // ------------------------------------------------------------------ e-posta doğrulama
@@ -426,7 +431,11 @@ public class AuthService {
                 staff.isOwner() ? CustomUserDetails.OWNER : CustomUserDetails.STAFF,
                 staff.getId(), b.getId(), staff.getFullName(), b.getName(), b.getSlug(),
                 b.getSubscriptionEndsAt(), b.isOpenForBooking(LocalDate.now(clock)), b.isTrial(),
-                staff.isEmailVerified(), b.isPublished(), computeSetupCompleted(b), b.getProfileHintDismissedAt() != null);
+                staff.isEmailVerified(), b.isPublished(), computeSetupCompleted(b), b.getProfileHintDismissedAt() != null, autoRenew(b));
+    }
+
+    private boolean autoRenew(Business b) {
+        return cards.findByBusinessIdOrderByIdDesc(b.getId()).stream().anyMatch(CardSubscription::willRenew);
     }
 
     /**

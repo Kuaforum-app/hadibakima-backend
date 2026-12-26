@@ -228,7 +228,8 @@ public class CardSubscriptionSync {
             if (duplicate) {
                 cur.setCancelRequestedAt(LocalDateTime.now(clock));
                 log.error("Fazladan kart aboneliği iptal ediliyor, çekim olduysa elle iade: id={}", cur.getId());
-                if (b != null) audit.log("iyzico", b, "KART_FAZLA", label(cur) + ", iptal ediliyor; çekim olduysa iyzico panelinden iade edin");
+                // abonelik no, işletme silinse de iyzico panelinde çekimi bulmak için
+                audit.log("iyzico", b, AdminAuditService.CARD_DUPLICATE, label(cur) + ", iyzico abonelik no " + cur.getSubscriptionRef() + (b == null ? ", işletme silinmiş" : ""));
             } else {
                 audit.log("iyzico", b, "KART_BAGLANDI", label(cur));
             }

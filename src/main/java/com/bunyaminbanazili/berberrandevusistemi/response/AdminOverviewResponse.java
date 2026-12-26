@@ -15,6 +15,10 @@ public record AdminOverviewResponse(
         long usedLast30Days,
         BigDecimal revenueThisMonth,
         BigDecimal revenueLastMonth,
-        List<AdminBusinessResponse> followUpsDue
+        List<AdminBusinessResponse> followUpsDue,
+        /**
+         * Kapatılmamış KART_FAZLA kayıtları, eskiden yeniye; işletme silinmiş olabilir.
+         */
+        List<AuditLogResponse> cardDuplicates
 ) {
 }

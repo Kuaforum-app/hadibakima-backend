@@ -10,10 +10,13 @@ public record AuditLogResponse(
         String businessName,
         String action,
         String detail,
-        LocalDateTime createdAt
+        LocalDateTime createdAt,
+        LocalDateTime resolvedAt,
+        String resolvedBy
 ) {
     public static AuditLogResponse from(AdminAuditLog a) {
         return new AuditLogResponse(a.getId(), a.getActor(), a.getBusinessId(),
-                a.getBusinessName(), a.getAction(), a.getDetail(), a.getCreatedAt());
+                a.getBusinessName(), a.getAction(), a.getDetail(), a.getCreatedAt(),
+                a.getResolvedAt(), a.getResolvedBy());
     }
 }

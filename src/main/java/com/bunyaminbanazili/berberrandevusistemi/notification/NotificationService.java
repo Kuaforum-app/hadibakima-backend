@@ -204,10 +204,13 @@ public class NotificationService {
         toOwner(b, "SUBSCRIPTION", "Kartından ödeme alınamadı",
                 "Kartının limitini ve son kullanma tarihini kontrol et; her gün yeniden deneyeceğiz. "
                         + lastOpenDay.format(DateTimeFormatter.ofPattern("d MMMM", TR))
-                        + " gününe kadar alınamazsa müşterilerin randevu alamaz.");
+                        + " gününe kadar alınamazsa müşterilerin randevu alamaz.", true);
     }
 
-    /** Paketin bitmesine daysLeft gün kaldı (7, 1) ya da dün bitti (-1): sahibe haber ver. */
+    /**
+     * Paketin bitmesine daysLeft gün kaldı (7, 1) ya da dün bitti (-1): sahibe haber ver.
+     * iPhone'a telefon bildirimi gitmez (App Store 3.1.1); uygulama içi listeyi iPhone uygulaması kendisi gizler.
+     */
     public void subscriptionReminder(Business b, long daysLeft) {
         String what = b.isTrial() ? "Deneme süren" : "Paketin";
         String title;
@@ -223,7 +226,7 @@ public class NotificationService {
             body = "Son gün " + b.getSubscriptionEndsAt().format(DateTimeFormatter.ofPattern("d MMMM", TR))
                     + ". Sonrasında müşterilerin randevu alamaz.";
         }
-        toOwner(b, "SUBSCRIPTION", title, body);
+        toOwner(b, "SUBSCRIPTION", title, body, false);
     }
 
     /** Kart aboneliği yenilenecek: sahibe haber ver. */
@@ -231,16 +234,18 @@ public class NotificationService {
         String title = (b.isTrial() ? "Ücretsiz süren " : "Paketin ")
                 + (daysLeft == 1 ? "yarın " : daysLeft + " gün sonra ")
                 + (b.isTrial() ? "bitiyor" : "yenileniyor");
-        toOwner(b, "SUBSCRIPTION", title, "Ücret kayıtlı kartından çekilecek.");
+        toOwner(b, "SUBSCRIPTION", title, "Ücret kayıtlı kartından çekilecek.", true);
     }
 
-    private void toOwner(Business b, String type, String title, String body) {
+    private void toOwner(Business b, String type, String title, String body, boolean iosToo) {
         events.publishEvent(new LiveEvent(b.getId(), Set.of(), type, title, body, null, null));
         record(b.getId(), null, null, type, title, body);
         Long ownerId = b.getStaff().stream()
                 .filter(x -> x.getRole() == StaffRole.OWNER).map(x -> x.getId()).findFirst().orElse(null);
         if (ownerId == null) return;
-        List<String> tokens = devices.findRecipientTokens(ownerId, b.getId(), StaffRole.OWNER);
+        List<String> tokens = iosToo
+                ? devices.findRecipientTokens(ownerId, b.getId(), StaffRole.OWNER)
+                : devices.findRecipientTokensExceptIos(ownerId, b.getId(), StaffRole.OWNER);
         if (!tokens.isEmpty()) events.publishEvent(new PushMessage(tokens, title, body, Map.of("type", type)));
     }
 }

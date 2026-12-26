@@ -263,7 +263,7 @@ public class AdminService {
 
         return new AdminOverviewResponse(totalBusinesses, activeTrials, paying, trialsEndingIn7Days,
                 expired, stopped, newLast7Days, usedLast30Days,
-                revenueThisMonth, revenueLastMonth, followUpsDue);
+                revenueThisMonth, revenueLastMonth, followUpsDue, audit.openCardDuplicates());
     }
 
     @Transactional(readOnly = true)

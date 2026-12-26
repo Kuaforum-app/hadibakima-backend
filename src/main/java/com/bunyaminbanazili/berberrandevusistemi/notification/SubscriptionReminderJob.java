@@ -4,7 +4,6 @@ import com.bunyaminbanazili.berberrandevusistemi.config.AppProperties;
 import com.bunyaminbanazili.berberrandevusistemi.entity.Business;
 import com.bunyaminbanazili.berberrandevusistemi.entity.CardSubscription;
 import com.bunyaminbanazili.berberrandevusistemi.enums.BillingPeriod;
-import com.bunyaminbanazili.berberrandevusistemi.enums.CardSubscriptionStatus;
 import com.bunyaminbanazili.berberrandevusistemi.repository.BusinessRepository;
 import com.bunyaminbanazili.berberrandevusistemi.repository.CardSubscriptionRepository;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -64,8 +63,7 @@ public class SubscriptionReminderJob {
         for (Business b : list) {
             int d = (int) ChronoUnit.DAYS.between(today, b.getSubscriptionEndsAt());
             CardSubscription card = cards.findByBusinessIdOrderByIdDesc(b.getId()).stream()
-                    .filter(CardSubscription::isRunning)
-                    .filter(c -> c.getStatus() != CardSubscriptionStatus.PAST_DUE)
+                    .filter(CardSubscription::willRenew)
                     .findFirst()
                     .orElse(null);
             if (card == null || d < 0) {

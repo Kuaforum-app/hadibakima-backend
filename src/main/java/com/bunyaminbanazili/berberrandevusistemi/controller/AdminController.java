@@ -4,6 +4,7 @@ import com.bunyaminbanazili.berberrandevusistemi.request.AddNoteRequest;
 import com.bunyaminbanazili.berberrandevusistemi.request.AddPaymentRequest;
 import com.bunyaminbanazili.berberrandevusistemi.request.CreateBusinessRequest;
 import com.bunyaminbanazili.berberrandevusistemi.request.DeleteBusinessRequest;
+import com.bunyaminbanazili.berberrandevusistemi.request.ResolveAuditRequest;
 import com.bunyaminbanazili.berberrandevusistemi.request.UpdateBusinessRequest;
 import com.bunyaminbanazili.berberrandevusistemi.request.UpdateSubscriptionRequest;
 import com.bunyaminbanazili.berberrandevusistemi.response.AdminBusinessResponse;
@@ -132,6 +133,13 @@ public class AdminController {
     public List<AuditLogResponse> audit(@RequestParam(defaultValue = "100") int limit,
                                         @RequestParam(required = false) Long businessId) {
         return auditService.recent(limit, businessId);
+    }
+
+    @PatchMapping("/audit/{id}")
+    public AuditLogResponse resolveAudit(@AuthenticationPrincipal CustomUserDetails user,
+                                         @PathVariable Long id,
+                                         @Valid @RequestBody ResolveAuditRequest request) {
+        return auditService.resolve(user.getUsername(), id, request.resolved());
     }
 
     @GetMapping("/businesses/{id}/invoice-profile")
