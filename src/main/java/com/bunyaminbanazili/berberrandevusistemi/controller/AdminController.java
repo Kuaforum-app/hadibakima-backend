@@ -10,6 +10,7 @@ import com.bunyaminbanazili.berberrandevusistemi.response.AdminBusinessResponse;
 import com.bunyaminbanazili.berberrandevusistemi.response.AdminOverviewResponse;
 import com.bunyaminbanazili.berberrandevusistemi.response.AuditLogResponse;
 import com.bunyaminbanazili.berberrandevusistemi.response.BusinessResponse;
+import com.bunyaminbanazili.berberrandevusistemi.response.InvoiceProfileResponse;
 import com.bunyaminbanazili.berberrandevusistemi.response.NoteResponse;
 import com.bunyaminbanazili.berberrandevusistemi.response.PaymentResponse;
 import com.bunyaminbanazili.berberrandevusistemi.security.CustomUserDetails;
@@ -21,6 +22,7 @@ import jakarta.validation.Valid;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
@@ -130,6 +132,12 @@ public class AdminController {
     public List<AuditLogResponse> audit(@RequestParam(defaultValue = "100") int limit,
                                         @RequestParam(required = false) Long businessId) {
         return auditService.recent(limit, businessId);
+    }
+
+    @GetMapping("/businesses/{id}/invoice-profile")
+    public ResponseEntity<InvoiceProfileResponse> invoiceProfile(@PathVariable Long id) {
+        InvoiceProfileResponse response = ledgerService.invoiceProfile(id);
+        return response == null ? ResponseEntity.noContent().build() : ResponseEntity.ok(response);
     }
 
     // ---------- Yeni admin profil uçları ----------

@@ -1,6 +1,7 @@
 package com.bunyaminbanazili.berberrandevusistemi.request;
 
 import com.bunyaminbanazili.berberrandevusistemi.enums.BillingPeriod;
+import com.bunyaminbanazili.berberrandevusistemi.enums.InvoiceType;
 import com.bunyaminbanazili.berberrandevusistemi.enums.SubscriptionPlan;
 import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.NotBlank;
@@ -21,6 +22,10 @@ public record CardCheckoutRequest(
         @Pattern(regexp = "[1-9][0-9]{10}", message = "TC kimlik numarası 11 rakam olmalı") String identityNumber,
         @NotBlank(message = "Fatura adresi boş bırakılamaz") @Size(max = 300) String address,
         @NotBlank(message = "İl boş bırakılamaz") @Size(max = 50) String city,
+        InvoiceType invoiceType,
+        @Size(max = 200) String companyTitle,
+        String taxNumber,
+        @Size(max = 100) String taxOffice,
         @AssertTrue(message = "Ön bilgilendirmeyi ve sözleşmeyi onaylayın") boolean termsAccepted) {
 
     @Override

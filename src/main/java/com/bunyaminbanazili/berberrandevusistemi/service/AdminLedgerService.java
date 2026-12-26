@@ -7,9 +7,11 @@ import com.bunyaminbanazili.berberrandevusistemi.exception.BadRequestException;
 import com.bunyaminbanazili.berberrandevusistemi.exception.ResourceNotFoundException;
 import com.bunyaminbanazili.berberrandevusistemi.repository.BusinessNoteRepository;
 import com.bunyaminbanazili.berberrandevusistemi.repository.BusinessPaymentRepository;
+import com.bunyaminbanazili.berberrandevusistemi.repository.InvoiceProfileRepository;
 import com.bunyaminbanazili.berberrandevusistemi.request.AddNoteRequest;
 import com.bunyaminbanazili.berberrandevusistemi.request.AddPaymentRequest;
 import com.bunyaminbanazili.berberrandevusistemi.request.UpdateSubscriptionRequest;
+import com.bunyaminbanazili.berberrandevusistemi.response.InvoiceProfileResponse;
 import com.bunyaminbanazili.berberrandevusistemi.response.NoteResponse;
 import com.bunyaminbanazili.berberrandevusistemi.response.PaymentResponse;
 import org.springframework.stereotype.Service;
@@ -26,17 +28,20 @@ public class AdminLedgerService {
 
     private final BusinessPaymentRepository paymentRepository;
     private final BusinessNoteRepository noteRepository;
+    private final InvoiceProfileRepository invoiceProfileRepository;
     private final AdminService adminService;
     private final AdminAuditService audit;
     private final Clock clock;
 
     public AdminLedgerService(BusinessPaymentRepository paymentRepository,
                               BusinessNoteRepository noteRepository,
+                              InvoiceProfileRepository invoiceProfileRepository,
                               AdminService adminService,
                               AdminAuditService audit,
                               Clock clock) {
         this.paymentRepository = paymentRepository;
         this.noteRepository = noteRepository;
+        this.invoiceProfileRepository = invoiceProfileRepository;
         this.adminService = adminService;
         this.audit = audit;
         this.clock = clock;
@@ -128,5 +133,13 @@ public class AdminLedgerService {
                 .orElseThrow(() -> new ResourceNotFoundException("Not bulunamadı"));
         noteRepository.delete(n);
         audit.log(actor, null, "NOT_SILINDI", null);
+    }
+
+    @Transactional(readOnly = true)
+    public InvoiceProfileResponse invoiceProfile(Long businessId) {
+        adminService.findBusiness(businessId);
+        return invoiceProfileRepository.findById(businessId)
+                .map(InvoiceProfileResponse::from)
+                .orElse(null);
     }
 }

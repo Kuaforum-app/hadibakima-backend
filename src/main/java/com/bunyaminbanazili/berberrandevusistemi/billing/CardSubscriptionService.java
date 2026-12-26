@@ -7,12 +7,15 @@ import com.bunyaminbanazili.berberrandevusistemi.billing.iyzico.IyzicoProperties
 import com.bunyaminbanazili.berberrandevusistemi.config.AppProperties;
 import com.bunyaminbanazili.berberrandevusistemi.entity.Business;
 import com.bunyaminbanazili.berberrandevusistemi.entity.CardSubscription;
+import com.bunyaminbanazili.berberrandevusistemi.entity.InvoiceProfile;
 import com.bunyaminbanazili.berberrandevusistemi.entity.Staff;
 import com.bunyaminbanazili.berberrandevusistemi.enums.CardSubscriptionStatus;
+import com.bunyaminbanazili.berberrandevusistemi.enums.InvoiceType;
 import com.bunyaminbanazili.berberrandevusistemi.exception.BadRequestException;
 import com.bunyaminbanazili.berberrandevusistemi.exception.ConflictException;
 import com.bunyaminbanazili.berberrandevusistemi.exception.ResourceNotFoundException;
 import com.bunyaminbanazili.berberrandevusistemi.repository.CardSubscriptionRepository;
+import com.bunyaminbanazili.berberrandevusistemi.repository.InvoiceProfileRepository;
 import com.bunyaminbanazili.berberrandevusistemi.request.CardCheckoutRequest;
 import com.bunyaminbanazili.berberrandevusistemi.response.CardCheckoutResponse;
 import com.bunyaminbanazili.berberrandevusistemi.response.CardSubscriptionResponse;
@@ -49,6 +52,7 @@ public class CardSubscriptionService {
 
     private final PanelAccess access;
     private final CardSubscriptionRepository cards;
+    private final InvoiceProfileRepository invoiceProfiles;
     private final CardSubscriptionSync sync;
     private final IyzicoClient iyzico;
     private final IyzicoProperties props;
@@ -60,6 +64,7 @@ public class CardSubscriptionService {
     private final TransactionTemplate tx;
 
     public CardSubscriptionService(PanelAccess access, CardSubscriptionRepository cards,
+                                   InvoiceProfileRepository invoiceProfiles,
                                    CardSubscriptionSync sync, IyzicoClient iyzico,
                                    IyzicoProperties props, IyzicoPlans plans,
                                    AdminAuditService audit, AppProperties appProps,
@@ -67,6 +72,7 @@ public class CardSubscriptionService {
                                    PlatformTransactionManager transactionManager) {
         this.access = access;
         this.cards = cards;
+        this.invoiceProfiles = invoiceProfiles;
         this.sync = sync;
         this.iyzico = iyzico;
         this.props = props;
@@ -141,6 +147,20 @@ public class CardSubscriptionService {
             throw new BadRequestException("Kartla ödeme şu an açık değil");
         }
 
+        InvoiceType invoiceType = r.invoiceType() == null ? InvoiceType.SAHIS : r.invoiceType();
+        if (invoiceType == InvoiceType.SIRKET) {
+            if (r.companyTitle() == null || r.companyTitle().isBlank()) {
+                throw new BadRequestException("Şirket unvanı boş bırakılamaz");
+            }
+            String taxNumber = r.taxNumber() == null ? null : r.taxNumber().trim();
+            if (!TaxNumber.valid(taxNumber)) {
+                throw new BadRequestException("Vergi numarası geçersiz");
+            }
+            if (r.taxOffice() == null || r.taxOffice().isBlank()) {
+                throw new BadRequestException("Vergi dairesi boş bırakılamaz");
+            }
+        }
+
         record Owner(Long businessId, String email) {
         }
         Owner owner = tx.execute(status -> {
@@ -175,6 +195,9 @@ public class CardSubscriptionService {
         }
         String firstName = r.firstName().trim();
         String lastName = r.lastName().trim();
+        String contactName = invoiceType == InvoiceType.SIRKET
+                ? r.companyTitle().trim()
+                : (firstName + " " + lastName).trim();
         IyzicoClient.Customer customer = new IyzicoClient.Customer(
                 firstName,
                 lastName,
@@ -182,7 +205,7 @@ public class CardSubscriptionService {
                 phone,
                 r.identityNumber().trim(),
                 r.address().trim(),
-                (firstName + " " + lastName).trim(),
+                contactName,
                 r.city().trim());
 
         IyzicoClient.CheckoutForm form = openForm(() -> iyzico.initializeCheckout(plans.ref(r.plan(), r.period()),
@@ -196,6 +219,27 @@ public class CardSubscriptionService {
             c.setFormToken(form.token());
             c.setCreatedAt(LocalDateTime.now(clock));
             cards.save(c);
+
+            InvoiceProfile p = invoiceProfiles.findById(businessId).orElseGet(InvoiceProfile::new);
+            p.setBusinessId(businessId);
+            p.setType(invoiceType);
+            p.setFirstName(firstName);
+            p.setLastName(lastName);
+            if (invoiceType == InvoiceType.SIRKET) {
+                p.setCompanyTitle(r.companyTitle().trim());
+                p.setTaxNumber(r.taxNumber().trim());
+                p.setTaxOffice(r.taxOffice().trim());
+            } else {
+                p.setCompanyTitle(null);
+                p.setTaxNumber(null);
+                p.setTaxOffice(r.taxOffice() != null && !r.taxOffice().isBlank() ? r.taxOffice().trim() : null);
+            }
+            p.setPhone(customer.gsmNumber());
+            p.setAddress(r.address().trim());
+            p.setCity(r.city().trim());
+            p.setUpdatedAt(LocalDateTime.now(clock));
+            invoiceProfiles.save(p);
+
             audit.log(owner.email(), access.currentStaff(user).getBusiness(), "KART_FORMU",
                     CardSubscriptionSync.label(c) + ", sözleşme onaylandı");
         });
