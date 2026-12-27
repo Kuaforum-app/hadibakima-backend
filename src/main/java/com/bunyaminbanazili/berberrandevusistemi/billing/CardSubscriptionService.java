@@ -11,6 +11,7 @@ import com.bunyaminbanazili.berberrandevusistemi.entity.InvoiceProfile;
 import com.bunyaminbanazili.berberrandevusistemi.entity.Staff;
 import com.bunyaminbanazili.berberrandevusistemi.enums.CardSubscriptionStatus;
 import com.bunyaminbanazili.berberrandevusistemi.enums.InvoiceType;
+import com.bunyaminbanazili.berberrandevusistemi.enums.SubscriptionPlan;
 import com.bunyaminbanazili.berberrandevusistemi.exception.BadRequestException;
 import com.bunyaminbanazili.berberrandevusistemi.exception.ConflictException;
 import com.bunyaminbanazili.berberrandevusistemi.exception.ResourceNotFoundException;
@@ -137,7 +138,8 @@ public class CardSubscriptionService {
                 graceEndsOn,
                 endsAt,
                 b.isTrial(),
-                chargesNow);
+                chargesNow,
+                b.getPlan());
     }
 
     private static LocalDate nextChargeOn(CardSubscription c, LocalDate endsAt, LocalDate today) {
@@ -260,7 +262,13 @@ public class CardSubscriptionService {
             if (rows.stream().anyMatch(CardSubscription::isRunning)) {
                 throw new ConflictException("Kayıtlı bir kartınız zaten var");
             }
-            return chargesNow(access.currentStaff(user).getBusiness(), rows, LocalDate.now(clock));
+            Business b = access.currentStaff(user).getBusiness();
+            boolean chargesNow = chargesNow(b, rows, LocalDate.now(clock));
+            if (r.plan() == SubscriptionPlan.BASLANGIC && b.getPlan() == SubscriptionPlan.PRO
+                    && !b.isTrial() && !chargesNow) {
+                throw new BadRequestException("Pro paketiniz sürerken Başlangıç paketi seçilemez. Süreniz bitince seçebilirsiniz.");
+            }
+            return chargesNow;
         }));
 
         String phone = PhoneUtil.normalize(r.phone());

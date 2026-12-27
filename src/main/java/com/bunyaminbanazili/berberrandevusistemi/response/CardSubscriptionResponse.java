@@ -15,5 +15,6 @@ public record CardSubscriptionResponse(
         LocalDate graceEndsOn,
         LocalDate endsAt,
         boolean trial,
-        boolean chargesNow) {
+        boolean chargesNow,
+        SubscriptionPlan currentPlan) {
 }

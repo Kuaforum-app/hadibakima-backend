@@ -530,13 +530,13 @@ Uygulama açılırken `StartupSafetyCheck` denetler: geliştirme JWT anahtarı, 
 
 Yalnız **web** sayfası (`/abonelik`) kullanır; mobil uygulamada bağlantısı ve yönlendirmesi olmaz. Kart bilgisi hiçbir zaman bize gelmez, iyzico'nun formuna yazılır.
 
-- `GET /api/owner/card-subscription` → `{ available, status, plan, period, nextChargeOn, graceEndsOn, endsAt, trial, chargesNow }`
+- `GET /api/owner/card-subscription` → `{ available, status, plan, period, nextChargeOn, graceEndsOn, endsAt, trial, chargesNow, currentPlan }`
   - `available` false ise kartla ödeme kapalıdır (iyzico anahtarları ya da plan kodları girilmemiş); form gösterilmez.
   - `status`: `null` (kayıtlı kart yok), `SCHEDULED` (kart alındı, süre bitince çekilecek), `ACTIVE`, `PAST_DUE` (ödeme alınamadı, `graceEndsOn` gününe kadar açık).
-  - `period`: `AYLIK` | `YILLIK`. `nextChargeOn`: sıradaki çekim günü. Kart yokken "kart girilirse ilk ücret ne zaman çekilir" bilgisidir; `chargesNow` true ise ücret kart girilince hemen çekilir. Ödeme sayfası bunu onaydan önce göstermelidir.
+  - `period`: `AYLIK` | `YILLIK`. `nextChargeOn`: sıradaki çekim günü. Kart yokken "kart girilirse ilk ücret ne zaman çekilir" bilgisidir; `chargesNow` true ise ücret kart girilince hemen çekilir. Ödeme sayfası bunu onaydan önce göstermelidir. `currentPlan` (27 Ara): işletmenin şu an kullandığı paket; `plan` ise kart aboneliğinin paketidir.
 - `POST /api/owner/card-subscription/checkout` `{ "plan": "PRO", "period": "AYLIK", "firstName", "lastName", "phone", "identityNumber", "address", "city", "termsAccepted": true, "invoiceType": "SAHIS|SIRKET", "companyTitle", "taxNumber", "taxOffice" }` → `{ token, content, chargesNow }`
   - `content`: iyzico'nun kart formu betiği; sayfada çalıştırılır. Form 30 dakika geçerli.
-  - `400` alan hatası, sözleşme onayı yok, kart formu açılamadı ya da iyzico'ya ulaşılamadı · `409` kayıtlı kart zaten var · `429` 15 dakikada 10'dan fazla form.
+  - `400` alan hatası, sözleşme onayı yok, kart formu açılamadı, iyzico'ya ulaşılamadı ya da ödenmiş Pro süresi sürerken `BASLANGIC` seçildi (27 Ara; denemede ve süre bitince serbest) · `409` kayıtlı kart zaten var · `429` 15 dakikada 10'dan fazla form.
   - `identityNumber` (TC kimlik no) yalnız iyzico'ya iletilir; saklanmaz, günlüğe yazılmaz. Şirket faturasında yetkili kişinin numarasıdır (iyzico zorunlu tutar).
   - Fatura: `invoiceType` gelmezse `SAHIS`. `SIRKET` ise `companyTitle` (en çok 200), `taxNumber` (10 haneli geçerli vergi no) ve `taxOffice` (en çok 100) zorunlu, yoksa `400`. `SAHIS` ise `taxOffice` isteğe bağlı, unvan ve vergi no yok sayılır. Bilgiler kart formu açılınca işletme başına tek kayıt olarak saklanır, yenisi eskisinin yerine geçer.
 - `POST /api/owner/card-subscription/card` → `{ token, content, chargesNow }`: kart değiştirme formu. `PAST_DUE` iken yeni kart kaydedilince ödeme aynı gün yeniden denenir.

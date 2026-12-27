@@ -21,7 +21,7 @@ class InvoiceProfileTest extends CardSubscriptionTestBase {
 
     private static String sirketBody(String companyTitle, String taxNumber, String taxOffice) {
         StringBuilder sb = new StringBuilder();
-        sb.append("{\"plan\":\"BASLANGIC\",\"period\":\"AYLIK\",");
+        sb.append("{\"plan\":\"PRO\",\"period\":\"AYLIK\",");
         sb.append("\"firstName\":\"Ayşe\",\"lastName\":\"Yılmaz\",\"phone\":\"0532 123 45 67\",");
         sb.append("\"identityNumber\":\"10000000146\",\"address\":\"Kadıköy Mah. No:1\",");
         sb.append("\"city\":\"İstanbul\",\"invoiceType\":\"SIRKET\",");
@@ -39,7 +39,7 @@ class InvoiceProfileTest extends CardSubscriptionTestBase {
     }
 
     private static String sahisBodyWithTax() {
-        return "{\"plan\":\"BASLANGIC\",\"period\":\"AYLIK\","
+        return "{\"plan\":\"PRO\",\"period\":\"AYLIK\","
                 + "\"firstName\":\"Ayşe\",\"lastName\":\"Yılmaz\",\"phone\":\"0532 123 45 67\","
                 + "\"identityNumber\":\"10000000146\",\"address\":\"Kadıköy Mah. No:1\","
                 + "\"city\":\"İstanbul\",\"invoiceType\":\"SAHIS\","
@@ -57,7 +57,7 @@ class InvoiceProfileTest extends CardSubscriptionTestBase {
 
     @Test
     void oldBodyWithoutInvoiceTypeCreatesSahisProfile() throws Exception {
-        checkoutRaw(form("BASLANGIC", "AYLIK")).andExpect(status().isOk());
+        checkoutRaw(form("PRO", "AYLIK")).andExpect(status().isOk());
 
         InvoiceProfile p = invoiceProfiles.findById(businessId).orElseThrow();
         assertEquals(InvoiceType.SAHIS, p.getType());
