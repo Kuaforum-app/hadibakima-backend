@@ -90,6 +90,7 @@ abstract class CardSubscriptionTestBase {
         IYZICO.activateFailsAfterCharge = false;
         IYZICO.resultLater = false;
         IYZICO.cancelRejected = false;
+        IYZICO.failedStaysWaiting = false;
 
         admin = "Bearer " + read(mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"email\":\"admin@test.com\",\"password\":\"admin12345\"}"))

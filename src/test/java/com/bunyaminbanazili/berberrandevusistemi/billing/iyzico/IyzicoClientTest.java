@@ -200,6 +200,69 @@ class IyzicoClientTest {
         assertEquals("SUCCESS", sub.orders().get(0).status());
     }
 
+    /** Sandbox'ın 27 Aralık 2026'daki gerçek yanıtı: belgedeki "items" listesi yok, abonelik doğrudan "data" içinde. */
+    @Test
+    void getListesizYanitOkunur() {
+        server.createContext("/v2/subscription/subscriptions/sub-2", exchange -> respond(exchange, 200,
+                "{\"status\":\"success\",\"data\":{\"referenceCode\":\"sub-2\",\"customerReferenceCode\":\"cus-2\","
+                        + "\"pricingPlanReferenceCode\":\"plan-2\",\"subscriptionStatus\":\"PENDING\",\"orders\":[]}}"));
+        IyzicoClient.Subscription sub = new IyzicoClient(props(baseUrl), json).get("sub-2");
+        assertEquals("sub-2", sub.referenceCode());
+        assertEquals("PENDING", sub.status());
+        assertTrue(sub.orders().isEmpty());
+    }
+
+    @Test
+    void getWaitingDonemdeSonDenemeFailedIseFailedSayilir() {
+        String response = "{\"status\":\"success\",\"data\":{"
+                + "\"referenceCode\":\"sub-3\",\"customerReferenceCode\":\"cus-3\","
+                + "\"pricingPlanReferenceCode\":\"plan-3\",\"subscriptionStatus\":\"UNPAID\","
+                + "\"orders\":["
+                + "{\"referenceCode\":\"ord-1\",\"price\":\"1.4\",\"currencyCode\":\"TRY\","
+                + "\"startPeriod\":1753190013089,\"endPeriod\":1753193613089,\"orderStatus\":\"WAITING\","
+                + "\"paymentAttempts\":["
+                + "{\"createdDate\":200,\"paymentStatus\":\"FAILED\"},"
+                + "{\"createdDate\":100,\"paymentStatus\":\"SUCCESS\"}]},"
+                + "{\"referenceCode\":\"ord-2\",\"price\":\"1.4\",\"currencyCode\":\"TRY\","
+                + "\"startPeriod\":1753193613089,\"endPeriod\":1753197213089,\"orderStatus\":\"WAITING\","
+                + "\"paymentAttempts\":[]}"
+                + "]}}";
+        server.createContext("/v2/subscription/subscriptions/sub-3", exchange ->
+                respond(exchange, 200, response));
+        IyzicoClient.Subscription sub = new IyzicoClient(props(baseUrl), json).get("sub-3");
+        assertEquals("FAILED", sub.orders().get(0).status());
+        assertEquals("WAITING", sub.orders().get(1).status());
+    }
+
+    @Test
+    void getWaitingDonemdeSonDenemeSuccessIseWaitingKalir() {
+        String response = "{\"status\":\"success\",\"data\":{"
+                + "\"referenceCode\":\"sub-4\",\"customerReferenceCode\":\"cus-4\","
+                + "\"pricingPlanReferenceCode\":\"plan-4\",\"subscriptionStatus\":\"ACTIVE\","
+                + "\"orders\":["
+                + "{\"referenceCode\":\"ord-1\",\"price\":\"1.4\",\"currencyCode\":\"TRY\","
+                + "\"startPeriod\":1753190013089,\"endPeriod\":1753193613089,\"orderStatus\":\"WAITING\","
+                + "\"paymentAttempts\":["
+                + "{\"createdDate\":100,\"paymentStatus\":\"FAILED\"},"
+                + "{\"createdDate\":200,\"paymentStatus\":\"SUCCESS\"}]}"
+                + "]}}";
+        server.createContext("/v2/subscription/subscriptions/sub-4", exchange ->
+                respond(exchange, 200, response));
+        IyzicoClient.Subscription sub = new IyzicoClient(props(baseUrl), json).get("sub-4");
+        assertEquals("WAITING", sub.orders().get(0).status());
+    }
+
+    @Test
+    void getAboneliksizYanitHataVerir() {
+        server.createContext("/v2/subscription/subscriptions/", exchange -> {
+            boolean list = exchange.getRequestURI().getPath().endsWith("bos-liste");
+            respond(exchange, 200, "{\"status\":\"success\",\"data\":" + (list ? "{\"items\":[]}" : "{}") + "}");
+        });
+        IyzicoClient client = new IyzicoClient(props(baseUrl), json);
+        assertThrows(IyzicoException.class, () -> client.get("bos-liste"));
+        assertThrows(IyzicoException.class, () -> client.get("bos-veri"));
+    }
+
     @Test
     void gecersizYolParcasiReddedilir() {
         IyzicoClient client = new IyzicoClient(props(baseUrl), json);

@@ -88,11 +88,12 @@ public class IyzicoClient {
         requireActive();
         String safeRef = safeSegment(ref);
         JsonNode root = send("GET", "/v2/subscription/subscriptions/" + safeRef, null);
-        JsonNode items = root.path("data").path("items");
-        if (!items.isArray() || items.isEmpty()) {
+        // Belgede abonelik "items" listesinde, gerçek yanıtta (sandbox, 27 Aralık 2026) doğrudan "data" içinde.
+        JsonNode data = root.path("data");
+        JsonNode item = data.has("items") ? data.path("items").path(0) : data;
+        if (text(item, "referenceCode") == null) {
             throw new IyzicoException("Abonelik bulunamadı", null, 200, false);
         }
-        JsonNode item = items.get(0);
         List<Order> orders = new ArrayList<>();
         JsonNode ordersNode = item.path("orders");
         if (ordersNode.isArray()) {
@@ -103,7 +104,7 @@ public class IyzicoClient {
                         text(o, "currencyCode"),
                         instant(o, "startPeriod"),
                         instant(o, "endPeriod"),
-                        text(o, "orderStatus")));
+                        orderStatus(o)));
             }
         }
         return new Subscription(
@@ -284,6 +285,24 @@ public class IyzicoClient {
         }
         long ms = v.asLong();
         return ms <= 0 ? null : Instant.ofEpochMilli(ms);
+    }
+
+    /** WAITING dönemde son ödeme denemesi FAILED ise dönemi FAILED sayar. */
+    private static String orderStatus(JsonNode order) {
+        String status = text(order, "orderStatus");
+        if (!"WAITING".equals(status)) return status;
+        JsonNode attempts = order.path("paymentAttempts");
+        if (!attempts.isArray() || attempts.size() == 0) return status;
+        JsonNode latest = null;
+        long latestCreated = Long.MIN_VALUE;
+        for (JsonNode a : attempts) {
+            long created = a.path("createdDate").asLong(Long.MIN_VALUE);
+            if (latest == null || created > latestCreated) {
+                latest = a;
+                latestCreated = created;
+            }
+        }
+        return latest != null && "FAILED".equals(text(latest, "paymentStatus")) ? "FAILED" : status;
     }
 
     public record CheckoutForm(String token, String content, Long expireSeconds) {

@@ -41,6 +41,7 @@ public final class FakeIyzico {
     public volatile boolean activateFailsAfterCharge = false;
     public volatile boolean resultLater = false;
     public volatile boolean cancelRejected = false;
+    public volatile boolean failedStaysWaiting = false;
 
     public final List<String> calls = new CopyOnWriteArrayList<>();
 
@@ -279,17 +280,27 @@ public final class FakeIyzico {
                         on.put("currencyCode", "TRY");
                         on.put("startPeriod", o.startPeriod.toEpochMilli());
                         on.put("endPeriod", o.endPeriod.toEpochMilli());
-                        on.put("orderStatus", o.status);
+                        boolean failedWaiting = "FAILED".equals(o.status) && failedStaysWaiting;
+                        on.put("orderStatus", failedWaiting ? "WAITING" : o.status);
+                        ArrayNode attempts = JSON.createArrayNode();
+                        if (failedWaiting) {
+                            ObjectNode attempt = JSON.createObjectNode();
+                            attempt.put("createdDate", o.startPeriod.toEpochMilli());
+                            attempt.put("paymentStatus", "FAILED");
+                            attempts.add(attempt);
+                        } else if ("SUCCESS".equals(o.status)) {
+                            ObjectNode attempt = JSON.createObjectNode();
+                            attempt.put("createdDate", o.startPeriod.toEpochMilli());
+                            attempt.put("paymentStatus", "SUCCESS");
+                            attempts.add(attempt);
+                        }
+                        on.set("paymentAttempts", attempts);
                         orders.add(on);
                     }
                     item.set("orders", orders);
-                    ArrayNode items = JSON.createArrayNode();
-                    items.add(item);
-                    ObjectNode data = JSON.createObjectNode();
-                    data.set("items", items);
                     ObjectNode out = JSON.createObjectNode();
                     out.put("status", "success");
-                    out.set("data", data);
+                    out.set("data", item);
                     respond(ex, 200, JSON.writeValueAsString(out));
                     return;
                 }
