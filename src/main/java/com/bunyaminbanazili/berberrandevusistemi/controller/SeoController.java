@@ -52,6 +52,10 @@ public class SeoController {
                 .append("<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n");
         url(xml, base + "/", "weekly", "0.8");
         url(xml, base + "/ara", "daily", "0.7"); // Randevu al: anlaşmalı işletmeler
+        url(xml, base + "/kuafor", "monthly", "0.8");
+        url(xml, base + "/guzellik-salonu", "monthly", "0.8");
+        url(xml, base + "/spa-masaj", "monthly", "0.8");
+        url(xml, base + "/nail-art", "monthly", "0.8");
         for (Business b : businesses.findByActiveTrueAndPublishedTrueOrderByIdAsc()) {
             url(xml, base + "/b/" + b.getSlug(), "daily", "1.0");
         }

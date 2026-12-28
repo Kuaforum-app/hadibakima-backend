@@ -39,7 +39,7 @@ public class SharePreviewController {
         Optional<Business> found = businesses.findBySlug(slug).filter(b -> b.isActive() && b.isPublished());
         if (found.isEmpty()) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND).contentType(MediaType.TEXT_HTML)
-                    .body(page("HadiBakıma · Online randevu", "Kuaför, güzellik salonu, masaj ve spa için online randevu sistemi. Müşteriniz QR kodu okutur, siz onaylarsınız.",
+                    .body(page("HadiBakıma · Online randevu", "Kuaför, güzellik salonu, masaj, spa ve nail art için online randevu sistemi. Müşteriniz QR kodu okutur, siz onaylarsınız.",
                             base + "/icons/icon-512.png", base, false));
         }
         Business b = found.get();

@@ -16,7 +16,6 @@ public final class StaffTitles {
             "Usta",
             "Kalfa",
             "Çırak",
-            "Berber",
             "Kuaför",
             "Stilist",
             "Renk uzmanı",
@@ -40,6 +39,7 @@ public final class StaffTitles {
         String trimmed = title.trim();
         if (trimmed.isEmpty()) return "";
         String lower = trimmed.toLowerCase(new Locale("tr", "TR"));
+        if ("berber".equals(lower)) return "Kuaför"; // eski uygulama hâlâ "Berber" gönderebilir
         for (String allowed : ALLOWED) {
             if (allowed.toLowerCase(new Locale("tr", "TR")).equals(lower)) {
                 return allowed;
