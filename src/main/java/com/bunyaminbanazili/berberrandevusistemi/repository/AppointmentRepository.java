@@ -205,4 +205,29 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
     long countByBusiness_IdAndStatusInAndStartTimeAfter(Long businessId, Collection<AppointmentStatus> statuses, LocalDateTime after);
     /** İleri tarihli randevu sayısı: tek personel. */
     long countByStaff_IdAndStatusInAndStartTimeAfter(Long staffId, Collection<AppointmentStatus> statuses, LocalDateTime after);
+
+    /** Müşteri listesi ve analizi: işletmenin (isteğe bağlı tek personelin) telefonlu tüm randevuları. */
+    @Query("""
+            select a from Appointment a
+            where a.business.id = :businessId
+              and (:staffId is null or a.staff.id = :staffId)
+              and a.customerPhone is not null
+            order by a.startTime desc
+            """)
+    List<Appointment> findForCustomerDirectory(@Param("businessId") Long businessId,
+                                               @Param("staffId") Long staffId);
+
+    /** Tek müşterinin detay ekranı: personel ve hizmetlerle tek sorguda, en yeniden eskiye. */
+    @Query("""
+            select distinct a from Appointment a
+            join fetch a.staff s
+            left join fetch a.services
+            where a.business.id = :businessId
+              and (:staffId is null or s.id = :staffId)
+              and a.customerPhone = :phone
+            order by a.startTime desc
+            """)
+    List<Appointment> findForCustomerDetail(@Param("businessId") Long businessId,
+                                            @Param("staffId") Long staffId,
+                                            @Param("phone") String phone);
 }

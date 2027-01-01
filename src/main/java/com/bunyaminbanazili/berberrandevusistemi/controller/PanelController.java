@@ -39,14 +39,17 @@ public class PanelController {
     private final AccountDeletionService accountDeletionService;
     private final MediaTagService mediaTagService;
     private final DeletionPreviewService deletionPreviewService;
+    private final CustomerService customerService;
 
     public PanelController(StaffService staffService, AppointmentService appointmentService,
                            TimeBlockService timeBlockService, DashboardService dashboardService,
                            CatalogService catalogService, FileStorageService fileStorageService,
                            DeviceService deviceService, BusinessService businessService,
                            AccountDeletionService accountDeletionService, StatsService statsService,
-                           MediaTagService mediaTagService, DeletionPreviewService deletionPreviewService) {
+                           MediaTagService mediaTagService, DeletionPreviewService deletionPreviewService,
+                           CustomerService customerService) {
         this.deletionPreviewService = deletionPreviewService;
+        this.customerService = customerService;
         this.businessService = businessService;
         this.accountDeletionService = accountDeletionService;
         this.staffService = staffService;
@@ -249,6 +252,37 @@ public class PanelController {
     public List<CustomerSummaryResponse> customers(@AuthenticationPrincipal CustomUserDetails user,
                                                    @RequestParam(required = false) String q) {
         return appointmentService.searchCustomers(user, q);
+    }
+
+    /** Müşteri kayıtları ve analizi listesi. */
+    @GetMapping("/customers/directory")
+    public List<CustomerDirectoryItemResponse> customerDirectory(@AuthenticationPrincipal CustomUserDetails user,
+                                                                 @RequestParam(required = false) String q,
+                                                                 @RequestParam(required = false) String filter,
+                                                                 @RequestParam(required = false) Long staffId) {
+        return customerService.directory(user, q, filter, staffId);
+    }
+
+    /** Tek müşterinin analizi, notu ve son 20 randevusu. */
+    @GetMapping("/customers/detail")
+    public CustomerDetailResponse customerDetail(@AuthenticationPrincipal CustomUserDetails user,
+                                                 @RequestParam String phone) {
+        return customerService.detail(user, phone);
+    }
+
+    /** Müşteri kaydı ve notu ekle/güncelle. */
+    @PutMapping("/customers")
+    public CustomerDirectoryItemResponse upsertCustomer(@AuthenticationPrincipal CustomUserDetails user,
+                                                        @Valid @RequestBody UpsertCustomerRequest request) {
+        return customerService.upsert(user, request);
+    }
+
+    /** Kayıtlı müşteri kaydını/notunu sil (yalnız sahip; geçmiş randevulara dokunmaz). */
+    @DeleteMapping("/customers")
+    public ResponseEntity<Void> deleteCustomer(@AuthenticationPrincipal CustomUserDetails user,
+                                               @RequestParam String phone) {
+        customerService.delete(user, phone);
+        return ResponseEntity.noContent().build();
     }
 
     // ---------- Saat kapatma ----------

@@ -156,7 +156,7 @@ public class DtoMapper {
     }
 
     /** Müşterinin randevu linki; token yoksa null. */
-    private String manageUrl(Appointment a) {
+    public String manageUrl(Appointment a) {
         if (a.getManageToken() == null) return null;
         String base = props.publicBaseUrl() == null ? "" : props.publicBaseUrl().replaceAll("/+$", "");
         return base + "/r/" + a.getManageToken();

@@ -3,6 +3,7 @@ package com.bunyaminbanazili.berberrandevusistemi.privacy;
 import com.bunyaminbanazili.berberrandevusistemi.config.AppProperties;
 import com.bunyaminbanazili.berberrandevusistemi.repository.AppointmentRepository;
 import com.bunyaminbanazili.berberrandevusistemi.repository.CustomerMessageRepository;
+import com.bunyaminbanazili.berberrandevusistemi.repository.CustomerRepository;
 import com.bunyaminbanazili.berberrandevusistemi.repository.NotificationLogRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -32,16 +33,19 @@ public class DataRetentionJob {
     private final AppointmentRepository appointments;
     private final NotificationLogRepository notificationLogs;
     private final CustomerMessageRepository customerMessages;
+    private final CustomerRepository customers;
     private final AppProperties props;
     private final Clock clock;
     private final TransactionTemplate tx;
 
     public DataRetentionJob(AppointmentRepository appointments, NotificationLogRepository notificationLogs,
-                            CustomerMessageRepository customerMessages, AppProperties props, Clock clock, PlatformTransactionManager transactionManager) {
+                            CustomerMessageRepository customerMessages, CustomerRepository customers,
+                            AppProperties props, Clock clock, PlatformTransactionManager transactionManager) {
         this.tx = new TransactionTemplate(transactionManager);
         this.appointments = appointments;
         this.notificationLogs = notificationLogs;
         this.customerMessages = customerMessages;
+        this.customers = customers;
         this.props = props;
         this.clock = clock;
     }
@@ -59,6 +63,9 @@ public class DataRetentionJob {
 
     @Transactional
     public int anonymize(LocalDateTime now) {
-        return appointments.anonymizeBefore(now.minusMonths(props.customerDataMonths()), ANONYMOUS);
+        LocalDateTime cutoff = now.minusMonths(props.customerDataMonths());
+        int n = appointments.anonymizeBefore(cutoff, ANONYMOUS);
+        customers.deleteStaleWithoutRecentAppointments(cutoff);
+        return n;
     }
 }

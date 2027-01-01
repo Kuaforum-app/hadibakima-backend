@@ -332,6 +332,12 @@ Yeni bildirim tipleri (push + anlık + `GET /api/panel/notifications`): `PROPOSA
 [{ "name": "Ali Yılmaz", "phone": "5321112233", "visitCount": 4, "lastVisit": "2026-10-28T11:00:00" }]
 ```
 
+**Müşteri kayıtları ve Müşteri Analizi (V30 `customers` tablosu):**
+- `GET /api/panel/customers/directory?q=&filter=ALL|UPCOMING|DUE|NO_SHOW&staffId=` — işletmenin kayıtlı ve randevulu müşteri listesi, ziyaret sayısı, toplam harcama, ortalama ziyaret aralığı (`avgIntervalDays`), beklenen sonraki ziyaret (`expectedNextVisitDate`, `overdueDays`), 0-100 puan (`score`), segment (`GUCLU|DUZENLI|GECIKMIS|RISKLI|YENI`) ve sıradaki onaylı randevu özeti (`nextAppointmentId`, `nextAppointmentStart`, `nextAppointmentRemindedAt`, `nextAppointmentManageUrl`). Çalışan yalnız kendi müşterilerini görür.
+- `GET /api/panel/customers/detail?phone=5321112233` — `summary`, en çok aldığı 3 hizmet (`favoriteServices`) ve son 20 randevu (`appointments`).
+- `PUT /api/panel/customers` `{ "fullName": "Ali Yılmaz", "phone": "0532 111 22 33", "note": "Kısa kesim, kahve sade" }` — telefon normalize edilerek müşteri kaydı/notu eklenir veya güncellenir (`note` ≤500 karakter; boş/null notu siler).
+- `DELETE /api/panel/customers?phone=5321112233` — kayıtlı müşteri notunu/kaydını siler (`204`, yalnız sahip; geçmiş randevulara dokunmaz).
+
 ### Saat kapatma (mola, izin, tatil)
 - `GET /api/panel/blocks?from=2026-11-01&to=2026-11-30&staffId=`
 - `POST /api/panel/blocks` → `201` — `{ "staffId": null, "startTime": "2026-11-10T12:00:00", "endTime": "2026-11-10T13:00:00", "reason": "Öğle arası" }`

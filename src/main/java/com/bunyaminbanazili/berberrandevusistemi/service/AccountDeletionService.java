@@ -142,6 +142,7 @@ public class AccountDeletionService {
         jdbc.update("DELETE FROM business_gallery WHERE business_id = ?", id);
         jdbc.update("DELETE FROM business_videos WHERE business_id = ?", id);
         jdbc.update("DELETE FROM business_closed_days WHERE business_id = ?", id);
+        jdbc.update("DELETE FROM customers WHERE business_id = ?", id);
         jdbc.update("DELETE FROM businesses WHERE id = ?", id);
         afterCommit(() -> files.deleteBusinessFiles(id));
         log.info("İşletme hesabı silindi (id={})", id);
