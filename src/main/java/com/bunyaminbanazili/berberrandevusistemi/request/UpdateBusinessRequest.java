@@ -30,6 +30,7 @@ public record UpdateBusinessRequest(
         List<String> videos,
         LocalTime workStartTime,
         LocalTime workEndTime,
-        Set<Integer> closedDays
+        Set<Integer> closedDays,
+        @Size(max = 300, message = "Hatırlatma notu en fazla 300 karakter olabilir") String reminderNote
 ) {
 }

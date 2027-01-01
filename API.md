@@ -339,7 +339,7 @@ Yeni bildirim tipleri (push + anlık + `GET /api/panel/notifications`): `PROPOSA
 - `DELETE /api/panel/blocks/{id}` → `204`
 
 ### Profil ("sanatını konuştursun")
-- `GET /api/panel/me` — kendi profili + işletme özeti (`business.publicUrl`, abonelik, `business.workStartTime`/`workEndTime`: çalışanın saat seçebileceği aralık)
+- `GET /api/panel/me` — kendi profili + işletme özeti (`business.publicUrl`, abonelik, `business.workStartTime`/`workEndTime`: çalışanın saat seçebileceği aralık; 1 Oca 2027: `business.latitude`, `business.longitude`, `business.reminderNote`)
 - `PUT /api/panel/me` — boş bırakılan alanlar değişmez:
   ```json
   { "fullName": "Mehmet Kaya", "title": "Berber", "bio": "…", "avatarUrl": "/uploads/1/a.jpg",
@@ -406,7 +406,7 @@ Ortak alanlar: `appointmentId`, `date` (`2026-11-05`). Uygulama kapalıyken bu b
 ## 4. İşletme sahibi — `/api/owner` (sadece OWNER)
 
 - `GET /api/owner/business` — işletme detayı + `publicUrl`, `subscriptionEndsAt`, `daysUntilExpiry` (≤30 ise yenileme uyarısı gösterin)
-- `PUT /api/owner/business` — profil, saatler, kapalı günler, galeri sırası, `slug` **değiştirilemez**: mevcut değerden farklı gönderilirse `400` (basılı QR kodlar ve paylaşılan linkler bozulmasın; alan gönderilmeyebilir). Cevapta `trial` ve `daysUntilExpiry` var: denemedeyken "Deneme sürenizin bitmesine X gün kaldı" gösterin.
+- `PUT /api/owner/business` — profil, saatler, kapalı günler, galeri sırası, `reminderNote` (V29, 1 Oca 2027: ≤300 karakter WhatsApp hatırlatma notu; `null` değişmez, boşluk temizler), `slug` **değiştirilemez**: mevcut değerden farklı gönderilirse `400` (basılı QR kodlar ve paylaşılan linkler bozulmasın; alan gönderilmeyebilir). Cevapta `trial` ve `daysUntilExpiry` var: denemedeyken "Deneme sürenizin bitmesine X gün kaldı" gösterin.
 - `POST /api/owner/business/media` (multipart, alan adı `files`, birden fazla) — fotoğraflar galeriye, videolar videolara eklenir; güncel işletmeyi döner. İzinli: jpg, png, webp, heic (≤10 MB), mp4, mov, webm (≤100 MB). En fazla 60 fotoğraf, 20 video.
 - `DELETE /api/owner/business/media?url=/uploads/…` — galeriden/videolardan çıkarır.
 - `PUT /api/owner/business/media/tag` `{ "url": "/uploads/…", "serviceId": 3, "caption": "Skin Fade" }` — galeri fotoğrafını ya da videoyu etiketler; güncel işletmeyi döner. `serviceId` işletmenin **aktif** hizmeti olmalı (değilse 400; başka işletmenin hizmeti veritabanı düzeyinde de reddedilir); galeride/videolarda olmayan url 404; `caption` >80 → 400; ikisi de boşsa etiket kaldırılır.

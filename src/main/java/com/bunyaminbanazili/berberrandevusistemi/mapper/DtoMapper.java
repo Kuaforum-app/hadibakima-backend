@@ -112,7 +112,7 @@ public class DtoMapper {
                 b.getWorkStartTime(), b.getWorkEndTime(), new HashSet<>(b.getClosedDays()),
                 b.isActive(), b.getSubscriptionEndsAt(), b.isOpenForBooking(today), b.isTrial(),
                 plan, plan.getMaxStaff(), plan.isVideoAllowed(), plan.isStatsAllowed(), plan.isVoiceAllowed(),
-                days, b.isPublished(), whatsapp.active(), plan.isWhatsappAllowed());
+                days, b.isPublished(), whatsapp.active(), plan.isWhatsappAllowed(), b.getReminderNote());
     }
 
     public StaffProfileResponse toStaffProfile(Staff s) {
@@ -126,7 +126,8 @@ public class DtoMapper {
                 publicUrl(b.getSlug()), b.getSubscriptionEndsAt(), b.isOpenForBooking(LocalDate.now(clock)),
                 b.getWorkStartTime(), b.getWorkEndTime(),
                 plan, plan.getMaxStaff(), plan.isVideoAllowed(), plan.isStatsAllowed(), plan.isVoiceAllowed(),
-                plan.isWhatsappAllowed(), whatsapp.active());
+                plan.isWhatsappAllowed(), whatsapp.active(),
+                b.getLatitude(), b.getLongitude(), b.getReminderNote());
         return new StaffProfileResponse(s.getId(), s.getFullName(), s.getEmail(), s.getPhoneNumber(),
                 s.getRole().name(), s.getTitle(), s.getBio(), s.getAvatarUrl(), s.getExperienceYears(),
                 new ArrayList<>(s.getCertificates()), new ArrayList<>(s.getPortfolioImages()),

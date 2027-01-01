@@ -36,6 +36,10 @@ public class Business {
     @Column(length = 2000)
     private String bio;
 
+    /** WhatsApp hatırlatma mesajının sonuna eklenecek kısa işletme notu (isteğe bağlı). */
+    @Column(name = "reminder_note", length = 300)
+    private String reminderNote;
+
     private String avatarUrl;
     private String coverImageUrl;
     private String coverColor;
@@ -138,6 +142,8 @@ public class Business {
     public void setAddress(String address) { this.address = address; }
     public String getBio() { return bio; }
     public void setBio(String bio) { this.bio = bio; }
+    public String getReminderNote() { return reminderNote; }
+    public void setReminderNote(String reminderNote) { this.reminderNote = reminderNote; }
     public String getAvatarUrl() { return avatarUrl; }
     public void setAvatarUrl(String avatarUrl) { this.avatarUrl = avatarUrl; }
     public String getCoverImageUrl() { return coverImageUrl; }

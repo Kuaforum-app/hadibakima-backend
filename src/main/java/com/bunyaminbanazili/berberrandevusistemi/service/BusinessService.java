@@ -182,6 +182,10 @@ public class BusinessService {
             labels.add("kapalı günler");
             details.add("kapalı günler değişti");
         }
+        if (!Objects.equals(before.reminderNote(), after.reminderNote())) {
+            labels.add("hatırlatma notu");
+            details.add("hatırlatma notu değişti");
+        }
 
         if (!labels.isEmpty()) {
             auditService.log(actor, b, "PROFIL_DUZENLENDI", String.join("; ", details));
@@ -226,6 +230,7 @@ public class BusinessService {
         if (r.phoneNumber() != null) b.setPhoneNumber(r.phoneNumber().isBlank() ? null : r.phoneNumber().trim());
         if (r.address() != null) b.setAddress(r.address());
         if (r.bio() != null) b.setBio(r.bio());
+        if (r.reminderNote() != null) b.setReminderNote(r.reminderNote().isBlank() ? null : r.reminderNote().trim());
         // Medya adresleri yalnız işletmenin kendi yüklediği dosyalar olabilir (MediaUrlPolicy)
         if (r.avatarUrl() != null) b.setAvatarUrl(MediaUrlPolicy.requireMedia(b.getId(), r.avatarUrl(), b.getAvatarUrl()));
         if (r.coverImageUrl() != null) b.setCoverImageUrl(MediaUrlPolicy.requireMedia(b.getId(), r.coverImageUrl(), b.getCoverImageUrl()));

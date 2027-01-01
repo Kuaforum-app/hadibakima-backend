@@ -38,6 +38,7 @@ public record StaffProfileResponse(
                                   SubscriptionPlan plan, Integer maxStaff,
                                   boolean videoAllowed, boolean statsAllowed, boolean voiceAllowed,
                                   /** Paket otomatik WhatsApp içeriyor mu (yalnız PRO) ve HadiBakıma hattı açık mı (18 Ara). */
-                                  boolean whatsappAllowed, boolean whatsappAvailable) {
+                                  boolean whatsappAllowed, boolean whatsappAvailable,
+                                  Double latitude, Double longitude, String reminderNote) {
     }
 }
