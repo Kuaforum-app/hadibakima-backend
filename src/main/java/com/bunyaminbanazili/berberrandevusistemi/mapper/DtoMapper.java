@@ -5,14 +5,18 @@ import com.bunyaminbanazili.berberrandevusistemi.config.AppProperties;
 import com.bunyaminbanazili.berberrandevusistemi.entity.*;
 import com.bunyaminbanazili.berberrandevusistemi.enums.AppointmentStatus;
 import com.bunyaminbanazili.berberrandevusistemi.enums.SubscriptionPlan;
+import com.bunyaminbanazili.berberrandevusistemi.repository.AnnouncementRepository;
 import com.bunyaminbanazili.berberrandevusistemi.repository.AppointmentReviewRepository;
 import com.bunyaminbanazili.berberrandevusistemi.repository.MediaTagRepository;
 import com.bunyaminbanazili.berberrandevusistemi.response.*;
+import com.bunyaminbanazili.berberrandevusistemi.service.AnnouncementService;
 import com.bunyaminbanazili.berberrandevusistemi.service.ReviewService;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 import java.time.Clock;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -31,15 +35,21 @@ public class DtoMapper {
     private final Clock clock;
     private final MediaTagRepository mediaTagRepository;
     private final AppointmentReviewRepository reviewRepository;
+    private final AnnouncementRepository announcementRepository;
     private final WhatsAppProperties whatsapp;
+    private final boolean reviewsEnabled;
 
     public DtoMapper(AppProperties props, Clock clock, MediaTagRepository mediaTagRepository,
-                     AppointmentReviewRepository reviewRepository, WhatsAppProperties whatsapp) {
+                     AppointmentReviewRepository reviewRepository, AnnouncementRepository announcementRepository,
+                     WhatsAppProperties whatsapp,
+                     @Value("${app.reviews.enabled:false}") boolean reviewsEnabled) {
         this.whatsapp = whatsapp;
         this.props = props;
         this.clock = clock;
         this.mediaTagRepository = mediaTagRepository;
         this.reviewRepository = reviewRepository;
+        this.announcementRepository = announcementRepository;
+        this.reviewsEnabled = reviewsEnabled;
     }
 
     public String publicUrl(String slug) {
@@ -78,16 +88,23 @@ public class DtoMapper {
         LocalDate today = LocalDate.now(clock);
         Map<String, MediaTag> tagMap = tags(b.getId());
         List<Long> publicServiceIds = services.stream().map(SaloonService::getId).toList();
-        List<Object[]> ratingRows = reviewRepository.summarizeByBusinessId(b.getId());
         Double averageRating = null;
         long reviewCount = 0;
-        if (!ratingRows.isEmpty()) {
-            Object[] row = ratingRows.get(0);
-            if (row[1] instanceof Number cnt) reviewCount = cnt.longValue();
-            if (reviewCount > 0 && row[0] instanceof Number avg) {
-                averageRating = Math.round(avg.doubleValue() * 10.0) / 10.0;
+        if (reviewsEnabled) {
+            List<Object[]> ratingRows = reviewRepository.summarizeByBusinessId(b.getId());
+            if (!ratingRows.isEmpty()) {
+                Object[] row = ratingRows.get(0);
+                if (row[1] instanceof Number cnt) reviewCount = cnt.longValue();
+                if (reviewCount > 0 && row[0] instanceof Number avg) {
+                    averageRating = Math.round(avg.doubleValue() * 10.0) / 10.0;
+                }
             }
         }
+        List<PublicAnnouncementResponse> announcements = announcementRepository
+                .findActiveForShowcase(b.getId(), LocalDateTime.now(clock)).stream()
+                .limit(3)
+                .map(AnnouncementService::toPublic)
+                .toList();
         return new PublicBusinessResponse(b.getName(), b.getSlug(), b.getPhoneNumber(), b.getAddress(), b.getBio(),
                 b.getAvatarUrl(), b.getCoverImageUrl(), b.getCoverColor(), b.getInstagramUrl(),
                 b.getLatitude(), b.getLongitude(), b.getCategory(), b.getAudience(),
@@ -98,7 +115,7 @@ public class DtoMapper {
                 services.stream().map(this::toService).toList(),
                 staff.stream().map(st -> toStaffPublic(st, tagMap)).toList(),
                 whatsapp.active() && b.getPlan().isWhatsappAllowed(),
-                averageRating, reviewCount);
+                averageRating, reviewCount, announcements);
     }
 
     /** Müşteri sayfası: işletmenin kapalı günleri + bütün aktif personelin izinli olduğu günler (o gün kimse çalışmaz). Personel yoksa yalnız işletme günleri. */
@@ -188,9 +205,16 @@ public class DtoMapper {
 
     public PublicAppointmentResponse toPublicAppointment(Appointment a, boolean cancellable) {
         Business b = a.getBusiness();
-        ReviewResponse review = a.getStatus() == AppointmentStatus.COMPLETED && a.getId() != null
+        ReviewResponse review = reviewsEnabled && a.getStatus() == AppointmentStatus.COMPLETED && a.getId() != null
                 ? reviewRepository.findByAppointmentId(a.getId()).map(ReviewService::toResponse).orElse(null)
                 : null;
+        PublicAnnouncementResponse activeAnnouncement =
+                (a.getStatus() == AppointmentStatus.PENDING || a.getStatus() == AppointmentStatus.CONFIRMED)
+                        ? announcementRepository.findActiveForShowcase(b.getId(), LocalDateTime.now(clock)).stream()
+                                .findFirst()
+                                .map(AnnouncementService::toPublic)
+                                .orElse(null)
+                        : null;
         return new PublicAppointmentResponse(a.getManageToken(), b.getName(), b.getSlug(), b.getAddress(),
                 b.getPhoneNumber(), a.isStaffAssigned() ? a.getStaff().getFullName() : null,
                 a.getServices().stream().map(SaloonService::getName).toList(),
@@ -204,7 +228,8 @@ public class DtoMapper {
                 a.getProposedEndTime(),
                 a.getProposedStaff() != null ? a.getProposedStaff().getFullName() : null,
                 a.getProposalExpiresAt(),
-                review);
+                review,
+                activeAnnouncement);
     }
 
     public TimeBlockResponse toTimeBlock(TimeBlock t) {

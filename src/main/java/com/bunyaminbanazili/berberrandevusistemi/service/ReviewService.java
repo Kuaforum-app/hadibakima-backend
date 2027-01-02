@@ -16,6 +16,7 @@ import com.bunyaminbanazili.berberrandevusistemi.request.ReplyReviewRequest;
 import com.bunyaminbanazili.berberrandevusistemi.response.BusinessReviewsResponse;
 import com.bunyaminbanazili.berberrandevusistemi.response.ReviewResponse;
 import com.bunyaminbanazili.berberrandevusistemi.security.CustomUserDetails;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -36,17 +37,23 @@ public class ReviewService {
     private final AppointmentRepository appointments;
     private final BusinessRepository businesses;
     private final Clock clock;
+    private final boolean enabled;
 
     public ReviewService(AppointmentReviewRepository reviews, AppointmentRepository appointments,
-                         BusinessRepository businesses, Clock clock) {
+                         BusinessRepository businesses, Clock clock,
+                         @Value("${app.reviews.enabled:false}") boolean enabled) {
         this.reviews = reviews;
         this.appointments = appointments;
         this.businesses = businesses;
         this.clock = clock;
+        this.enabled = enabled;
     }
 
     @Transactional
     public ReviewResponse createForToken(String token, CreateReviewRequest req) {
+        if (!enabled) {
+            throw new ResourceNotFoundException("Değerlendirme özelliği şu an kapalı");
+        }
         Appointment appt = appointments.findByManageTokenForUpdate(token)
                 .orElseThrow(() -> new ResourceNotFoundException("Randevu bulunamadı"));
         LocalDateTime now = LocalDateTime.now(clock);
@@ -86,6 +93,9 @@ public class ReviewService {
         Business b = businesses.findBySlug(slug)
                 .filter(x -> x.isActive() && x.isPublished())
                 .orElseThrow(() -> new ResourceNotFoundException("İşletme bulunamadı"));
+        if (!enabled) {
+            return new BusinessReviewsResponse(null, 0, List.of(0L, 0L, 0L, 0L, 0L), List.of());
+        }
         int cap = Math.max(1, Math.min(limit, 50));
         return summarize(reviews.findByBusinessIdOrderByCreatedAtDescIdDesc(b.getId()), cap);
     }

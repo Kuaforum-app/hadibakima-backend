@@ -21,7 +21,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest
 @AutoConfigureMockMvc
 @TestPropertySource(locations = "classpath:application.properties",
-        properties = "app.email-verification-required=false")
+        properties = {"app.email-verification-required=false", "app.reviews.enabled=true"})
 class ReviewFlowTest {
 
     @Autowired

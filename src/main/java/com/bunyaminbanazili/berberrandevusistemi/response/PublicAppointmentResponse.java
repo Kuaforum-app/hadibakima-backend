@@ -45,6 +45,8 @@ public record PublicAppointmentResponse(
         /** Önerinin geçerlilik süresi. */
         LocalDateTime proposalExpiresAt,
         /** Tamamlanan randevuda müşterinin bıraktığı değerlendirme (yoksa null). */
-        ReviewResponse review
+        ReviewResponse review,
+        /** Aktif randevuda işletmenin vitrindeki en güncel duyurusu (varsa). */
+        PublicAnnouncementResponse activeAnnouncement
 ) {
 }

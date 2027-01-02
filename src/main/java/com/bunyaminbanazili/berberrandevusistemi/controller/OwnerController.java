@@ -1,14 +1,21 @@
 package com.bunyaminbanazili.berberrandevusistemi.controller;
 
+import com.bunyaminbanazili.berberrandevusistemi.request.CreateAnnouncementRequest;
 import com.bunyaminbanazili.berberrandevusistemi.request.CreateCashEntryRequest;
 import com.bunyaminbanazili.berberrandevusistemi.request.CreateInviteRequest;
 import com.bunyaminbanazili.berberrandevusistemi.request.CreateStaffRequest;
 import com.bunyaminbanazili.berberrandevusistemi.request.MediaTagRequest;
 import com.bunyaminbanazili.berberrandevusistemi.request.ReplyReviewRequest;
 import com.bunyaminbanazili.berberrandevusistemi.request.ServiceRequest;
+import com.bunyaminbanazili.berberrandevusistemi.request.UpdateAnnouncementRequest;
 import com.bunyaminbanazili.berberrandevusistemi.request.UpdateBusinessRequest;
 import com.bunyaminbanazili.berberrandevusistemi.request.UpdateCashEntryRequest;
+import com.bunyaminbanazili.berberrandevusistemi.request.UpdateRecipientStatusRequest;
 import com.bunyaminbanazili.berberrandevusistemi.request.UpdateStaffRequest;
+import com.bunyaminbanazili.berberrandevusistemi.response.AnnouncementDetailResponse;
+import com.bunyaminbanazili.berberrandevusistemi.response.AnnouncementRecipientResponse;
+import com.bunyaminbanazili.berberrandevusistemi.response.AnnouncementResponse;
+import com.bunyaminbanazili.berberrandevusistemi.response.AudiencePreviewResponse;
 import com.bunyaminbanazili.berberrandevusistemi.response.BusinessResponse;
 import com.bunyaminbanazili.berberrandevusistemi.response.CashEntryResponse;
 import com.bunyaminbanazili.berberrandevusistemi.response.CashSummaryResponse;
@@ -18,6 +25,7 @@ import com.bunyaminbanazili.berberrandevusistemi.response.ReviewResponse;
 import com.bunyaminbanazili.berberrandevusistemi.response.ServiceResponse;
 import com.bunyaminbanazili.berberrandevusistemi.response.StaffProfileResponse;
 import com.bunyaminbanazili.berberrandevusistemi.security.CustomUserDetails;
+import com.bunyaminbanazili.berberrandevusistemi.service.AnnouncementService;
 import com.bunyaminbanazili.berberrandevusistemi.service.BusinessService;
 import com.bunyaminbanazili.berberrandevusistemi.service.CashLedgerService;
 import com.bunyaminbanazili.berberrandevusistemi.service.CatalogService;
@@ -52,11 +60,13 @@ public class OwnerController {
     private final MediaTagService mediaTagService;
     private final CashLedgerService cashLedgerService;
     private final ReviewService reviewService;
+    private final AnnouncementService announcementService;
 
     public OwnerController(BusinessService businessService, CatalogService catalogService,
                            StaffService staffService, DashboardService dashboardService,
                            InviteService inviteService, MediaTagService mediaTagService,
-                           CashLedgerService cashLedgerService, ReviewService reviewService) {
+                           CashLedgerService cashLedgerService, ReviewService reviewService,
+                           AnnouncementService announcementService) {
         this.inviteService = inviteService;
         this.businessService = businessService;
         this.catalogService = catalogService;
@@ -65,6 +75,7 @@ public class OwnerController {
         this.mediaTagService = mediaTagService;
         this.cashLedgerService = cashLedgerService;
         this.reviewService = reviewService;
+        this.announcementService = announcementService;
     }
 
     // ---------- İşletme ----------
@@ -227,5 +238,53 @@ public class OwnerController {
                                       @PathVariable Long id,
                                       @Valid @RequestBody ReplyReviewRequest request) {
         return reviewService.reply(user, id, request);
+    }
+
+    // ---------- Toplu Duyuru & Müşteri Bildirimleri (V34) ----------
+
+    @GetMapping("/announcements/audience-preview")
+    public AudiencePreviewResponse announcementAudiencePreview(@AuthenticationPrincipal CustomUserDetails user) {
+        return announcementService.audiencePreview(user);
+    }
+
+    @GetMapping("/announcements")
+    public List<AnnouncementResponse> announcements(@AuthenticationPrincipal CustomUserDetails user) {
+        return announcementService.list(user);
+    }
+
+    @GetMapping("/announcements/{id}")
+    public AnnouncementDetailResponse announcementDetail(@AuthenticationPrincipal CustomUserDetails user,
+                                                         @PathVariable Long id) {
+        return announcementService.detail(user, id);
+    }
+
+    @PostMapping("/announcements")
+    @ResponseStatus(HttpStatus.CREATED)
+    public AnnouncementDetailResponse createAnnouncement(@AuthenticationPrincipal CustomUserDetails user,
+                                                         @Valid @RequestBody CreateAnnouncementRequest request) {
+        return announcementService.create(user, request);
+    }
+
+    @PatchMapping("/announcements/{id}")
+    public AnnouncementResponse updateAnnouncement(@AuthenticationPrincipal CustomUserDetails user,
+                                                   @PathVariable Long id,
+                                                   @Valid @RequestBody UpdateAnnouncementRequest request) {
+        return announcementService.update(user, id, request);
+    }
+
+    @PatchMapping("/announcements/{id}/recipients/{recipientId}")
+    public AnnouncementRecipientResponse updateAnnouncementRecipient(
+            @AuthenticationPrincipal CustomUserDetails user,
+            @PathVariable Long id,
+            @PathVariable Long recipientId,
+            @Valid @RequestBody UpdateRecipientStatusRequest request) {
+        return announcementService.updateRecipientStatus(user, id, recipientId, request);
+    }
+
+    @DeleteMapping("/announcements/{id}")
+    public ResponseEntity<Void> deleteAnnouncement(@AuthenticationPrincipal CustomUserDetails user,
+                                                   @PathVariable Long id) {
+        announcementService.delete(user, id);
+        return ResponseEntity.noContent().build();
     }
 }

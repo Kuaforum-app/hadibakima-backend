@@ -1,6 +1,7 @@
 package com.bunyaminbanazili.berberrandevusistemi.privacy;
 
 import com.bunyaminbanazili.berberrandevusistemi.config.AppProperties;
+import com.bunyaminbanazili.berberrandevusistemi.repository.AnnouncementRecipientRepository;
 import com.bunyaminbanazili.berberrandevusistemi.repository.AppointmentRepository;
 import com.bunyaminbanazili.berberrandevusistemi.repository.AppointmentReviewRepository;
 import com.bunyaminbanazili.berberrandevusistemi.repository.CustomerMessageRepository;
@@ -34,6 +35,7 @@ public class DataRetentionJob {
 
     private final AppointmentRepository appointments;
     private final AppointmentReviewRepository appointmentReviews;
+    private final AnnouncementRecipientRepository announcementRecipients;
     private final NotificationLogRepository notificationLogs;
     private final CustomerMessageRepository customerMessages;
     private final CustomerRepository customers;
@@ -43,6 +45,7 @@ public class DataRetentionJob {
     private final TransactionTemplate tx;
 
     public DataRetentionJob(AppointmentRepository appointments, AppointmentReviewRepository appointmentReviews,
+                            AnnouncementRecipientRepository announcementRecipients,
                             NotificationLogRepository notificationLogs,
                             CustomerMessageRepository customerMessages, CustomerRepository customers,
                             SessionPackageRepository sessionPackages,
@@ -50,6 +53,7 @@ public class DataRetentionJob {
         this.tx = new TransactionTemplate(transactionManager);
         this.appointments = appointments;
         this.appointmentReviews = appointmentReviews;
+        this.announcementRecipients = announcementRecipients;
         this.notificationLogs = notificationLogs;
         this.customerMessages = customerMessages;
         this.customers = customers;
@@ -76,6 +80,7 @@ public class DataRetentionJob {
         customers.deleteStaleWithoutRecentAppointments(cutoff);
         sessionPackages.anonymizeClosedBefore(cutoff, ANONYMOUS);
         appointmentReviews.anonymizeOlderThan(cutoff, ANONYMOUS);
+        announcementRecipients.anonymizeOlderThan(cutoff, ANONYMOUS);
         return n;
     }
 }

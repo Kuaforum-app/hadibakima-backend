@@ -38,6 +38,8 @@ public record PublicBusinessResponse(
         /** Doğrulanmış müşteri değerlendirme ortalaması (henüz yoksa null). */
         Double averageRating,
         /** Doğrulanmış müşteri değerlendirme sayısı. */
-        long reviewCount
+        long reviewCount,
+        /** İşletmenin vitrinde yayınladığı aktif duyurular (en fazla 3). */
+        List<PublicAnnouncementResponse> announcements
 ) {
 }

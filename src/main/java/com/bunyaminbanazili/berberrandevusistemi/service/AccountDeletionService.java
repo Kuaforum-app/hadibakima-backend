@@ -117,6 +117,7 @@ public class AccountDeletionService {
         jdbc.update("UPDATE session_package_usages SET staff_name = 'Eski personel' WHERE staff_id = ?", id);
         jdbc.update("UPDATE cash_entries SET staff_name = 'Eski personel' WHERE staff_id = ?", id);
         jdbc.update("UPDATE appointment_reviews SET staff_name = 'Eski personel' WHERE staff_id = ?", id);
+        jdbc.update("UPDATE announcements SET created_by_name = 'Eski personel' WHERE created_by_staff_id = ?", id);
         // Yalnız işletmede (vitrin + diğer personel) hiçbir yerde kullanılmayan dosyalar silinir
         mediaCleanup.deleteIfUnused(s.getBusiness(), media);
         log.info("Çalışan hesabı silindi (id={}, işletme={})", id, s.getBusiness().getId());
@@ -128,6 +129,8 @@ public class AccountDeletionService {
         // İptal iyzico'da işlem bitince yapılır, satır işletme silinse de kalır.
         cardSubscriptions.requestCancelFor(id);
         String staffOf = "SELECT id FROM staff WHERE business_id = ?";
+        jdbc.update("DELETE FROM announcement_recipients WHERE business_id = ?", id);
+        jdbc.update("DELETE FROM announcements WHERE business_id = ?", id);
         jdbc.update("DELETE FROM appointment_reviews WHERE business_id = ?", id);
         jdbc.update("DELETE FROM cash_entries WHERE business_id = ?", id);
         jdbc.update("DELETE FROM session_package_usages WHERE business_id = ?", id);

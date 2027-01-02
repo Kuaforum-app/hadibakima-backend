@@ -578,3 +578,15 @@ Yalnız **web** sayfası (`/abonelik`) kullanır; mobil uygulamada bağlantısı
 | `IYZICO_API_KEY`, `IYZICO_SECRET_KEY`, `IYZICO_MERCHANT_ID` | iyzico panelindeki anahtarlar ve üye iş yeri numarası |
 | `IYZICO_BASE_URL` | Canlıda `https://api.iyzipay.com`. Canlı sunucu deneme (sandbox) adresiyle **açılmaz** |
 | `IYZICO_PLAN_BASLANGIC_AYLIK`, `…_BASLANGIC_YILLIK`, `…_PRO_AYLIK`, `…_PRO_YILLIK` | iyzico panelinde açılan 4 fiyat planının referans kodu |
+
+## Toplu duyuru ve müşteri bildirimleri (V34, 2 Oca 2027) — `/api/owner/announcements` (yalnız OWNER)
+
+- `GET /api/owner/announcements/audience-preview` → `{ all, upcoming, overdue, regular }`: hedef kitle başına geçerli müşteri sayısı.
+- `GET /api/owner/announcements` → işletmenin duyuruları (en yeni üstte; `totalRecipients`, `sentCount`, `skippedCount`, `pendingCount`).
+- `POST /api/owner/announcements` (`201`) → `{ title, message, kind: HOLIDAY|HOURS|CAMPAIGN|GENERAL, audience: ALL|UPCOMING|OVERDUE|REGULAR|SHOWCASE_ONLY, showOnShowcase?, expiresInDays? }` → `{ summary, bookingUrl, recipients }`. `SHOWCASE_ONLY` dışında seçilen hedef kitleden tekil telefon listesi çıkarılır.
+- `GET /api/owner/announcements/{id}` → `{ summary, bookingUrl, recipients }`.
+- `PATCH /api/owner/announcements/{id}` → `{ title?, message?, kind?, showOnShowcase?, active?, expiresInDays?, clearExpiresAt? }`.
+- `PATCH /api/owner/announcements/{id}/recipients/{recipientId}` → `{ status: PENDING|SENT|SKIPPED }`.
+- `DELETE /api/owner/announcements/{id}` → `204`.
+- **Halka açık yanıtlar:** `GET /api/public/businesses/{slug}` → `announcements` (en fazla 3 aktif, süresi dolmamış vitrin duyurusu); `GET /api/public/appointments/{token}` → `activeAnnouncement` (`PENDING`/`CONFIRMED` randevularda en güncel aktif duyuru).
+- **Not (V33):** Değerlendirme uçları `REVIEWS_ENABLED=false` (varsayılan) ile rafa kaldırıldı; açmak için `REVIEWS_ENABLED=true`.
