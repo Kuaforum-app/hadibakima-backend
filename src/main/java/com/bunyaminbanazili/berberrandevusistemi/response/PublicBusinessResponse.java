@@ -34,6 +34,10 @@ public record PublicBusinessResponse(
         List<ServiceResponse> services,
         List<StaffPublicResponse> staff,
         /** Müşterilere otomatik WhatsApp onay/hatırlatma gidiyor mu (hat açık ve paket PRO). Kapatma seçeneği yok (20 Ara); müşteri İSTEMİYORUM yazarak durdurur. */
-        boolean whatsappMessages
+        boolean whatsappMessages,
+        /** Doğrulanmış müşteri değerlendirme ortalaması (henüz yoksa null). */
+        Double averageRating,
+        /** Doğrulanmış müşteri değerlendirme sayısı. */
+        long reviewCount
 ) {
 }

@@ -43,6 +43,8 @@ public record PublicAppointmentResponse(
         /** Önerinin atandığı berberin adı. */
         String proposedStaffName,
         /** Önerinin geçerlilik süresi. */
-        LocalDateTime proposalExpiresAt
+        LocalDateTime proposalExpiresAt,
+        /** Tamamlanan randevuda müşterinin bıraktığı değerlendirme (yoksa null). */
+        ReviewResponse review
 ) {
 }

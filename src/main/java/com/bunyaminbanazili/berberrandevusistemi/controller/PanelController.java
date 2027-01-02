@@ -41,6 +41,7 @@ public class PanelController {
     private final DeletionPreviewService deletionPreviewService;
     private final CustomerService customerService;
     private final SessionPackageService sessionPackageService;
+    private final ReviewService reviewService;
 
     public PanelController(StaffService staffService, AppointmentService appointmentService,
                            TimeBlockService timeBlockService, DashboardService dashboardService,
@@ -48,10 +49,12 @@ public class PanelController {
                            DeviceService deviceService, BusinessService businessService,
                            AccountDeletionService accountDeletionService, StatsService statsService,
                            MediaTagService mediaTagService, DeletionPreviewService deletionPreviewService,
-                           CustomerService customerService, SessionPackageService sessionPackageService) {
+                           CustomerService customerService, SessionPackageService sessionPackageService,
+                           ReviewService reviewService) {
         this.deletionPreviewService = deletionPreviewService;
         this.customerService = customerService;
         this.sessionPackageService = sessionPackageService;
+        this.reviewService = reviewService;
         this.businessService = businessService;
         this.accountDeletionService = accountDeletionService;
         this.staffService = staffService;
@@ -285,6 +288,12 @@ public class PanelController {
                                                @RequestParam String phone) {
         customerService.delete(user, phone);
         return ResponseEntity.noContent().build();
+    }
+
+    /** Müşterilerin bıraktığı doğrulanmış değerlendirmeler (özet + liste). */
+    @GetMapping("/reviews")
+    public BusinessReviewsResponse reviews(@AuthenticationPrincipal CustomUserDetails user) {
+        return reviewService.panelList(user);
     }
 
     // ---------- Seans / paket takibi ----------

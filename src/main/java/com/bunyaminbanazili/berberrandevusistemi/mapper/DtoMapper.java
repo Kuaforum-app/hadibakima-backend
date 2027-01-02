@@ -3,9 +3,12 @@ package com.bunyaminbanazili.berberrandevusistemi.mapper;
 import com.bunyaminbanazili.berberrandevusistemi.notification.whatsapp.WhatsAppProperties;
 import com.bunyaminbanazili.berberrandevusistemi.config.AppProperties;
 import com.bunyaminbanazili.berberrandevusistemi.entity.*;
+import com.bunyaminbanazili.berberrandevusistemi.enums.AppointmentStatus;
 import com.bunyaminbanazili.berberrandevusistemi.enums.SubscriptionPlan;
+import com.bunyaminbanazili.berberrandevusistemi.repository.AppointmentReviewRepository;
 import com.bunyaminbanazili.berberrandevusistemi.repository.MediaTagRepository;
 import com.bunyaminbanazili.berberrandevusistemi.response.*;
+import com.bunyaminbanazili.berberrandevusistemi.service.ReviewService;
 import org.springframework.stereotype.Component;
 
 import java.time.Clock;
@@ -27,13 +30,16 @@ public class DtoMapper {
     private final AppProperties props;
     private final Clock clock;
     private final MediaTagRepository mediaTagRepository;
+    private final AppointmentReviewRepository reviewRepository;
     private final WhatsAppProperties whatsapp;
 
-    public DtoMapper(AppProperties props, Clock clock, MediaTagRepository mediaTagRepository, WhatsAppProperties whatsapp) {
+    public DtoMapper(AppProperties props, Clock clock, MediaTagRepository mediaTagRepository,
+                     AppointmentReviewRepository reviewRepository, WhatsAppProperties whatsapp) {
         this.whatsapp = whatsapp;
         this.props = props;
         this.clock = clock;
         this.mediaTagRepository = mediaTagRepository;
+        this.reviewRepository = reviewRepository;
     }
 
     public String publicUrl(String slug) {
@@ -72,6 +78,16 @@ public class DtoMapper {
         LocalDate today = LocalDate.now(clock);
         Map<String, MediaTag> tagMap = tags(b.getId());
         List<Long> publicServiceIds = services.stream().map(SaloonService::getId).toList();
+        List<Object[]> ratingRows = reviewRepository.summarizeByBusinessId(b.getId());
+        Double averageRating = null;
+        long reviewCount = 0;
+        if (!ratingRows.isEmpty()) {
+            Object[] row = ratingRows.get(0);
+            if (row[1] instanceof Number cnt) reviewCount = cnt.longValue();
+            if (reviewCount > 0 && row[0] instanceof Number avg) {
+                averageRating = Math.round(avg.doubleValue() * 10.0) / 10.0;
+            }
+        }
         return new PublicBusinessResponse(b.getName(), b.getSlug(), b.getPhoneNumber(), b.getAddress(), b.getBio(),
                 b.getAvatarUrl(), b.getCoverImageUrl(), b.getCoverColor(), b.getInstagramUrl(),
                 b.getLatitude(), b.getLongitude(), b.getCategory(), b.getAudience(),
@@ -81,7 +97,8 @@ public class DtoMapper {
                 b.isOpenForBooking(today),
                 services.stream().map(this::toService).toList(),
                 staff.stream().map(st -> toStaffPublic(st, tagMap)).toList(),
-                whatsapp.active() && b.getPlan().isWhatsappAllowed());
+                whatsapp.active() && b.getPlan().isWhatsappAllowed(),
+                averageRating, reviewCount);
     }
 
     /** Müşteri sayfası: işletmenin kapalı günleri + bütün aktif personelin izinli olduğu günler (o gün kimse çalışmaz). Personel yoksa yalnız işletme günleri. */
@@ -171,6 +188,9 @@ public class DtoMapper {
 
     public PublicAppointmentResponse toPublicAppointment(Appointment a, boolean cancellable) {
         Business b = a.getBusiness();
+        ReviewResponse review = a.getStatus() == AppointmentStatus.COMPLETED && a.getId() != null
+                ? reviewRepository.findByAppointmentId(a.getId()).map(ReviewService::toResponse).orElse(null)
+                : null;
         return new PublicAppointmentResponse(a.getManageToken(), b.getName(), b.getSlug(), b.getAddress(),
                 b.getPhoneNumber(), a.isStaffAssigned() ? a.getStaff().getFullName() : null,
                 a.getServices().stream().map(SaloonService::getName).toList(),
@@ -183,7 +203,8 @@ public class DtoMapper {
                 a.getProposedStartTime(),
                 a.getProposedEndTime(),
                 a.getProposedStaff() != null ? a.getProposedStaff().getFullName() : null,
-                a.getProposalExpiresAt());
+                a.getProposalExpiresAt(),
+                review);
     }
 
     public TimeBlockResponse toTimeBlock(TimeBlock t) {

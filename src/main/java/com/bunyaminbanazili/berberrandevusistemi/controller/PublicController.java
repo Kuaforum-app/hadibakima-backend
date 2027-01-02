@@ -1,15 +1,19 @@
 package com.bunyaminbanazili.berberrandevusistemi.controller;
 
 import com.bunyaminbanazili.berberrandevusistemi.ratelimit.RateLimitFilter;
+import com.bunyaminbanazili.berberrandevusistemi.request.CreateReviewRequest;
 import com.bunyaminbanazili.berberrandevusistemi.request.CustomerRescheduleRequest;
 import com.bunyaminbanazili.berberrandevusistemi.request.PublicBookingRequest;
+import com.bunyaminbanazili.berberrandevusistemi.response.BusinessReviewsResponse;
 import com.bunyaminbanazili.berberrandevusistemi.response.DayAvailabilityResponse;
 import com.bunyaminbanazili.berberrandevusistemi.response.PublicAppointmentResponse;
 import com.bunyaminbanazili.berberrandevusistemi.response.PublicBusinessListItem;
 import com.bunyaminbanazili.berberrandevusistemi.response.PublicBusinessResponse;
+import com.bunyaminbanazili.berberrandevusistemi.response.ReviewResponse;
 import com.bunyaminbanazili.berberrandevusistemi.response.SlotResponse;
 import com.bunyaminbanazili.berberrandevusistemi.service.AppointmentService;
 import com.bunyaminbanazili.berberrandevusistemi.service.DirectoryService;
+import com.bunyaminbanazili.berberrandevusistemi.service.ReviewService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -29,10 +33,13 @@ public class PublicController {
 
     private final AppointmentService appointmentService;
     private final DirectoryService directoryService;
+    private final ReviewService reviewService;
 
-    public PublicController(AppointmentService appointmentService, DirectoryService directoryService) {
+    public PublicController(AppointmentService appointmentService, DirectoryService directoryService,
+                            ReviewService reviewService) {
         this.appointmentService = appointmentService;
         this.directoryService = directoryService;
+        this.reviewService = reviewService;
     }
 
     /** Web ana sayfasındaki işletme listesi (T8). */
@@ -99,5 +106,19 @@ public class PublicController {
     @PostMapping("/appointments/{token}/reschedule")
     public PublicAppointmentResponse customerReschedule(@PathVariable String token, @Valid @RequestBody CustomerRescheduleRequest request) {
         return appointmentService.customerReschedule(token, request.startTime());
+    }
+
+    /** İşletmenin doğrulanmış müşteri değerlendirmeleri. */
+    @GetMapping("/businesses/{slug}/reviews")
+    public BusinessReviewsResponse businessReviews(@PathVariable String slug,
+                                                   @RequestParam(defaultValue = "20") int limit) {
+        return reviewService.publicBySlug(slug, limit);
+    }
+
+    /** Tamamlanan randevu için doğrulanmış müşteri değerlendirmesi (1–5 yıldız + isteğe bağlı yorum). */
+    @PostMapping("/appointments/{token}/review")
+    @ResponseStatus(HttpStatus.CREATED)
+    public ReviewResponse createReview(@PathVariable String token, @Valid @RequestBody CreateReviewRequest request) {
+        return reviewService.createForToken(token, request);
     }
 }

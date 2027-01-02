@@ -4,6 +4,7 @@ import com.bunyaminbanazili.berberrandevusistemi.request.CreateCashEntryRequest;
 import com.bunyaminbanazili.berberrandevusistemi.request.CreateInviteRequest;
 import com.bunyaminbanazili.berberrandevusistemi.request.CreateStaffRequest;
 import com.bunyaminbanazili.berberrandevusistemi.request.MediaTagRequest;
+import com.bunyaminbanazili.berberrandevusistemi.request.ReplyReviewRequest;
 import com.bunyaminbanazili.berberrandevusistemi.request.ServiceRequest;
 import com.bunyaminbanazili.berberrandevusistemi.request.UpdateBusinessRequest;
 import com.bunyaminbanazili.berberrandevusistemi.request.UpdateCashEntryRequest;
@@ -13,6 +14,7 @@ import com.bunyaminbanazili.berberrandevusistemi.response.CashEntryResponse;
 import com.bunyaminbanazili.berberrandevusistemi.response.CashSummaryResponse;
 import com.bunyaminbanazili.berberrandevusistemi.response.DashboardResponse;
 import com.bunyaminbanazili.berberrandevusistemi.response.InviteResponse;
+import com.bunyaminbanazili.berberrandevusistemi.response.ReviewResponse;
 import com.bunyaminbanazili.berberrandevusistemi.response.ServiceResponse;
 import com.bunyaminbanazili.berberrandevusistemi.response.StaffProfileResponse;
 import com.bunyaminbanazili.berberrandevusistemi.security.CustomUserDetails;
@@ -22,6 +24,7 @@ import com.bunyaminbanazili.berberrandevusistemi.service.CatalogService;
 import com.bunyaminbanazili.berberrandevusistemi.service.DashboardService;
 import com.bunyaminbanazili.berberrandevusistemi.service.InviteService;
 import com.bunyaminbanazili.berberrandevusistemi.service.MediaTagService;
+import com.bunyaminbanazili.berberrandevusistemi.service.ReviewService;
 import com.bunyaminbanazili.berberrandevusistemi.service.StaffService;
 import jakarta.validation.Valid;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -48,11 +51,12 @@ public class OwnerController {
     private final InviteService inviteService;
     private final MediaTagService mediaTagService;
     private final CashLedgerService cashLedgerService;
+    private final ReviewService reviewService;
 
     public OwnerController(BusinessService businessService, CatalogService catalogService,
                            StaffService staffService, DashboardService dashboardService,
                            InviteService inviteService, MediaTagService mediaTagService,
-                           CashLedgerService cashLedgerService) {
+                           CashLedgerService cashLedgerService, ReviewService reviewService) {
         this.inviteService = inviteService;
         this.businessService = businessService;
         this.catalogService = catalogService;
@@ -60,6 +64,7 @@ public class OwnerController {
         this.dashboardService = dashboardService;
         this.mediaTagService = mediaTagService;
         this.cashLedgerService = cashLedgerService;
+        this.reviewService = reviewService;
     }
 
     // ---------- İşletme ----------
@@ -213,5 +218,14 @@ public class OwnerController {
                                                 @PathVariable Long id) {
         cashLedgerService.delete(user, id);
         return ResponseEntity.noContent().build();
+    }
+
+    // ---------- Müşteri Değerlendirmelerine Yanıt (V33) ----------
+
+    @PutMapping("/reviews/{id}/reply")
+    public ReviewResponse replyReview(@AuthenticationPrincipal CustomUserDetails user,
+                                      @PathVariable Long id,
+                                      @Valid @RequestBody ReplyReviewRequest request) {
+        return reviewService.reply(user, id, request);
     }
 }

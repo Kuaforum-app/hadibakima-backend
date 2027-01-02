@@ -2,6 +2,7 @@ package com.bunyaminbanazili.berberrandevusistemi.privacy;
 
 import com.bunyaminbanazili.berberrandevusistemi.config.AppProperties;
 import com.bunyaminbanazili.berberrandevusistemi.repository.AppointmentRepository;
+import com.bunyaminbanazili.berberrandevusistemi.repository.AppointmentReviewRepository;
 import com.bunyaminbanazili.berberrandevusistemi.repository.CustomerMessageRepository;
 import com.bunyaminbanazili.berberrandevusistemi.repository.CustomerRepository;
 import com.bunyaminbanazili.berberrandevusistemi.repository.NotificationLogRepository;
@@ -32,6 +33,7 @@ public class DataRetentionJob {
     private static final Logger log = LoggerFactory.getLogger(DataRetentionJob.class);
 
     private final AppointmentRepository appointments;
+    private final AppointmentReviewRepository appointmentReviews;
     private final NotificationLogRepository notificationLogs;
     private final CustomerMessageRepository customerMessages;
     private final CustomerRepository customers;
@@ -40,12 +42,14 @@ public class DataRetentionJob {
     private final Clock clock;
     private final TransactionTemplate tx;
 
-    public DataRetentionJob(AppointmentRepository appointments, NotificationLogRepository notificationLogs,
+    public DataRetentionJob(AppointmentRepository appointments, AppointmentReviewRepository appointmentReviews,
+                            NotificationLogRepository notificationLogs,
                             CustomerMessageRepository customerMessages, CustomerRepository customers,
                             SessionPackageRepository sessionPackages,
                             AppProperties props, Clock clock, PlatformTransactionManager transactionManager) {
         this.tx = new TransactionTemplate(transactionManager);
         this.appointments = appointments;
+        this.appointmentReviews = appointmentReviews;
         this.notificationLogs = notificationLogs;
         this.customerMessages = customerMessages;
         this.customers = customers;
@@ -71,6 +75,7 @@ public class DataRetentionJob {
         int n = appointments.anonymizeBefore(cutoff, ANONYMOUS);
         customers.deleteStaleWithoutRecentAppointments(cutoff);
         sessionPackages.anonymizeClosedBefore(cutoff, ANONYMOUS);
+        appointmentReviews.anonymizeOlderThan(cutoff, ANONYMOUS);
         return n;
     }
 }

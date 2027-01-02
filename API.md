@@ -441,6 +441,11 @@ Ortak alanlar: `appointmentId`, `date` (`2026-11-05`). Uygulama kapalıyken bu b
   - `POST /api/owner/cash` → `201` `{ "entryType": "INCOME|EXPENSE", "category": "PRODUCT_SALE|PACKAGE_PAYMENT|OTHER_INCOME|SUPPLIES|RENT|BILLS|SALARY|EQUIPMENT|OTHER_EXPENSE", "paymentMethod": "CASH|CARD|TRANSFER", "amount": 450, "entryDate?": "2027-01-02", "description?": "Boya siparişi" }`. Kategori ile hareket türü uyuşmazsa `400`.
   - `PATCH /api/owner/cash/{id}` — hareketi günceller (`404` başka işletme).
   - `DELETE /api/owner/cash/{id}` → `204` — hareketi siler. Hesap silmeye dahildir.
+- **Doğrulanmış Müşteri Değerlendirmeleri (V33 `appointment_reviews`):**
+  - `POST /api/public/appointments/{token}/review` `{ "rating": 1..5, "comment?": "≤500" }` → `201` `ReviewResponse` (yalnız `COMPLETED` randevuda, 1 kez, müşteri adı KVKK uyumlu maskelenir `"Selin Y."`; tekrar `409`, tamamlanmamışsa `400`). `GET /api/public/appointments/{token}` yanıtında `review` alanı döner.
+  - `GET /api/public/businesses/{slug}/reviews?limit=20` → `{ "averageRating", "reviewCount", "distribution": [c1..c5], "reviews" }`. Ayrıca `GET /api/public/businesses/{slug}` yanıtında `averageRating` ve `reviewCount` yer alır.
+  - `GET /api/panel/reviews` → işletmenin tüm değerlendirmeleri (özet + liste).
+  - `PUT /api/owner/reviews/{id}/reply` `{ "reply": "≤500" }` (yalnız OWNER) → değerlendirmeye işletme yanıtı ekler/günceller (boş gönderilirse yanıtı siler). Hesap silme ve KVKK saklama işine dahildir.
 
 ---
 
