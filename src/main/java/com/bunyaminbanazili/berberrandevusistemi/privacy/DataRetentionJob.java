@@ -5,6 +5,7 @@ import com.bunyaminbanazili.berberrandevusistemi.repository.AppointmentRepositor
 import com.bunyaminbanazili.berberrandevusistemi.repository.CustomerMessageRepository;
 import com.bunyaminbanazili.berberrandevusistemi.repository.CustomerRepository;
 import com.bunyaminbanazili.berberrandevusistemi.repository.NotificationLogRepository;
+import com.bunyaminbanazili.berberrandevusistemi.repository.SessionPackageRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -34,18 +35,21 @@ public class DataRetentionJob {
     private final NotificationLogRepository notificationLogs;
     private final CustomerMessageRepository customerMessages;
     private final CustomerRepository customers;
+    private final SessionPackageRepository sessionPackages;
     private final AppProperties props;
     private final Clock clock;
     private final TransactionTemplate tx;
 
     public DataRetentionJob(AppointmentRepository appointments, NotificationLogRepository notificationLogs,
                             CustomerMessageRepository customerMessages, CustomerRepository customers,
+                            SessionPackageRepository sessionPackages,
                             AppProperties props, Clock clock, PlatformTransactionManager transactionManager) {
         this.tx = new TransactionTemplate(transactionManager);
         this.appointments = appointments;
         this.notificationLogs = notificationLogs;
         this.customerMessages = customerMessages;
         this.customers = customers;
+        this.sessionPackages = sessionPackages;
         this.props = props;
         this.clock = clock;
     }
@@ -66,6 +70,7 @@ public class DataRetentionJob {
         LocalDateTime cutoff = now.minusMonths(props.customerDataMonths());
         int n = appointments.anonymizeBefore(cutoff, ANONYMOUS);
         customers.deleteStaleWithoutRecentAppointments(cutoff);
+        sessionPackages.anonymizeClosedBefore(cutoff, ANONYMOUS);
         return n;
     }
 }

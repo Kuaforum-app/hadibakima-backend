@@ -40,6 +40,7 @@ public class PanelController {
     private final MediaTagService mediaTagService;
     private final DeletionPreviewService deletionPreviewService;
     private final CustomerService customerService;
+    private final SessionPackageService sessionPackageService;
 
     public PanelController(StaffService staffService, AppointmentService appointmentService,
                            TimeBlockService timeBlockService, DashboardService dashboardService,
@@ -47,9 +48,10 @@ public class PanelController {
                            DeviceService deviceService, BusinessService businessService,
                            AccountDeletionService accountDeletionService, StatsService statsService,
                            MediaTagService mediaTagService, DeletionPreviewService deletionPreviewService,
-                           CustomerService customerService) {
+                           CustomerService customerService, SessionPackageService sessionPackageService) {
         this.deletionPreviewService = deletionPreviewService;
         this.customerService = customerService;
+        this.sessionPackageService = sessionPackageService;
         this.businessService = businessService;
         this.accountDeletionService = accountDeletionService;
         this.staffService = staffService;
@@ -282,6 +284,64 @@ public class PanelController {
     public ResponseEntity<Void> deleteCustomer(@AuthenticationPrincipal CustomUserDetails user,
                                                @RequestParam String phone) {
         customerService.delete(user, phone);
+        return ResponseEntity.noContent().build();
+    }
+
+    // ---------- Seans / paket takibi ----------
+
+    /** İşletmenin seans paketleri (isteğe bağlı durum, müşteri telefonu ya da arama). */
+    @GetMapping("/packages")
+    public List<SessionPackageResponse> sessionPackages(@AuthenticationPrincipal CustomUserDetails user,
+                                                        @RequestParam(required = false) String status,
+                                                        @RequestParam(required = false) String phone,
+                                                        @RequestParam(required = false) String q) {
+        return sessionPackageService.list(user, status, phone, q);
+    }
+
+    /** Tek seans paketinin özeti ve seans kullanım geçmişi. */
+    @GetMapping("/packages/{id}")
+    public SessionPackageDetailResponse sessionPackageDetail(@AuthenticationPrincipal CustomUserDetails user,
+                                                             @PathVariable Long id) {
+        return sessionPackageService.detail(user, id);
+    }
+
+    /** Yeni seans paketi tanımla (ör. 8 seans lazer epilasyon). */
+    @PostMapping("/packages")
+    @ResponseStatus(HttpStatus.CREATED)
+    public SessionPackageResponse createSessionPackage(@AuthenticationPrincipal CustomUserDetails user,
+                                                       @Valid @RequestBody CreateSessionPackageRequest request) {
+        return sessionPackageService.create(user, request);
+    }
+
+    /** Seans paketini güncelle (tutar, ödenen, toplam seans, durum, not). */
+    @PatchMapping("/packages/{id}")
+    public SessionPackageResponse updateSessionPackage(@AuthenticationPrincipal CustomUserDetails user,
+                                                       @PathVariable Long id,
+                                                       @Valid @RequestBody UpdateSessionPackageRequest request) {
+        return sessionPackageService.update(user, id, request);
+    }
+
+    /** Paketten 1 seans düş ve geçmişe işle. */
+    @PostMapping("/packages/{id}/use")
+    public SessionPackageDetailResponse useSession(@AuthenticationPrincipal CustomUserDetails user,
+                                                   @PathVariable Long id,
+                                                   @Valid @RequestBody(required = false) UseSessionRequest request) {
+        return sessionPackageService.useSession(user, id, request);
+    }
+
+    /** Yanlışlıkla düşülen bir seansı geri al. */
+    @DeleteMapping("/packages/{id}/usages/{usageId}")
+    public SessionPackageDetailResponse undoSessionUsage(@AuthenticationPrincipal CustomUserDetails user,
+                                                         @PathVariable Long id,
+                                                         @PathVariable Long usageId) {
+        return sessionPackageService.undoUsage(user, id, usageId);
+    }
+
+    /** Seans paketini sil (yalnız sahip). */
+    @DeleteMapping("/packages/{id}")
+    public ResponseEntity<Void> deleteSessionPackage(@AuthenticationPrincipal CustomUserDetails user,
+                                                     @PathVariable Long id) {
+        sessionPackageService.delete(user, id);
         return ResponseEntity.noContent().build();
     }
 

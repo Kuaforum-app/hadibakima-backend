@@ -338,6 +338,15 @@ Yeni bildirim tipleri (push + anlık + `GET /api/panel/notifications`): `PROPOSA
 - `PUT /api/panel/customers` `{ "fullName": "Ali Yılmaz", "phone": "0532 111 22 33", "note": "Kısa kesim, kahve sade" }` — telefon normalize edilerek müşteri kaydı/notu eklenir veya güncellenir (`note` ≤500 karakter; boş/null notu siler).
 - `DELETE /api/panel/customers?phone=5321112233` — kayıtlı müşteri notunu/kaydını siler (`204`, yalnız sahip; geçmiş randevulara dokunmaz).
 
+**Seans / Paket Takibi (V31 `session_packages` & `session_package_usages`):**
+- `GET /api/panel/packages?status=ACTIVE|COMPLETED|CANCELED|ALL&phone=&q=` — işletmenin seans paketleri (aktifler önce, sonra son güncellenen). İsteğe bağlı telefon (müşteri kartı) ve arama.
+- `GET /api/panel/packages/{id}` — paket özeti (`summary`: `totalSessions`, `completedSessions`, `remainingSessions`, `totalPrice`, `paidAmount`, `remainingAmount`, `status`) ve seans kullanım geçmişi (`usages`).
+- `POST /api/panel/packages` → `201` `{ "customerName", "customerPhone", "title", "serviceId?", "totalSessions" (1..100), "totalPrice?", "paidAmount?", "expiresOn?", "note?" }` — yeni seans paketi oluşturur (`paidAmount > totalPrice` → `400`).
+- `PATCH /api/panel/packages/{id}` — paket adı, toplam seans (`>= completedSessions`), tutar/ödenen tutar, durum, bitiş tarihi veya notu günceller.
+- `POST /api/panel/packages/{id}/use` `{ "note?", "usedAt?", "appointmentId?" }` — paketten 1 seans düşer, personel adı ve zamanla geçmişe işler; son seans düşünce otomatik `COMPLETED` olur. İptal edilmiş ya da bitmiş pakette `400`.
+- `DELETE /api/panel/packages/{id}/usages/{usageId}` — yanlışlıkla düşülen seansı geri alır, kalan seansları yeniden numaralandırır, paket `COMPLETED` idiyse `ACTIVE` yapar.
+- `DELETE /api/panel/packages/{id}` → `204` — paketi ve geçmişini siler (yalnız sahip; çalışan `403`). Hesap silme ve KVKK saklama işine dahildir.
+
 ### Saat kapatma (mola, izin, tatil)
 - `GET /api/panel/blocks?from=2026-11-01&to=2026-11-30&staffId=`
 - `POST /api/panel/blocks` → `201` — `{ "staffId": null, "startTime": "2026-11-10T12:00:00", "endTime": "2026-11-10T13:00:00", "reason": "Öğle arası" }`
