@@ -436,6 +436,11 @@ Ortak alanlar: `appointmentId`, `date` (`2026-11-05`). Uygulama kapalıyken bu b
   - Berber tarafı (giriş yok): `GET /api/auth/invites/{kod}` → `{ "code", "businessName", "businessAvatarUrl", "fullName" }` (kod büyük/küçük harf, tireli/tiresiz kabul) · geçersiz/kullanılmış/iptal/süresi dolmuş → `404`.
   - `POST /api/auth/join` `{ "code", "fullName", "email", "password", "phoneNumber"? }` → `201` giriş cevabı (`/login` ile aynı, `role: STAFF`). Hesap işletmeye bağlanır, tüm hizmetler atanır, e-postaya doğrulama kodu gider, sahibe "Ekibe yeni personel katıldı" bildirimi (push + anlık `STAFF_JOINED`). E-posta kullanılıyorsa `409`.
   - Hız sınırı: kod sorgusu girişle, katılım kayıtla aynı sınırda.
+- **Kasa / Gelir-Gider Takibi (V32 `cash_entries`, yalnız OWNER):**
+  - `GET /api/owner/cash?from=YYYY-MM-DD&to=YYYY-MM-DD` — varsayılan bu ayın 1'i → bugün (en fazla 366 gün). Dönen özet: tamamlanan randevu geliri (`appointmentIncome`, `completedAppointmentCount`), manuel gelirler (`manualIncome`), toplam gelir (`totalIncome`), toplam gider (`totalExpense`), net kasa (`netCash`), aktif seans paketlerinden bekleyen alacak (`pendingPackageReceivable`, `pendingPackageCount`), ödeme yöntemi kırılımı (`byPaymentMethod`: `CASH|CARD|TRANSFER`), kategori bazlı gider dağılımı (`expenseByCategory`) ve hareket listesi (`entries`).
+  - `POST /api/owner/cash` → `201` `{ "entryType": "INCOME|EXPENSE", "category": "PRODUCT_SALE|PACKAGE_PAYMENT|OTHER_INCOME|SUPPLIES|RENT|BILLS|SALARY|EQUIPMENT|OTHER_EXPENSE", "paymentMethod": "CASH|CARD|TRANSFER", "amount": 450, "entryDate?": "2027-01-02", "description?": "Boya siparişi" }`. Kategori ile hareket türü uyuşmazsa `400`.
+  - `PATCH /api/owner/cash/{id}` — hareketi günceller (`404` başka işletme).
+  - `DELETE /api/owner/cash/{id}` → `204` — hareketi siler. Hesap silmeye dahildir.
 
 ---
 

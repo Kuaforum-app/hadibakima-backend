@@ -1,18 +1,23 @@
 package com.bunyaminbanazili.berberrandevusistemi.controller;
 
+import com.bunyaminbanazili.berberrandevusistemi.request.CreateCashEntryRequest;
 import com.bunyaminbanazili.berberrandevusistemi.request.CreateInviteRequest;
 import com.bunyaminbanazili.berberrandevusistemi.request.CreateStaffRequest;
 import com.bunyaminbanazili.berberrandevusistemi.request.MediaTagRequest;
 import com.bunyaminbanazili.berberrandevusistemi.request.ServiceRequest;
 import com.bunyaminbanazili.berberrandevusistemi.request.UpdateBusinessRequest;
+import com.bunyaminbanazili.berberrandevusistemi.request.UpdateCashEntryRequest;
 import com.bunyaminbanazili.berberrandevusistemi.request.UpdateStaffRequest;
 import com.bunyaminbanazili.berberrandevusistemi.response.BusinessResponse;
+import com.bunyaminbanazili.berberrandevusistemi.response.CashEntryResponse;
+import com.bunyaminbanazili.berberrandevusistemi.response.CashSummaryResponse;
 import com.bunyaminbanazili.berberrandevusistemi.response.DashboardResponse;
 import com.bunyaminbanazili.berberrandevusistemi.response.InviteResponse;
 import com.bunyaminbanazili.berberrandevusistemi.response.ServiceResponse;
 import com.bunyaminbanazili.berberrandevusistemi.response.StaffProfileResponse;
 import com.bunyaminbanazili.berberrandevusistemi.security.CustomUserDetails;
 import com.bunyaminbanazili.berberrandevusistemi.service.BusinessService;
+import com.bunyaminbanazili.berberrandevusistemi.service.CashLedgerService;
 import com.bunyaminbanazili.berberrandevusistemi.service.CatalogService;
 import com.bunyaminbanazili.berberrandevusistemi.service.DashboardService;
 import com.bunyaminbanazili.berberrandevusistemi.service.InviteService;
@@ -42,16 +47,19 @@ public class OwnerController {
     private final DashboardService dashboardService;
     private final InviteService inviteService;
     private final MediaTagService mediaTagService;
+    private final CashLedgerService cashLedgerService;
 
     public OwnerController(BusinessService businessService, CatalogService catalogService,
                            StaffService staffService, DashboardService dashboardService,
-                           InviteService inviteService, MediaTagService mediaTagService) {
+                           InviteService inviteService, MediaTagService mediaTagService,
+                           CashLedgerService cashLedgerService) {
         this.inviteService = inviteService;
         this.businessService = businessService;
         this.catalogService = catalogService;
         this.staffService = staffService;
         this.dashboardService = dashboardService;
         this.mediaTagService = mediaTagService;
+        this.cashLedgerService = cashLedgerService;
     }
 
     // ---------- İşletme ----------
@@ -173,6 +181,37 @@ public class OwnerController {
     @DeleteMapping("/invites/{id}")
     public ResponseEntity<Void> cancelInvite(@AuthenticationPrincipal CustomUserDetails user, @PathVariable Long id) {
         inviteService.cancel(user, id);
+        return ResponseEntity.noContent().build();
+    }
+
+    // ---------- Kasa / Gelir-Gider (V32) ----------
+
+    @GetMapping("/cash")
+    public CashSummaryResponse cashSummary(
+            @AuthenticationPrincipal CustomUserDetails user,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
+        return cashLedgerService.summary(user, from, to);
+    }
+
+    @PostMapping("/cash")
+    @ResponseStatus(HttpStatus.CREATED)
+    public CashEntryResponse createCashEntry(@AuthenticationPrincipal CustomUserDetails user,
+                                             @Valid @RequestBody CreateCashEntryRequest request) {
+        return cashLedgerService.create(user, request);
+    }
+
+    @PatchMapping("/cash/{id}")
+    public CashEntryResponse updateCashEntry(@AuthenticationPrincipal CustomUserDetails user,
+                                             @PathVariable Long id,
+                                             @Valid @RequestBody UpdateCashEntryRequest request) {
+        return cashLedgerService.update(user, id, request);
+    }
+
+    @DeleteMapping("/cash/{id}")
+    public ResponseEntity<Void> deleteCashEntry(@AuthenticationPrincipal CustomUserDetails user,
+                                                @PathVariable Long id) {
+        cashLedgerService.delete(user, id);
         return ResponseEntity.noContent().build();
     }
 }
