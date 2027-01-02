@@ -15,7 +15,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class SocialTokenVerifierTest {
 
     private final SocialTokenVerifier verifier = new SocialTokenVerifier(keySource(),
-            new SocialProperties(List.of(GOOGLE_AUD), List.of(APPLE_AUD)));
+            SocialProperties.of(List.of(GOOGLE_AUD), List.of(APPLE_AUD)));
 
     private static final String G = "https://accounts.google.com";
     private static final Instant SOON = Instant.now().plusSeconds(600);
@@ -85,7 +85,7 @@ class SocialTokenVerifierTest {
 
     @Test
     void ayar_bossa_saglayici_kapali() {
-        SocialTokenVerifier off = new SocialTokenVerifier(keySource(), new SocialProperties(List.of(" "), null));
+        SocialTokenVerifier off = new SocialTokenVerifier(keySource(), SocialProperties.of(List.of(" "), null));
         assertThatThrownBy(() -> off.verify(SocialProvider.GOOGLE, google("g-1", "a@b.com"))).hasMessageContaining("kapalı");
         assertThatThrownBy(() -> off.verify(SocialProvider.APPLE, apple("a-1", "a@b.com"))).hasMessageContaining("kapalı");
     }

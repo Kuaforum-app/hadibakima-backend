@@ -85,6 +85,31 @@ class SocialAccountSecurityTest {
     }
 
     @Test
+    void appleIleKaydolanSahipAuthorizationCodeIleHesabiniSiler() throws Exception {
+        String email = unique("a") + "@privaterelay.appleid.com";
+        String sub = unique("apple-sub");
+
+        JsonNode reg = body(postJson("/api/auth/social/register", Map.of(
+                "provider", "APPLE",
+                "idToken", SocialTestTokens.apple(sub, email),
+                "authorizationCode", "apple-auth-code-reg",
+                "businessName", "Apple Salon",
+                "fullName", "Can Usta",
+                "phoneNumber", "05391112299"
+        )).andExpect(status().isCreated()));
+        String accessToken = reg.get("accessToken").asText();
+
+        deleteAccount(accessToken, Map.of(
+                "provider", "APPLE",
+                "idToken", SocialTestTokens.apple(sub, email),
+                "authorizationCode", "apple-auth-code-del"
+        )).andExpect(status().isNoContent());
+
+        mvc.perform(get("/api/panel/me").header("Authorization", "Bearer " + accessToken))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
     void baskaGoogleHesabininJetonuyla400() throws Exception {
         String email = unique("g") + "@ornek.com";
         String sub = unique("sub");

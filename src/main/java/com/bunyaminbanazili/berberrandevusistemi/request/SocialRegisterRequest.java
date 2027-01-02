@@ -19,6 +19,11 @@ public record SocialRegisterRequest(
         @NotBlank(message = "Ad soyad boş bırakılamaz") @Size(max = 80) String fullName,
         @NotBlank(message = "Telefon boş bırakılamaz") String phoneNumber,
         BusinessCategory category,
-        BusinessAudience audience
+        BusinessAudience audience,
+        @Size(max = 2048) String authorizationCode
 ) {
+    public SocialRegisterRequest(SocialProvider provider, String idToken, String businessName, String fullName,
+                                 String phoneNumber, BusinessCategory category, BusinessAudience audience) {
+        this(provider, idToken, businessName, fullName, phoneNumber, category, audience, null);
+    }
 }

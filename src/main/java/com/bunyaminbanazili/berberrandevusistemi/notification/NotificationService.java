@@ -199,12 +199,12 @@ public class NotificationService {
         if (!tokens.isEmpty()) events.publishEvent(new PushMessage(tokens, title, body, Map.of("type", "ADMIN_PROFILE_EDIT")));
     }
 
-    /** Kartından ödeme alınamadı: sahibe haber ver. */
+    /** Kartından ödeme alınamadı: sahibe haber ver. iPhone'a telefon bildirimi gitmez (App Store 3.1.1). */
     public void cardPaymentFailed(Business b, LocalDate lastOpenDay) {
         toOwner(b, "SUBSCRIPTION", "Kartından ödeme alınamadı",
                 "Kartının limitini ve son kullanma tarihini kontrol et; her gün yeniden deneyeceğiz. "
                         + lastOpenDay.format(DateTimeFormatter.ofPattern("d MMMM", TR))
-                        + " gününe kadar alınamazsa müşterilerin randevu alamaz.", true);
+                        + " gününe kadar alınamazsa müşterilerin randevu alamaz.", false);
     }
 
     /**

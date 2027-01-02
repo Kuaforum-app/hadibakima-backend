@@ -27,6 +27,7 @@ import com.bunyaminbanazili.berberrandevusistemi.exception.ResourceAlreadyExists
 import com.bunyaminbanazili.berberrandevusistemi.request.SocialLoginRequest;
 import com.bunyaminbanazili.berberrandevusistemi.request.SocialRegisterRequest;
 import com.bunyaminbanazili.berberrandevusistemi.response.SocialAuthResponse;
+import com.bunyaminbanazili.berberrandevusistemi.social.AppleTokenRevoker;
 import com.bunyaminbanazili.berberrandevusistemi.social.SocialIdentity;
 import com.bunyaminbanazili.berberrandevusistemi.social.SocialProvider;
 import com.bunyaminbanazili.berberrandevusistemi.social.SocialTokenVerifier;
@@ -63,6 +64,7 @@ public class AuthService {
     private final SaloonServiceRepository saloonServiceRepository;
     private final LoginAttemptGuard loginAttemptGuard;
     private final SocialTokenVerifier socialVerifier;
+    private final AppleTokenRevoker appleRevoker;
     private final AdminTotpService adminTotp;
     private final com.bunyaminbanazili.berberrandevusistemi.security.RefreshTokenGuard refreshGuard;
     private final CardSubscriptionRepository cards;
@@ -76,6 +78,7 @@ public class AuthService {
                        SaloonServiceRepository saloonServiceRepository,
                        LoginAttemptGuard loginAttemptGuard,
                        SocialTokenVerifier socialVerifier,
+                       AppleTokenRevoker appleRevoker,
                        AdminTotpService adminTotp,
                        com.bunyaminbanazili.berberrandevusistemi.security.RefreshTokenGuard refreshGuard,
                        CardSubscriptionRepository cards) {
@@ -83,6 +86,7 @@ public class AuthService {
         this.refreshGuard = refreshGuard;
         this.cards = cards;
         this.socialVerifier = socialVerifier;
+        this.appleRevoker = appleRevoker;
         this.codes = codes;
         this.staffRepository = staffRepository;
         this.userDetailsService = userDetailsService;
@@ -282,6 +286,7 @@ public class AuthService {
         }
         // Sağlayıcı bu adresi doğruladı: hesap e-postasıyla aynıysa hesap da doğrulanmış sayılır
         if (staff.getEmail().equalsIgnoreCase(id.email())) markVerified(staff);
+        storeAppleRefreshToken(staff, id.provider(), r.authorizationCode());
         return new SocialAuthResponse(false, fullSession(staff), null, null);
     }
 
@@ -303,7 +308,14 @@ public class AuthService {
         Staff owner = b.getStaff().stream().filter(Staff::isOwner).findFirst().orElseThrow();
         setSubject(owner, id);
         markVerified(owner);
+        storeAppleRefreshToken(owner, id.provider(), r.authorizationCode());
         return fullSession(owner);
+    }
+
+    private void storeAppleRefreshToken(Staff staff, SocialProvider provider, String authorizationCode) {
+        if (provider == SocialProvider.APPLE && authorizationCode != null && !authorizationCode.isBlank()) {
+            appleRevoker.exchangeAuthorizationCode(authorizationCode).ifPresent(staff::setAppleRefreshToken);
+        }
     }
 
     private Optional<Staff> findBySubject(SocialIdentity id) {

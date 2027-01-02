@@ -6,6 +6,7 @@ import com.bunyaminbanazili.berberrandevusistemi.entity.Staff;
 import com.bunyaminbanazili.berberrandevusistemi.exception.BadRequestException;
 import com.bunyaminbanazili.berberrandevusistemi.request.DeleteAccountRequest;
 import com.bunyaminbanazili.berberrandevusistemi.security.CustomUserDetails;
+import com.bunyaminbanazili.berberrandevusistemi.social.AppleTokenRevoker;
 import com.bunyaminbanazili.berberrandevusistemi.social.SocialIdentity;
 import com.bunyaminbanazili.berberrandevusistemi.social.SocialProvider;
 import com.bunyaminbanazili.berberrandevusistemi.social.SocialTokenVerifier;
@@ -44,12 +45,13 @@ public class AccountDeletionService {
     private final StaffDepartureService departure;
     private final MediaCleanupService mediaCleanup;
     private final SocialTokenVerifier socialVerifier;
+    private final AppleTokenRevoker appleRevoker;
     private final CardSubscriptionService cardSubscriptions;
 
     public AccountDeletionService(PanelAccess access, PasswordEncoder passwordEncoder, JdbcTemplate jdbc,
                                   FileStorageService files, StaffDepartureService departure,
-                                  SocialTokenVerifier socialVerifier, MediaCleanupService mediaCleanup,
-                                  CardSubscriptionService cardSubscriptions) {
+                                  SocialTokenVerifier socialVerifier, AppleTokenRevoker appleRevoker,
+                                  MediaCleanupService mediaCleanup, CardSubscriptionService cardSubscriptions) {
         this.mediaCleanup = mediaCleanup;
         this.departure = departure;
         this.access = access;
@@ -57,6 +59,7 @@ public class AccountDeletionService {
         this.jdbc = jdbc;
         this.files = files;
         this.socialVerifier = socialVerifier;
+        this.appleRevoker = appleRevoker;
         this.cardSubscriptions = cardSubscriptions;
     }
 
@@ -65,12 +68,31 @@ public class AccountDeletionService {
         if (user.isAdmin()) throw new BadRequestException("Yönetici hesabı uygulamadan silinemez");
         Staff staff = access.currentStaff(user);
         confirm(staff, r);
+        String appleAuthCode = r.provider() == SocialProvider.APPLE ? r.authorizationCode() : null;
         if (staff.isOwner()) {
+            String ownerRefresh = staff.getAppleRefreshToken();
+            List<String> otherAppleRefreshTokens = staff.getBusiness().getStaff().stream()
+                    .filter(s -> !s.getId().equals(staff.getId()))
+                    .map(Staff::getAppleRefreshToken)
+                    .filter(t -> t != null && !t.isBlank())
+                    .toList();
             deleteBusinessData(staff.getBusiness());
+            afterCommit(() -> {
+                if ((appleAuthCode != null && !appleAuthCode.isBlank()) || (ownerRefresh != null && !ownerRefresh.isBlank())) {
+                    appleRevoker.revoke(appleAuthCode, ownerRefresh);
+                }
+                for (String token : otherAppleRefreshTokens) {
+                    appleRevoker.revoke(null, token);
+                }
+            });
         } else {
             // Önce ileri randevular: onaylı randevusu olan çalışan hesabını silemez (sahip taşımalı/iptal etmeli)
             departure.release(staff);
+            String staffRefresh = staff.getAppleRefreshToken();
             anonymizeStaff(staff);
+            if ((appleAuthCode != null && !appleAuthCode.isBlank()) || (staffRefresh != null && !staffRefresh.isBlank())) {
+                afterCommit(() -> appleRevoker.revoke(appleAuthCode, staffRefresh));
+            }
         }
     }
 
@@ -105,6 +127,9 @@ public class AccountDeletionService {
         s.setBio(null);
         s.setAvatarUrl(null);
         s.setExperienceYears(null);
+        s.setGoogleSubject(null);
+        s.setAppleSubject(null);
+        s.setAppleRefreshToken(null);
         s.getCertificates().clear();
         s.getPortfolioImages().clear();
         s.getServices().clear();

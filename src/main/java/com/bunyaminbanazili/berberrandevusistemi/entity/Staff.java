@@ -99,6 +99,10 @@ public class Staff {
     @Column(unique = true)
     private String appleSubject;
 
+    /** Apple hesap silme jeton iptali (App Store 5.1.1(v)) için Apple yenileme jetonu. */
+    @Column(name = "apple_refresh_token", length = 512)
+    private String appleRefreshToken;
+
     public boolean isOwner() {
         return role == StaffRole.OWNER;
     }
@@ -157,4 +161,6 @@ public class Staff {
     public void setGoogleSubject(String googleSubject) { this.googleSubject = googleSubject; }
     public String getAppleSubject() { return appleSubject; }
     public void setAppleSubject(String appleSubject) { this.appleSubject = appleSubject; }
+    public String getAppleRefreshToken() { return appleRefreshToken; }
+    public void setAppleRefreshToken(String appleRefreshToken) { this.appleRefreshToken = appleRefreshToken; }
 }

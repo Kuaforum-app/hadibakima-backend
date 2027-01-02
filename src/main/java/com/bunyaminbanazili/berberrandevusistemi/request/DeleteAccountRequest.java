@@ -7,6 +7,10 @@ import jakarta.validation.constraints.Size;
 public record DeleteAccountRequest(
         @Size(max = 200) String password,
         SocialProvider provider,
-        @Size(max = 8192) String idToken
+        @Size(max = 8192) String idToken,
+        @Size(max = 2048) String authorizationCode
 ) {
+    public DeleteAccountRequest(String password, SocialProvider provider, String idToken) {
+        this(password, provider, idToken, null);
+    }
 }
